@@ -71,6 +71,14 @@ class TestEscolheCelulaTerreno(unittest.TestCase):
             self.assertAlmostEqual(float(sel.mean()), min(float(la[c]), NIVEL_MAX), delta=0.06, msg=NOMES[c])
         self.assertEqual(int(linha[coluna == 4].max()), NIVEL_MAX)  # 12,9: o sorteio de 13 cai no teto
 
+    def test_andar_com_as_linhas_em_linha_min_nunca_sorteia_a_linha_0(self):
+        # §13.11: a linha 0 tem escada de degrau 0; com `linha` = `linha_min` em toda coluna, 20 000 sorteios saem todos ≥ 1
+        la = torch.tensor([0.0] + [T.linha_min] * (len(NOMES) - 1), dtype=torch.float64)
+        for seed in range(3):
+            coluna, linha = sorteia(ANDAR, True, 0, seed=seed, linha_andar=la)
+            self.assertGreaterEqual(int(linha.min()), 1)
+            self.assertTrue((coluna >= 1).all())
+
     def test_andar_no_plano_fica_na_coluna_0(self):
         # sem terreno no episódio: coluna 0 e linha 0, mesmo com nível 12 (D7, `flat`)
         coluna, linha = sorteia(ANDAR, False, NIVEL_MAX)

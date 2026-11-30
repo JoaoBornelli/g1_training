@@ -76,7 +76,7 @@ class CurriculoTest(unittest.TestCase):
         curriculo.garante_v3(env)
         env.v3_cur._nivel_ter["CARREGAR"] = 3
         log = curriculo.v3(env, torch.arange(4))
-        self.assertEqual(log["nivel_terreno_ANDAR"], 0)
+        self.assertEqual(log["nivel_terreno_ANDAR"], int(ATIVO.terreno.linha_min))  # §13.11: a partida já está na linha `linha_min`
         self.assertEqual(log["nivel_terreno_CARREGAR"], 3)
 
     def test_log_traz_a_linha_de_terreno_do_andar_por_coluna(self):
@@ -88,7 +88,7 @@ class CurriculoTest(unittest.TestCase):
         nomes = ATIVO.terreno.colunas[1:]
         self.assertEqual(sorted(k for k in log if k.startswith("linha_")), sorted(f"linha_{n}" for n in nomes))
         self.assertEqual(log["linha_escada_inv"], 3.5)
-        self.assertEqual(log["linha_escada"], 0.0)
+        self.assertEqual(log["linha_escada"], ATIVO.terreno.linha_min)
 
 
 if __name__ == "__main__":

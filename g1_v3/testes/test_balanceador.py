@@ -20,6 +20,7 @@ B = ATIVO.balanceador
 N = ATIVO.niveis
 COM = ATIVO.comando
 TER = ATIVO.terreno
+LINHAS_INICIO = [0.0] + [TER.linha_min] * (len(TER.colunas) - 1)  # §13.11: a linha das colunas de terreno do ANDAR na partida
 TAREFAS = ("ANDAR", "PEGAR", "CARREGAR", "BOTAR")
 PORTAO = B.portao  # 0,75 (S §11.2): as tarefas fora do ANDAR
 PORTAO_ANDAR = B.portao_andar  # 0,75 (24/11, T15; era 0,80)
@@ -133,10 +134,10 @@ class TestAberturaInicial(unittest.TestCase):
                 self.assertEqual(cur.celulas[cid(cur, "ANDAR", "terreno")].aberta, abre)
 
     def test_o_deficit_da_celula_terreno_do_andar_e_a_distancia_das_linhas_ao_topo(self):
-        # §13.2: linhas em 0 → 1,0; todas em 6 → 0,5; todas em 12 → 0; a nota `s` da célula não muda o déficit
+        # §13.2: linhas em `linha_min` → 1 − linha_min/12 (0,92); todas em 6 → 0,5; todas em 12 → 0; a nota `s` da célula não muda o déficit
         cur = novo()
         andar, ter = cid(cur, "ANDAR", "andar"), cid(cur, "ANDAR", "terreno")
-        for linha, esperado in ((0.0, 1.0), (6.0, 0.5), (12.0, 0.0)):
+        for linha, esperado in ((TER.linha_min, 1.0 - TER.linha_min / (TER.linhas - 1)), (6.0, 0.5), (12.0, 0.0)):
             cur.linha[1:] = [linha] * (len(cur.linha) - 1)
             for s in (0.0, 1.0):
                 cur.celulas[ter].s = s
@@ -144,10 +145,12 @@ class TestAberturaInicial(unittest.TestCase):
 
     def test_fracao_da_celula_terreno_com_as_linhas_em_0_e_o_plano_no_portao(self):
         # §13.2: com as linhas em 0 e o `s` do plano no portão, a célula `terreno` recebe ~0,885 dos episódios do ANDAR
+        # (§13.11: a partida real tem as linhas em `linha_min`; o teste fixa 0 para seguir medindo a fórmula)
         cur = novo()
         andar, ter = cid(cur, "ANDAR", "andar"), cid(cur, "ANDAR", "terreno")
         cur.celulas[ter].aberta = True
         cur.celulas[andar].s = PORTAO_ANDAR
+        cur.linha[1:] = [0.0] * (len(cur.linha) - 1)
         ids, f = cur.fracoes_celulas("ANDAR")
         self.assertAlmostEqual(float(f[ids.index(ter)]), 0.885, delta=0.002)
 
@@ -361,16 +364,17 @@ class TestSubidaDeNivel(unittest.TestCase):
         self.assertTrue(cur._passa(ter))
         self.assertFalse(cur._passa(carregar_ter))
         # 27/11, T19: a nota da célula `terreno` do ANDAR não move mais a linha (ela dava ~0,65 ao robô parado na plataforma):
-        # no nível máximo do plano, a 0,6 por 50 fechos, a linha fica em 0. A do CARREGAR, com a mesma nota no portão dela
-        # (0,75), ainda sobe
+        # no nível máximo do plano, a 0,6 por 50 fechos, a linha fica em `linha_min` (§13.11). A do CARREGAR, com a mesma nota
+        # no portão dela (0,75), ainda sobe
         cur.celulas[ter].n_medidas = 1
         for _ in range(B.iters_nivel):
             cur.registra(ter, 10, 6.0)
             cur.fecha_iteracao()
-        self.assertEqual((cur.nivel_terreno("ANDAR"), cur.linha), (0, [0.0] * len(TER.colunas)))
+        self.assertEqual((cur.nivel_terreno("ANDAR"), cur.linha), (int(TER.linha_min), LINHAS_INICIO))
         cur = novo(andar=0)
         cur._nivel["CARREGAR"] = cur.max_nivel["CARREGAR"]
-        cur.linha[1:] = [1.0] * (len(cur.linha) - 1)  # o terreno do CARREGAR abre com o ANDAR fora da linha 0
+        # o terreno do CARREGAR abre com o ANDAR na linha `linha_min` (§13.11: a partida já tem `nivel_terreno("ANDAR")` ≥ 1)
+        self.assertGreaterEqual(cur.nivel_terreno("ANDAR"), 1)
         for tp in balanceador.VELOCIDADE["CARREGAR"]:
             cur.celulas[cid(cur, "CARREGAR", tp)].aberta, cur.celulas[cid(cur, "CARREGAR", tp)].s = True, 1.0
         cur.fecha_iteracao()
@@ -598,17 +602,17 @@ class TestLinhaDeTerrenoDoAndar(unittest.TestCase):
     def test_nao_muda_abaixo_de_linha_n_min_visitas_e_os_contadores_ficam(self):
         cur = novo()
         self._fecha_coluna(cur, 1, B.linha_n_min - 1, B.linha_n_min - 1)
-        self.assertEqual(cur.linha, [0.0] * len(TER.colunas))
+        self.assertEqual(cur.linha, LINHAS_INICIO)
         self.assertEqual((cur.vis_ter[1], cur.trav_ter[1]), (B.linha_n_min - 1, B.linha_n_min - 1))
 
     def test_taxa_um_sobe_linha_ganho_vezes_um_menos_o_alvo_e_zera_os_contadores(self):
         cur = novo()
         self._fecha_coluna(cur, 2, B.linha_n_min, B.linha_n_min)
-        self.assertAlmostEqual(cur.linha[2], B.linha_ganho * (1.0 - B.zona_t_alvo))  # 1,0
-        self.assertEqual([cur.linha[c] for c in range(len(cur.linha)) if c != 2], [0.0] * (len(cur.linha) - 1))
+        self.assertAlmostEqual(cur.linha[2], TER.linha_min + B.linha_ganho * (1.0 - B.zona_t_alvo))  # linha_min + 1,0
+        self.assertEqual([cur.linha[c] for c in range(len(cur.linha)) if c != 2], [v for c, v in enumerate(LINHAS_INICIO) if c != 2])
         self.assertEqual((cur.vis_ter[2], cur.trav_ter[2]), (0, 0))
 
-    def test_taxa_no_alvo_fica_e_taxa_zero_desce_e_para_em_zero(self):
+    def test_taxa_no_alvo_fica_e_taxa_zero_desce_e_para_em_linha_min(self):
         cur = novo()
         cur.linha[3] = 4.0
         self._fecha_coluna(cur, 3, 100, 60)  # taxa 0,6 = `zona_t_alvo`
@@ -617,7 +621,7 @@ class TestLinhaDeTerrenoDoAndar(unittest.TestCase):
         self.assertAlmostEqual(cur.linha[3], 4.0 - B.linha_ganho * B.zona_t_alvo)  # 2,5
         for _ in range(3):
             self._fecha_coluna(cur, 3, 100, 0)
-        self.assertEqual(cur.linha[3], 0.0)
+        self.assertEqual(cur.linha[3], TER.linha_min)  # a taxa 0 desceria a 0 (§13.11: o piso é `linha_min`)
 
     def test_para_em_linhas_menos_um(self):
         cur = novo()
@@ -632,7 +636,7 @@ class TestLinhaDeTerrenoDoAndar(unittest.TestCase):
         cur.linha[1:] = [2.0] * (len(cur.linha) - 1)
         self.assertEqual(cur.nivel_terreno("ANDAR"), 2)
 
-    def test_a_linha_vai_ao_estado_e_volta_e_estado_sem_a_chave_carrega_zeros(self):
+    def test_a_linha_vai_ao_estado_e_volta_e_estado_sem_a_chave_carrega_linha_min(self):
         cur = novo()
         cur.linha[1:] = [1.5] * (len(cur.linha) - 1)
         cur.vis_ter[4], cur.trav_ter[4] = 30, 12
@@ -644,8 +648,18 @@ class TestLinhaDeTerrenoDoAndar(unittest.TestCase):
         self.assertEqual(cur2.estado(), est)
         del est["terreno"]  # o model_4000 não tem a chave
         cur2.carrega(est)
-        self.assertEqual(cur2.linha, [0.0] * len(TER.colunas))
+        self.assertEqual(cur2.linha, LINHAS_INICIO)
         self.assertEqual((cur2.vis_ter, cur2.trav_ter), ([0] * len(TER.colunas), [0] * len(TER.colunas)))
+
+    def test_carrega_sobe_a_linha_min_as_linhas_abaixo_dela_e_deixa_as_acima(self):
+        # §13.11: um checkpoint da corrida com linhas perto de 0 (a `escada_inv`) carrega e sobe a `linha_min`; o que passa dele fica
+        cur = novo()
+        est = cur.estado()
+        est["terreno"]["linha"] = [0.0, 0.0, 0.4, 3.5, 0.99, 1.0, 1.7, 12.0, 0.0]
+        cur2 = novo()
+        cur2.carrega(est)
+        m = TER.linha_min
+        self.assertEqual(cur2.linha, [0.0, m, m, 3.5, m, m, 1.7, 12.0, m])
 
     def test_o_nivel_ter_do_andar_no_estado_e_o_da_linha_e_o_do_checkpoint_antigo_nao_volta(self):
         # 27/11, T19 §12.3: o `model_4000` guarda `nivel_ter` 12 no ANDAR e não tem a chave "terreno"
@@ -655,7 +669,7 @@ class TestLinhaDeTerrenoDoAndar(unittest.TestCase):
         cur = novo()
         cur.carrega(est)
         self.assertEqual({t: d["nivel_ter"] for t, d in cur.estado()["tarefas"].items()},
-                         {"ANDAR": 0, "PEGAR": 0, "CARREGAR": 4, "BOTAR": 0})
+                         {"ANDAR": int(TER.linha_min), "PEGAR": 0, "CARREGAR": 4, "BOTAR": 0})
         cur.linha[1:] = [3.4] * (len(cur.linha) - 1)
         self.assertEqual(cur.estado()["tarefas"]["ANDAR"]["nivel_ter"], 3)
         cur2 = novo()

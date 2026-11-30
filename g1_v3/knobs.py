@@ -440,6 +440,7 @@ class Terreno:  # S §11.2, §12; PD-20
                                  ("escada_aleatoria", 6), ("obstaculos", 8), ("caixas", 7))
     plataforma: float = 2.0  # S §12: plataforma plana em volta da laje (m)
     dist_travessia: float = 3.5  # 27/11, T19 §13.10: o ANDAR de terreno atravessou se o robô passou desta distância da origem da célula (m); a escada tem topo central de 2,4 m e degraus de 1,2 a 3,0 m do centro (6 anéis de 0,30 m; o último em 3,0 m), e a borda plana da célula vai de 3,0 a 4,0 m: 3,5 m fica no meio dela
+    linha_min: float = 1.0  # 30/11, T19 §13.11: piso da linha das colunas de terreno do ANDAR; na linha 0 a escada de blocos tem degrau 0 (meia altura 1e-6 m) e o piso fica de folha: o robô cai em 15 de 25 episódios na `escada` e 17 de 18 na `escada_inv`; na linha 1 (1,7 cm) a `escada` cai 1 de 15
     piso_coluna: float = 0.05  # 27/11, T19 §13.4: fração mínima de cada coluna nos episódios de terreno do ANDAR; a coluna vencida desce até aqui e não some, para o robô não esquecer o terreno
     laje_do_centro: float = 0.75  # G1; S §12: o centro da laje a 0,75 m do centro da plataforma (m)
     # D1 (29/10: sai da cena.py): border_width do gerador de terreno (m)

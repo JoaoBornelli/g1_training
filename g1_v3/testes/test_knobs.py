@@ -176,6 +176,10 @@ class TestKnobs(unittest.TestCase):
         # P3 (R1, 30/10): a escada aleatória para na linha 6 (degrau até 0,15 m com caixa; primitive_terrains.py:1061).
         self.assertEqual(dict(t.linha_max_carregar)["escada_aleatoria"], 6)
 
+    def test_linha_min_do_terreno_do_andar_e_1(self):
+        # T19 §13.11: a linha 0 monta a escada de blocos com degrau 0 (piso de folha); as colunas de terreno do ANDAR partem de 1
+        self.assertEqual(Knobs().terreno.linha_min, 1.0)
+
     def test_fase_g_laje_do_centro_e_incl_max_do_terreno(self):
         # G1 e G3 (§6.2, fase G, 29/10): a laje do centro a 0,75 m da plataforma (S §12); a caixa a ≤ 15° no CARREGAR
         # do terreno (S §11.3). Um número só: a lane G3 lê o mesmo `Comando.incl_max_terreno_graus`.

@@ -84,7 +84,9 @@ class Curriculo:
         self._nivel_ter = dict.fromkeys(TAREFAS, 0)  # só o CARREGAR sobe aqui; o ANDAR tem a linha por coluna (abaixo); PEGAR e BOTAR ficam em 0
         # 27/11, T19: linha de terreno do ANDAR por coluna (a 0, `plano`, não é usada), movida no fecho pela taxa de travessia.
         # O `eventos.sorteia_fatia` preenche as visitas e as travessias da iteração (o molde de `vis_acum` e `fech_acum`)
-        self.linha = [0.0] * len(k_ter.colunas)
+        # 30/11, T19 §13.11: a escada de blocos na linha 0 tem degrau 0 e o piso fica de folha, então as colunas 1..8 nascem em `linha_min`
+        self._linha_min = k_ter.linha_min
+        self.linha = [0.0] + [self._linha_min] * (len(k_ter.colunas) - 1)
         self.vis_ter = [0] * len(k_ter.colunas)
         self.trav_ter = [0] * len(k_ter.colunas)
         # 13/11, M3: subnível do nível 0 do PEGAR e do BOTAR (laje alta primeiro). O índice do nível não muda com ele
@@ -178,7 +180,7 @@ class Curriculo:
         for c, n in enumerate(self.vis_ter):
             if c > 0 and n >= self.k.linha_n_min:
                 taxa = self.trav_ter[c] / n
-                self.linha[c] = min(max(self.linha[c] + self.k.linha_ganho * (taxa - self.k.zona_t_alvo), 0.0), float(self._max_ter["ANDAR"]))
+                self.linha[c] = min(max(self.linha[c] + self.k.linha_ganho * (taxa - self.k.zona_t_alvo), self._linha_min), float(self._max_ter["ANDAR"]))
                 self.vis_ter[c] = self.trav_ter[c] = 0
         for t in TAREFAS:
             self._conta_refino(t)
@@ -427,10 +429,11 @@ class Curriculo:
         self.z = list(zona.get("z", [1.0] * N_ETAPAS))
         self.vis_acum = list(zona.get("visitas", [0] * N_ETAPAS))
         self.fech_acum = list(zona.get("fechos", [0] * N_ETAPAS))
-        # 27/11, T19: estado sem a chave (checkpoint antigo): todas as colunas na linha 0, sem visitas
+        # 27/11, T19: estado sem a chave (checkpoint antigo): colunas 1..8 em `linha_min`, sem visitas.
+        # 30/11, §13.11: linhas lidas abaixo de `linha_min` sobem a ele (a coluna 0, `plano`, não é usada e fica em 0)
         ter = estado.get("terreno", {})
         n = len(self.linha)
-        self.linha = list(ter.get("linha", [0.0] * n))
+        self.linha = [0.0] + [max(v, self._linha_min) for v in ter.get("linha", [0.0] + [self._linha_min] * (n - 1))[1:]]
         self.vis_ter = list(ter.get("visitas", [0] * n))
         self.trav_ter = list(ter.get("travessias", [0] * n))
         if len(self.z) != N_ETAPAS:
