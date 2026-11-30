@@ -27,8 +27,8 @@ NOMES_COLUNAS = ("plano", "escada", "escada_inv", "rampa", "rampa_inv", "escada_
 TETOS_CARREGAR = (
     ("escada", 0.20, 0.15, 0.001),
     ("escada_inv", 0.20, 0.15, 0.001),
-    ("rampa", 0.36, 0.27, 0.001),
-    ("rampa_inv", 0.36, 0.27, 0.001),
+    ("rampa", 0.176, 0.132, 0.001),
+    ("rampa_inv", 0.176, 0.132, 0.001),
     ("escada_aleatoria", 0.20, 0.15, 0.001),
     ("obstaculos", 0.15, 0.10, 0.005),
     ("caixas", 0.15, 0.10, 0.005),

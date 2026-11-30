@@ -428,8 +428,8 @@ class Niveis:  # S §11.2
 class Terreno:  # S §11.2, §12; PD-20
     linhas: int = 13  # PD-20; terrains/config.py: linhas do gerador de terreno
     tamanho: tuple = (8.0, 8.0)  # PD-20; terrains/config.py: tamanho de cada célula (m)
-    # (tipo, teto em m): degrau, rampa e obstáculo (S §11.2)
-    tetos_andar: tuple = (("degrau", 0.20), ("rampa", 0.36), ("obstaculo", 0.15))
+    # (tipo, teto em m): degrau, rampa e obstáculo (S §11.2); T19 §13.12: rampa 0,176 = tan 10° (derivado)
+    tetos_andar: tuple = (("degrau", 0.20), ("rampa", 0.176), ("obstaculo", 0.15))
     # D1; ordem das colunas do gerador (o eventos lê daqui, sem importar a cena)
     colunas: tuple = ("plano", "escada", "escada_inv", "rampa", "rampa_inv", "escada_aleatoria",
                       "irregular", "obstaculos", "caixas")
