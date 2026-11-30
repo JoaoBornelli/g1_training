@@ -1,6 +1,6 @@
 # Recompensas e penalidades de locomoção e de estilo
 
-Código descrito: `g1_v3` no commit `69e8b6b`.
+Código descrito: `g1_v3` no commit `943bad5`.
 
 Fontes lidas:
 - `recompensas.py` (inteiro)
@@ -97,13 +97,13 @@ No reset de um env, o gerente grava `Episode_Reward/<termo>` = média do acumula
   - `f = no_degrau(ini, 1,0, restricao, 1) = ini + (1,0 − ini) · restricao / 1` (`recompensas.py:456`, `balanceador.py:48-51`).
   - Com `so` (o nome de uma tarefa), o fator vale só nos envs dessa tarefa, por `TAREFAS.index(so)`; nos outros vale 1 (`recompensas.py:457-458`). Sem `so`, o fator é igual para todos os envs. Dos 18 termos, só os três `desvio_*` passam `so`, com `so="CARREGAR"` (`recompensas.py:710`, `recompensas.py:716`, `recompensas.py:722`). As cercas, do documento 07, passam `so="ANDAR"`.
 - Os sete termos de estilo chamam `por_restricao` com `ini` = `Recompensa.estilo_inicio` = 0,25 (`knobs.py:260`). Quatro (`giro_xy`, `vel_junta`, `acel_junta`, `energia`) chamam sem `so`: o fator vai de 0,25 (`restricao` = 0) a 1,0 (`restricao` = 1) em todas as tarefas. Os três `desvio_*` (27/11, T20) chamam com `so="CARREGAR"`: no `CARREGAR` o fator é o mesmo, e no `ANDAR` vale 1, o peso cheio desde a iteração 0 (comentário em `knobs.py:260`).
-- `restricao()` é um escalar Python: o menor valor de `nivel/max_nivel` entre as 4 tarefas (`balanceador.py:345-348`).
+- `restricao()` é um escalar Python: o menor valor de `nivel/max_nivel` entre as 4 tarefas (`balanceador.py:347-350`).
   - `max_nivel` por tarefa (`balanceador.py:72-74`):
     - `ANDAR` = `round((Comando.frente_tetos[-1] − Comando.andar_inicio) / Comando.andar_passo)` = `round((1,0 − 0,3) / 0,1)` = 7 (`knobs.py:122`, `knobs.py:129`, `knobs.py:134`).
     - `CARREGAR` = `len(Comando.frente_tetos) − 1` = 4 (`knobs.py:122`).
     - `PEGAR` = `len(Niveis.pegar) − 1` = 4 (`knobs.py:417`).
     - `BOTAR` = `len(Niveis.botar) − 1` = 4 (`knobs.py:418`).
-  - O nível de uma tarefa só sobe de 1 em 1 (`balanceador.py:276`). Ele sobe quando a tarefa fica no portão por `Balanceador.iters_nivel` = 50 fechos de iteração seguidos (`knobs.py:395`, `balanceador.py:265-276`). `PEGAR` e `BOTAR` gastam antes um fecho de 50 seguidos no subnível: o subnível sobe de 0 a `len(Niveis.subnivel_extra) − 1` = 1 antes de o nível subir (`balanceador.py:273-276`, `balanceador.py:92`, `knobs.py:422`). `ANDAR` e `CARREGAR` não têm subnível (`balanceador.py:326-327`). Fora da restauração de estado salvo (`balanceador.py:416`), a única atribuição que muda o nível é a subida de `balanceador.py:276`.
+  - O nível de uma tarefa só sobe de 1 em 1 (`balanceador.py:278`). Ele sobe quando a tarefa fica no portão por `Balanceador.iters_nivel` = 50 fechos de iteração seguidos (`knobs.py:395`, `balanceador.py:267-278`). `PEGAR` e `BOTAR` gastam antes um fecho de 50 seguidos no subnível: o subnível sobe de 0 a `len(Niveis.subnivel_extra) − 1` = 1 antes de o nível subir (`balanceador.py:275-278`, `balanceador.py:94`, `knobs.py:422`). `ANDAR` e `CARREGAR` não têm subnível (`balanceador.py:328-329`). Fora da restauração de estado salvo (`balanceador.py:418`), a única atribuição que muda o nível é a subida de `balanceador.py:278`.
   - `restricao` muda só quando `fecha_iteracao` roda. A função `curriculo.v3` roda no reset de algum env e chama o fecho uma vez quando `common_step_counter // Balanceador.passos_por_iteracao` difere do valor guardado. `passos_por_iteracao` = 24 (`knobs.py:402`, `curriculo.py:119-122`).
   - O fator `por_restricao` lido por um termo só muda, portanto, num passo em que algum env reseta e o contador de iteração mudou.
 

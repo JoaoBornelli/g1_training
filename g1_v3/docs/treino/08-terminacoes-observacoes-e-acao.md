@@ -1,6 +1,6 @@
 # Terminações, observações e ação
 
-Código descrito: `g1_v3` no commit `69e8b6b`.
+Código descrito: `g1_v3` no commit `943bad5`.
 
 Fontes lidas:
 
@@ -15,12 +15,12 @@ Fontes lidas:
 - **tarefa**: o modo corrente do env. Os trechos da cadeia só publicam ANDAR, PEGAR, CARREGAR e BOTAR (`comando.py:175-179`). O vetor `TAREFAS` tem 6 nomes, mas REORIENTAR e LEVANTAR nunca aparecem num trecho (`knobs.py:42`).
 - **cadeia** e **trecho**: a cadeia é a sequência de tarefas de um episódio. Cada trecho é uma tarefa com duração sorteada (`comando.py:175-179`).
 - **etapa** ou **alvo**: o ponto de controle dentro de PEGAR e BOTAR. O vetor `ALVOS` lista P0, P1, P2, P3, B1, B2, B3 nos índices 0 a 6 (`knobs.py:44`). O índice −1 significa "nenhum".
-- **degrau do refino**: um inteiro de 0 a `Balanceador.degraus` = 5 (`knobs.py:401`) por tarefa. `v3_cur.degrau(tarefa)` o devolve (`balanceador.py:338-339`). O degrau sobe 1 e nunca desce. A cada fecho de iteração do balanceador, a contagem da tarefa cresce 1 quando a tarefa está no último nível (nas tarefas de cadeia, também com a célula `terreno` aberta e a linha de terreno no máximo: no ANDAR, o piso da média das linhas por coluna igual a 12) e a média das notas das células abertas é maior ou igual à média dos portões. Senão a contagem volta a 0. O degrau sobe quando a contagem chega a `Balanceador.iters_refino` = 100 (`balanceador.py:234-248`; `knobs.py:400`). O fecho de iteração ocorre quando `common_step_counter // Balanceador.passos_por_iteracao` muda, com `passos_por_iteracao` = 24 (`curriculo.py:119-122`; `knobs.py:402`).
-- **degrau global**: o menor degrau entre as 4 tarefas (`balanceador.py:341-343`).
-- **restrição**: o menor valor de `nível / nível máximo` entre as 4 tarefas, um número em [0, 1] (`balanceador.py:345-348`).
-- **trava do DR** (randomização de domínio): um booleano do balanceador que só liga e nunca desliga (`balanceador.py:101-103, 198-202`).
+- **degrau do refino**: um inteiro de 0 a `Balanceador.degraus` = 5 (`knobs.py:401`) por tarefa. `v3_cur.degrau(tarefa)` o devolve (`balanceador.py:340-341`). O degrau sobe 1 e nunca desce. A cada fecho de iteração do balanceador, a contagem da tarefa cresce 1 quando a tarefa está no último nível (nas tarefas de cadeia, também com a célula `terreno` aberta e a linha de terreno no máximo: no ANDAR, o piso da média das linhas por coluna igual a 12) e a média das notas das células abertas é maior ou igual à média dos portões. Senão a contagem volta a 0. O degrau sobe quando a contagem chega a `Balanceador.iters_refino` = 100 (`balanceador.py:236-250`; `knobs.py:400`). O fecho de iteração ocorre quando `common_step_counter // Balanceador.passos_por_iteracao` muda, com `passos_por_iteracao` = 24 (`curriculo.py:119-122`; `knobs.py:402`).
+- **degrau global**: o menor degrau entre as 4 tarefas (`balanceador.py:343-345`).
+- **restrição**: o menor valor de `nível / nível máximo` entre as 4 tarefas, um número em [0, 1] (`balanceador.py:347-350`).
+- **trava do DR** (randomização de domínio): um booleano do balanceador que só liga e nunca desliga (`balanceador.py:103-105, 200-204`).
 - **`v3_*`**: buffers por env que o código da v3 pendura no env (criados em `curriculo.py:39-90`).
-- **`ATIVO`**: a instância `Knobs()` de `knobs.py:569`. Os módulos de observação, estimador e terminação leem o `ATIVO` do módulo, e não o `k` que `make_env_cfg` recebe (`observacoes.py:42`, `terminacoes.py:109-110`, `env_cfg.py:81-88`).
+- **`ATIVO`**: a instância `Knobs()` de `knobs.py:570`. Os módulos de observação, estimador e terminação leem o `ATIVO` do módulo, e não o `k` que `make_env_cfg` recebe (`observacoes.py:42`, `terminacoes.py:109-110`, `env_cfg.py:81-88`).
 
 ## 2. Ordem de um passo da política
 
@@ -64,7 +64,7 @@ O gerente de ação guarda a ação crua do passo em `action` e as duas anterior
 
 ### 3.2 Escala por junta
 
-`escala_por_junta` devolve uma escala por junta (`knobs.py:589-592`):
+`escala_por_junta` devolve uma escala por junta (`knobs.py:590-593`):
 
 | Juntas | Escala (rad por unidade de ação) | Knob |
 |---|---|---|
@@ -73,11 +73,11 @@ O gerente de ação guarda a ação crua do passo em `action` e as duas anterior
 
 ⚠ Divergência: o comentário de `env_cfg.py:107` diz "escala 0,25"; o código dá 0,075 aos quatro punhos (pitch e yaw) por `escala_por_junta`.
 
-O `wrist_roll` usa 0,25: a regex do punho casa só `wrist_pitch` e `wrist_yaw` (`knobs.py:591`).
+O `wrist_roll` usa 0,25: a regex do punho casa só `wrist_pitch` e `wrist_yaw` (`knobs.py:592`).
 
 ### 3.3 Pose de offset
 
-O offset da ação é a pose de pé `q_de_pe`, 29 valores lidos de `dados/referencias.npz`, chave `q_de_pe` (`knobs.py:584-587`). `cena.py:225` a grava como `init_state.joint_pos`. O `JointPositionAction` copia `default_joint_pos` para o offset (`actions.py:218-219`).
+O offset da ação é a pose de pé `q_de_pe`, 29 valores lidos de `dados/referencias.npz`, chave `q_de_pe` (`knobs.py:585-588`). `cena.py:225` a grava como `init_state.joint_pos`. O `JointPositionAction` copia `default_joint_pos` para o offset (`actions.py:218-219`).
 
 Essa mesma pose é a posição de reset das juntas: o evento `juntas` usa `reset_joints_by_offset` com `position_range` (0,0; 0,0) e `velocity_range` (0,0; 0,0), sem sorteio (`env_cfg.py:159-160`). Ela também é a referência dos termos `juntas` e `vel_juntas` da observação (`mjlab/envs/mdp/observations.py:51-72`; a velocidade padrão é 0 em `cena.py:226`).
 
@@ -131,7 +131,7 @@ Os valores de kp e kd são os de `Contrato.pd` (`knobs.py:65-72`; linhas 66 a 71
 
 A associação dos grupos de motor às juntas está em `g1_constants.py:125-178`.
 
-Os mesmos limites aparecem na tabela `Recompensa.tau_max` (`knobs.py:286-292`) e em `TAU_MAX` (`knobs.py:572`). Essa tabela serve às recompensas e ao ruído de torque (seção 3.7), e não ao atuador.
+Os mesmos limites aparecem na tabela `Recompensa.tau_max` (`knobs.py:286-292`) e em `TAU_MAX` (`knobs.py:573`). Essa tabela serve às recompensas e ao ruído de torque (seção 3.7), e não ao atuador.
 
 ### 3.5 Atraso da ação
 
@@ -140,7 +140,7 @@ O atuador atrasa o comando em passos de física (5 ms cada). Todos os 9 grupos u
 | Parâmetro | Valor | Origem |
 |---|---|---|
 | `delay_min_lag` | 0 | `cena.py:195` |
-| `delay_max_lag` (capacidade) | `DR.atraso_refino[1]` × `Contrato.decimacao` = 3 × 4 = 12 passos de física | `knobs.py:513, 55`; `cena.py:188, 195` |
+| `delay_max_lag` (capacidade) | `DR.atraso_refino[1]` × `Contrato.decimacao` = 3 × 4 = 12 passos de física | `knobs.py:514, 55`; `cena.py:188, 195` |
 | `delay_update_period` | `NUNCA` = 10⁹ (nunca reamostra) | `knobs.py:47`; `cena.py:197` |
 | `delay_per_env_phase` | `False` | `cena.py:197` |
 
@@ -152,13 +152,13 @@ O `max_lag` corrente (o teto) não é a capacidade. Ele vale:
 
 | Momento | Teto do atuador (subpassos) | Teto da observação (passos) | Referência |
 |---|---|---|---|
-| Início do env (evento `atraso`, modo `startup`) | `DR.atraso_inicio[1]` × 4 = 0 | `DR.atraso_inicio[1]` = 0 | `knobs.py:511`; `env_cfg.py:197-198`; `eventos.py:244-258` |
+| Início do env (evento `atraso`, modo `startup`) | `DR.atraso_inicio[1]` × 4 = 0 | `DR.atraso_inicio[1]` = 0 | `knobs.py:512`; `env_cfg.py:197-198`; `eventos.py:244-258` |
 | A cada lote de resets, se o teto calculado difere de `DR.atraso_inicio[1]` | teto × 4 | teto | `curriculo.py:123-126` |
 
-O teto calculado é `cur.dr()["atraso_max"]` (`balanceador.py:381-382`):
+O teto calculado é `cur.dr()["atraso_max"]` (`balanceador.py:383-384`):
 
-- se o degrau global ≥ `DR.degrau_atraso_refino` (3, `knobs.py:514`): `DR.atraso_refino[1]` = 3;
-- senão: `ceil(DR.atraso_portao[1] × restrição − 10⁻⁹)`, com `DR.atraso_portao[1]` = 2 (`knobs.py:512`). Restrição 0 dá 0; restrição em (0; 0,5] dá 1; restrição em (0,5; 1] dá 2.
+- se o degrau global ≥ `DR.degrau_atraso_refino` (3, `knobs.py:515`): `DR.atraso_refino[1]` = 3;
+- senão: `ceil(DR.atraso_portao[1] × restrição − 10⁻⁹)`, com `DR.atraso_portao[1]` = 2 (`knobs.py:513`). Restrição 0 dá 0; restrição em (0; 0,5] dá 1; restrição em (0,5; 1] dá 2.
 
 O novo teto vale para os buffers de todos os envs (`eventos.py:254-258`), mas só o env que reseta sorteia um lag novo com ele.
 
@@ -168,7 +168,7 @@ Sem o evento `atraso`, a capacidade do buffer fica em 12 (atuador) e 3 (observa�
 
 ### 3.6 Viés do encoder
 
-O evento `vies_encoder` (modo `startup`) roda `dr.encoder_bias` com `bias_range` = (−`DR.vies_encoder`; +`DR.vies_encoder`) = (−0,015; +0,015) rad (`knobs.py:510`; `env_cfg.py:191-192`). Sorteia uma vez por env e por junta, uniforme (`mjlab/envs/mdp/dr/joint.py:209-241`), e o valor fica fixo na vida do env. Ele entra em dois lugares: no alvo enviado (seção 3.1) e no termo `juntas` do ator (seção 4.2).
+O evento `vies_encoder` (modo `startup`) roda `dr.encoder_bias` com `bias_range` = (−`DR.vies_encoder`; +`DR.vies_encoder`) = (−0,015; +0,015) rad (`knobs.py:511`; `env_cfg.py:191-192`). Sorteia uma vez por env e por junta, uniforme (`mjlab/envs/mdp/dr/joint.py:209-241`), e o valor fica fixo na vida do env. Ele entra em dois lugares: no alvo enviado (seção 3.1) e no termo `juntas` do ator (seção 4.2).
 
 ### 3.7 Perturbações do atuador (só no treino)
 
@@ -176,10 +176,10 @@ Estes eventos não existem no play (`env_cfg.py:169-181, 200-210`). Todos sortei
 
 | Evento | Quando | O que sorteia | Faixa | Referência |
 |---|---|---|---|---|
-| `pd` | reset do episódio | Fator de escala de kp e de kd, independentes, por env e por junta. | [`no_degrau(1; 0,9; g; 5)`; `no_degrau(1; 1,1; g; 5)`], com `DR.pd` = (0,9; 1,1) (`knobs.py:535`) e g = degrau global. Em g = 0 vale [1; 1]; em g = 5, [0,9; 1,1]. | `eventos.py:523-532`; `balanceador.py:368-369, 385`; `dr/actuator.py:70-108` |
-| `forca_motor` (pernas e cintura) | reset do episódio | Fator de escala do limite de torque, por env e por junta. | [`no_degrau(1; 0,9; g; 5)`; `no_degrau(1; 1,1; g; 5)`] com `DR.forca_motor` = (0,9; 1,1) (`knobs.py:536`). | `eventos.py:534-546`; `balanceador.py:368-369, 386`; `dr/actuator.py:230-257` |
-| `forca_motor` (braços: shoulder, elbow, wrist) | reset do episódio | Idem. | [`no_degrau(1; 0,8; g; 5)`; `no_degrau(1; 1,1; g; 5)`] com `DR.forca_motor_bracos` = (0,8; 1,1) (`knobs.py:537`). | `eventos.py:534-546`; `balanceador.py:368-369, 387`; `env_cfg.py:151-152` |
-| `rfi` | a cada passo da política | Torque externo por junta e por env: `(2u − 1) · s · TAU_MAX[j]`, com u uniforme em [0; 1). Vale nos 4 subpassos. | `s = no_degrau(DR.rfi[0]; DR.rfi[1]; g; 5)` = de 0,05 a 0,10 (`knobs.py:534`) quando a trava `subida` está ligada (nível de PEGAR + nível de CARREGAR > 0); senão `s = 0`. | `eventos.py:605-615`; `balanceador.py:202, 384` |
+| `pd` | reset do episódio | Fator de escala de kp e de kd, independentes, por env e por junta. | [`no_degrau(1; 0,9; g; 5)`; `no_degrau(1; 1,1; g; 5)`], com `DR.pd` = (0,9; 1,1) (`knobs.py:536`) e g = degrau global. Em g = 0 vale [1; 1]; em g = 5, [0,9; 1,1]. | `eventos.py:523-532`; `balanceador.py:370-371, 387`; `dr/actuator.py:70-108` |
+| `forca_motor` (pernas e cintura) | reset do episódio | Fator de escala do limite de torque, por env e por junta. | [`no_degrau(1; 0,9; g; 5)`; `no_degrau(1; 1,1; g; 5)`] com `DR.forca_motor` = (0,9; 1,1) (`knobs.py:537`). | `eventos.py:534-546`; `balanceador.py:370-371, 388`; `dr/actuator.py:230-257` |
+| `forca_motor` (braços: shoulder, elbow, wrist) | reset do episódio | Idem. | [`no_degrau(1; 0,8; g; 5)`; `no_degrau(1; 1,1; g; 5)`] com `DR.forca_motor_bracos` = (0,8; 1,1) (`knobs.py:538`). | `eventos.py:534-546`; `balanceador.py:370-371, 389`; `env_cfg.py:151-152` |
+| `rfi` | a cada passo da política | Torque externo por junta e por env: `(2u − 1) · s · TAU_MAX[j]`, com u uniforme em [0; 1). Vale nos 4 subpassos. | `s = no_degrau(DR.rfi[0]; DR.rfi[1]; g; 5)` = de 0,05 a 0,10 (`knobs.py:535`) quando a trava `subida` está ligada (nível de PEGAR + nível de CARREGAR > 0); senão `s = 0`. | `eventos.py:605-615`; `balanceador.py:204, 386` |
 
 A função `no_degrau(ini, fim, d, degraus)` vale `ini + (fim − ini) · d / degraus` (`balanceador.py:48-51`). Aqui `degraus` = `Balanceador.degraus` = 5 (`knobs.py:401`).
 
@@ -212,12 +212,12 @@ O ator recebe um vetor de 1 457 números quando o lidar está ligado. A conta é
 
 | # | Termo | Posição no vetor | Dim por quadro | Histórico | Escala | Ruído antes da escala | Atraso | O que mede |
 |---|---|---|---|---|---|---|---|---|
-| 1 | `giro_base` | 0–14 | 3 | 5 | 0,2 (`knobs.py:59`) | ±0,2 (`DR.ruido_obs`, `knobs.py:516`) | sim | Velocidade angular da pelve (rad/s) mais o viés fixo do episódio (seção 5.5). |
-| 2 | `gravidade` | 15–29 | 3 | 5 | 1,0 (`knobs.py:59`) | ±0,05 (`knobs.py:516`) | sim | Vetor da gravidade no frame da base, girado pela inclinação fixa do IMU (seção 5.5). |
+| 1 | `giro_base` | 0–14 | 3 | 5 | 0,2 (`knobs.py:59`) | ±0,2 (`DR.ruido_obs`, `knobs.py:517`) | sim | Velocidade angular da pelve (rad/s) mais o viés fixo do episódio (seção 5.5). |
+| 2 | `gravidade` | 15–29 | 3 | 5 | 1,0 (`knobs.py:59`) | ±0,05 (`knobs.py:517`) | sim | Vetor da gravidade no frame da base, girado pela inclinação fixa do IMU (seção 5.5). |
 | 3 | `comando` | 30–44 | 3 | 5 | 1,0 (`knobs.py:60`) | nenhum | não | Comando de velocidade da base (vx, vy, wz) no frame da base. |
 | 4 | `fase` | 45–54 | 2 | 5 | 1,0 (`knobs.py:60`) | nenhum | não | Seno e cosseno da fase do relógio de marcha. |
-| 5 | `juntas` | 55–199 | 29 | 5 | 1,0 (`knobs.py:60`) | ±0,01 (`knobs.py:516`) | sim | Posição de cada junta mais o viés do encoder, menos `q_de_pe` (rad). |
-| 6 | `vel_juntas` | 200–344 | 29 | 5 | 0,05 (`knobs.py:61`) | ±1,5 (`knobs.py:516`) | sim | Velocidade de cada junta (rad/s). |
+| 5 | `juntas` | 55–199 | 29 | 5 | 1,0 (`knobs.py:60`) | ±0,01 (`knobs.py:517`) | sim | Posição de cada junta mais o viés do encoder, menos `q_de_pe` (rad). |
+| 6 | `vel_juntas` | 200–344 | 29 | 5 | 0,05 (`knobs.py:61`) | ±1,5 (`knobs.py:517`) | sim | Velocidade de cada junta (rad/s). |
 | 7 | `acao` | 345–489 | 29 | 5 | 1,0 (`knobs.py:61`) | nenhum | não | A ação crua do passo que acabou de rodar. |
 | 8 | `tarefa` | 490–519 | 6 | 5 | 1,0 (`knobs.py:62`) | nenhum | não | One-hot de `v3_tarefa` nos 6 nomes de `TAREFAS`. |
 | 9 | `caixa` | 520–574 | 11 | 5 | 1,0 (`knobs.py:62`) | nenhum | não | A caixa estimada (8) e o alvo corrente (3), no frame de rumo (só o yaw) da base estimada (`estimador.py:191-194, 381-383`). |
@@ -234,7 +234,7 @@ Fonte de cada termo:
   - ANDAR (`sorteia_velocidade`, `comando.py:125-147`), com `n` = nível do ANDAR (0 a 7, `balanceador.py:72`): `frente` = min(`Comando.andar_inicio` + `Comando.andar_passo`·n; `Comando.frente_tetos[-1]`) = min(0,3 + 0,1·n; 1,0) m/s. `tras` = min(0,3 + 0,1·n; `Comando.tras_teto_max`) = min(0,3 + 0,1·n; 0,5) m/s. `lado` = min(`Comando.andar_lado_inicio` + 0,1·n; `Comando.lado_teto_max`) = min(0,2 + 0,1·n; 0,3) m/s. `giro` = min(`Comando.andar_giro_inicio` + 0,1·n; `Comando.giro_tetos[-1]`) = min(0,3 + 0,1·n; 0,5) rad/s (`knobs.py:122-134`).
   - ANDAR no plano (tipo `andar`), forma do sorteio (`comando.py:136-146`): (vx, vy) é um ponto uniforme numa meia elipse, com raio √U e ângulo U(−π/2; +π/2). O semieixo x vale `frente` com probabilidade `frente`/(`frente`+`tras`) e −`tras` no resto. O semieixo y vale `lado`. wz = `giro`·U(−1; 1). Depois, |wz| < `Comando.giro_min` (0,1) vira 0, e ‖(vx, vy)‖ < `Comando.linear_min` (0,1) vira (0, 0) (`knobs.py:132-133`). Com probabilidade `Comando.andar_parado` (0,10), os três valores viram 0 (`knobs.py:135`). Na célula `terreno`, `frente` e `tras` ficam limitados a `Comando.terreno_v_max` = 1,0 (`comando.py:131-132`; `knobs.py:148`). T19 (27/11): no ANDAR de terreno o sorteio é só `vx` = `frente` · √U, com `vy` = 0 e `wz` = 0 (`comando.py:137-138`). O `wz` vem do rumo: o mjlab põe `wz` = erro de rumo (ganho 1,0), com teto de ±0,5 rad/s, e a v3 zera `|wz|` < `giro_min` (`comando.py:943-948`). O arquivo `04-comando-de-velocidade.md`, seção 4.5, descreve o rumo.
   - CARREGAR na fatia B, com `n` = nível do CARREGAR (0 a 4) (`comando.py:148-157`): `frente` = `Comando.frente_tetos[n]` = (0,4; 0,55; 0,7; 0,85; 1,0)[n] m/s; `tras` = min(`frente`; `Comando.tras_teto_max` 0,5); `lado` = min(`frente`; `Comando.lado_teto_max` 0,3); `giro` = `Comando.giro_tetos[min(n, 3)]` = (0,3; 0,4; 0,5; 0,5) rad/s (`knobs.py:122-125`). Os tipos de célula `reto`, `terreno` e `arco` sorteiam (vx, vy) por `_anda`: uma de 4 direções (+x, −x, +y, −y) com probabilidade 1/4, e módulo U(piso; teto). O piso vale `Comando.piso_velocidade` = 0,25 nas direções x e `Comando.piso_lado` = 0,2 nas direções y (`comando.py:102-110`; `knobs.py:126-127`). O tipo `terreno` limita `frente` e `tras` a 1,0. Os tipos `arco` e `giro_lugar` sorteiam wz = ±U(0,25; `giro`), com sinal de probabilidade 1/2 (`comando.py:113-115, 156-157`). O tipo `giro_lugar` deixa o linear em zero.
-  - O tipo de célula é sorteado entre as células abertas (`comando.py:915-918`; `balanceador.py:306-316`). A regra das probabilidades dessas células fica fora deste documento.
+  - O tipo de célula é sorteado entre as células abertas (`comando.py:915-918`; `balanceador.py:308-318`). A regra das probabilidades dessas células fica fora deste documento.
 - `fase`: `privilegiados(fase=True)` devolve `[sin(2π·f), cos(2π·f)]`, com `f = v3_fase_marcha` (`observacoes.py:312-314`). O relógio soma `step_dt` a `_fase_t` só quando `‖comando‖ > Comando.limiar_marcha` (0,1, `knobs.py:141`), e `f = (_fase_t / Comando.periodo_marcha) mod 1`, com `Comando.periodo_marcha` = 0,8 s (`knobs.py:140`; `comando.py:863, 872-873`). O relógio roda no `_update_metrics` do `twist`, no início do `compute` do gerente de comando, antes de o gerente reamostrar o comando (`command_manager.py:109-115`). O reset do env zera `_fase_t` (`comando.py:885`).
 - `juntas`: `joint_pos_rel(biased=True)` = `joint_pos_biased − default_joint_pos` (`observacoes.py:394`; `observations.py:51-61`; `entity/data.py:369-371`).
 - `vel_juntas`: `joint_vel_rel` = `joint_vel − default_joint_vel` (`observacoes.py:395`; `observations.py:64-72`).
@@ -249,7 +249,7 @@ O ruído do ator é uniforme e aditivo. `Unoise(n_min=−r, n_max=+r)` soma, a c
 
 - Quando: a cada passo da política, para todos os 29 (ou 3) elementos, de forma independente.
 - Onde: antes da escala, do atraso e do histórico (`observation_manager.py:331-340`). Cada quadro do histórico leva um sorteio próprio, porque o ruído entra antes do histórico. Os quadros preenchidos com o primeiro valor depois do reset repetem o mesmo sorteio (`circular_buffer.py:210-215`).
-- Quais termos: só `giro_base`, `gravidade`, `juntas` e `vel_juntas`, com os raios de `DR.ruido_obs` = (("giro_base", 0,2), ("gravidade", 0,05), ("juntas", 0,01), ("vel_juntas", 1,5)) (`knobs.py:516`).
+- Quais termos: só `giro_base`, `gravidade`, `juntas` e `vel_juntas`, com os raios de `DR.ruido_obs` = (("giro_base", 0,2), ("gravidade", 0,05), ("juntas", 0,01), ("vel_juntas", 1,5)) (`knobs.py:517`).
 - Ruído efetivo depois da escala: `giro_base` ±0,04 (0,2 × 0,2), `gravidade` ±0,05, `juntas` ±0,01 rad, `vel_juntas` ±0,075 (1,5 × 0,05).
 
 ### 4.4 Atraso da observação
@@ -261,7 +261,7 @@ Cada termo atrasado tem o seu `DelayBuffer`, com estes parâmetros (`observacoes
 | Parâmetro | Valor | Origem |
 |---|---|---|
 | `delay_min_lag` | 0 | `observacoes.py:383` |
-| `delay_max_lag` (capacidade) | `DR.atraso_refino[1]` = 3 | `knobs.py:513`; `observacoes.py:371, 384` |
+| `delay_max_lag` (capacidade) | `DR.atraso_refino[1]` = 3 | `knobs.py:514`; `observacoes.py:371, 384` |
 | `delay_update_period` | `NUNCA` = 10⁹ | `knobs.py:47`; `observacoes.py:385` |
 | `delay_per_env_phase` | `False` | `observacoes.py:386` |
 | `delay_per_env` | `True` (padrão do mjlab) | `observation_manager.py:42, 471` |
@@ -364,10 +364,10 @@ As quatro derivas valem `no_degrau(ini, fim, g, 5)` no degrau global g (`comando
 
 | Deriva | Início (g = 0) | Refino (g = 5) | Knob |
 |---|---|---|---|
-| `deriva_odo` (m/√m) | 0,002 | 0,0075 | `Estimador.deriva_odo` (`knobs.py:473`) |
-| `deriva_rumo` (rad/√m) | 0,002 | 0,005 | `Estimador.deriva_rumo` (`knobs.py:474`) |
-| `deriva_pos_giro` (m/√rad) | 0,004 | 0,008 | `Estimador.deriva_pos_giro` (`knobs.py:475`) |
-| `deriva_rumo_giro` (rad/√rad) | 0,0035 | 0,014 | `Estimador.deriva_rumo_giro` (`knobs.py:476`) |
+| `deriva_odo` (m/√m) | 0,002 | 0,0075 | `Estimador.deriva_odo` (`knobs.py:474`) |
+| `deriva_rumo` (rad/√m) | 0,002 | 0,005 | `Estimador.deriva_rumo` (`knobs.py:475`) |
+| `deriva_pos_giro` (m/√rad) | 0,004 | 0,008 | `Estimador.deriva_pos_giro` (`knobs.py:476`) |
+| `deriva_rumo_giro` (rad/√rad) | 0,0035 | 0,014 | `Estimador.deriva_rumo_giro` (`knobs.py:477`) |
 
 ### 5.3 A caixa estimada (termo `caixa`)
 
@@ -376,27 +376,27 @@ As quatro derivas valem `no_degrau(ini, fim, g, 5)` no degrau global g (`comando
 **Visibilidade** (`visivel`, `estimador.py:111-126`; chamada em `observacoes.py:187-188`). A caixa tem 9 pontos: o centro e os 8 cantos, em fração da meia aresta real (`observacoes.py:49-50, 166-169`). A câmera é o site `d435` no torso (`observacoes.py:47`, `cena.py:159-167`). A caixa é visível se:
 
 - o ponto do centro está dentro do campo de visão e da faixa de distância; e
-- pelo menos `Estimador.pontos_visiveis_min` = 3 (`knobs.py:470`) dos 9 pontos estão no campo de visão, na faixa e sem oclusão.
+- pelo menos `Estimador.pontos_visiveis_min` = 3 (`knobs.py:471`) dos 9 pontos estão no campo de visão, na faixa e sem oclusão.
 
-Os limites são: metade do campo horizontal = `Estimador.fov_h_graus` / 2 = 69° / 2 (`knobs.py:455`), metade do vertical = `Estimador.fov_v_graus` / 2 = 42° / 2 (`knobs.py:456`) e distância em `Estimador.alcance` = (0,28; 3,0) m (`knobs.py:457`). A oclusão testa a distância do segmento câmera–ponto às 8 cápsulas dos braços; há oclusão se a distância fica menor que o raio da cápsula (`estimador.py:120-126`; `_BRACO`, `observacoes.py:71`). A câmera fica em `Estimador.d435_pos` (`knobs.py:477`) com pitch `Estimador.d435_pitch` (`knobs.py:478`).
+Os limites são: metade do campo horizontal = `Estimador.fov_h_graus` / 2 = 69° / 2 (`knobs.py:456`), metade do vertical = `Estimador.fov_v_graus` / 2 = 42° / 2 (`knobs.py:457`) e distância em `Estimador.alcance` = (0,28; 3,0) m (`knobs.py:458`). A oclusão testa a distância do segmento câmera–ponto às 8 cápsulas dos braços; há oclusão se a distância fica menor que o raio da cápsula (`estimador.py:120-126`; `_BRACO`, `observacoes.py:71`). A câmera fica em `Estimador.d435_pos` (`knobs.py:478`) com pitch `Estimador.d435_pitch` (`knobs.py:479`).
 
 **Leituras e entrega** (`EstimadorCaixa.passo`, `estimador.py:282-371`). O tempo é `t = common_step_counter × step_dt` (`observacoes.py:191`).
 
-- Grade: o estimador gera uma amostra em cada instante `t0 + k / taxa_hz`, com `Estimador.taxa_hz` = 30 Hz (`knobs.py:451`) e `t0` o instante do primeiro passo depois do reset (`estimador.py:289-291, 320-338`). Cada amostra interpola linearmente a pose real entre o passo anterior e o atual, e a orientação por interpolação normalizada (`estimador.py:325-330`).
-- Latência: a amostra só chega em `t_amostra + Estimador.latencia_s` = 0,033 s (`knobs.py:452`; `estimador.py:343`). O registro guarda a entrega mais recente (`estimador.py:344-352`). A fila tem `ceil(0,033 × 30) + 3` = 4 espaços (`estimador.py:217-218`).
+- Grade: o estimador gera uma amostra em cada instante `t0 + k / taxa_hz`, com `Estimador.taxa_hz` = 30 Hz (`knobs.py:452`) e `t0` o instante do primeiro passo depois do reset (`estimador.py:289-291, 320-338`). Cada amostra interpola linearmente a pose real entre o passo anterior e o atual, e a orientação por interpolação normalizada (`estimador.py:325-330`).
+- Latência: a amostra só chega em `t_amostra + Estimador.latencia_s` = 0,033 s (`knobs.py:453`; `estimador.py:343`). O registro guarda a entrega mais recente (`estimador.py:344-352`). A fila tem `ceil(0,033 × 30) + 3` = 4 espaços (`estimador.py:217-218`).
 - Validade de uma amostra: é válida se a caixa é visível no passo atual, se um sorteio U[0; 1) ≥ `perda` e se o instante da amostra ≥ `_rajada_ate` do env (`estimador.py:331`).
-- Saída: é a última amostra entregue. Sem leitura nova, se a caixa está presa às palmas, ela anda com o ponto médio das palmas e gira com o rumo do eixo das palmas; solta, fica parada no mundo (`estimador.py:353-371`). A caixa está presa quando `‖caixa − meio das palmas‖ < meia aresta + Estimador.presa_margem` (0,05 m, `knobs.py:454`), avaliada a cada leitura nova (`estimador.py:364`).
+- Saída: é a última amostra entregue. Sem leitura nova, se a caixa está presa às palmas, ela anda com o ponto médio das palmas e gira com o rumo do eixo das palmas; solta, fica parada no mundo (`estimador.py:353-371`). A caixa está presa quando `‖caixa − meio das palmas‖ < meia aresta + Estimador.presa_margem` (0,05 m, `knobs.py:455`), avaliada a cada leitura nova (`estimador.py:364`).
 - Conversão para a base: `saida_b` põe a pose no frame de rumo da base estimada e reduz a orientação pela simetria do cubo (`estimador.py:378-387`).
 
 **Os 8 canais de `saida_b`** (`estimador.py:378-387`): posição no frame da base (3), rotvec (3), meia aresta estimada (1) e idade (1).
 
 - O rotvec é o de menor ângulo entre as 24 rotações do cubo (`reduz_simetria_cubo`, `estimador.py:59-91`), do quaternion `conj(quat da base real) · quat estimada`.
-- A idade é `t − instante da última leitura`, limitada a `Estimador.idade_max` = 2,0 s (`knobs.py:453`).
+- A idade é `t − instante da última leitura`, limitada a `Estimador.idade_max` = 2,0 s (`knobs.py:454`).
 - Sem nenhuma leitura no episódio, os 7 primeiros canais valem 0 e a idade vale 2,0 (`estimador.py:380, 386`).
 
 **Os 3 canais do alvo** (`observacoes.py:195-199`): `alvo_no_frame_da_base(v3_alvo_w, odo)` (`estimador.py:191-194`). O alvo vale 0 em três casos: tarefa CARREGAR; tarefa BOTAR com `v3_aviso` ligado; outra tarefa com `v3_alvo_idx < 0` (`observacoes.py:196-197`). Nos 11 canais, tudo vale 0 quando a tarefa é ANDAR (`observacoes.py:199`).
 
-No BOTAR, o alvo `v3_alvo_w` nasce com um viés uniforme, sorteado na abertura do BOTAR: U(−v; +v) por eixo, com `v` em x e y = `no_degrau(0,01; 0,05; g; 5)` (`Estimador.vies_alvo_botar_xy`, `knobs.py:461`) e `v` em z = `no_degrau(0,005; 0,03; g; 5)` (`Estimador.vies_alvo_botar_z`, `knobs.py:462`) (`comando.py:551-557`). O PEGAR abre o P0 na primeira leitura válida da caixa: o env está em PEGAR sem alvo e `tem_leitura()` vale verdadeiro, isto é, existe uma entrega e `t − instante da entrega < Estimador.idade_max` = 2,0 s (`comando.py:364-392`; `estimador.py:373-376`; `knobs.py:453`).
+No BOTAR, o alvo `v3_alvo_w` nasce com um viés uniforme, sorteado na abertura do BOTAR: U(−v; +v) por eixo, com `v` em x e y = `no_degrau(0,01; 0,05; g; 5)` (`Estimador.vies_alvo_botar_xy`, `knobs.py:462`) e `v` em z = `no_degrau(0,005; 0,03; g; 5)` (`Estimador.vies_alvo_botar_z`, `knobs.py:463`) (`comando.py:551-557`). O PEGAR abre o P0 na primeira leitura válida da caixa: o env está em PEGAR sem alvo e `tem_leitura()` vale verdadeiro, isto é, existe uma entrega e `t − instante da entrega < Estimador.idade_max` = 2,0 s (`comando.py:364-392`; `estimador.py:373-376`; `knobs.py:454`).
 
 **Sorteios por episódio** (no reset do env, `EstimadorCaixa.reinicia`, `estimador.py:262-280`):
 
@@ -424,49 +424,49 @@ A rajada só abre se `rajada_taxa`(g) > 0 e o gerador existe (`estimador.py:313`
 
 | Grandeza | Início (g = 0) | Refino (g = 5) | Knob |
 |---|---|---|---|
-| `sigma_pos` (m, absoluto) | 0,005 | 0 | `Estimador.sigma_pos[0]` (`knobs.py:471`) |
-| `sigma_pos_rel` (fração da distância) | 0 | 0,02 | `Estimador.sigma_pos[1]` (`knobs.py:471`) |
-| `vies_meia` (m) | 0,005 | 0,02 | `Estimador.vies_meia` (`knobs.py:459`) |
-| `vies_pos` (m) | 0,0 | 0,02 | `Estimador.vies_pos` (`knobs.py:460`) |
-| Mediana do ângulo do viés (graus) | 1,5 | 5,3 | `Estimador.ori_graus` (`knobs.py:465`) |
-| p90 do ângulo do viés (graus) | 2,5 | 15,3 | `Estimador.ori_graus` (`knobs.py:465`) |
-| `ori_leitura_graus` | 0,0 | 1,0 | `Estimador.ori_leitura_graus` (`knobs.py:466`) |
-| `perda` (probabilidade por amostra) | 0,005 | 0,022 | `Estimador.perda` (`knobs.py:472`) |
-| `rajada_taxa` (1/s) | 0,0 | 0,035 | `Estimador.rajada_taxa` (`knobs.py:469`) |
+| `sigma_pos` (m, absoluto) | 0,005 | 0 | `Estimador.sigma_pos[0]` (`knobs.py:472`) |
+| `sigma_pos_rel` (fração da distância) | 0 | 0,02 | `Estimador.sigma_pos[1]` (`knobs.py:472`) |
+| `vies_meia` (m) | 0,005 | 0,02 | `Estimador.vies_meia` (`knobs.py:460`) |
+| `vies_pos` (m) | 0,0 | 0,02 | `Estimador.vies_pos` (`knobs.py:461`) |
+| Mediana do ângulo do viés (graus) | 1,5 | 5,3 | `Estimador.ori_graus` (`knobs.py:466`) |
+| p90 do ângulo do viés (graus) | 2,5 | 15,3 | `Estimador.ori_graus` (`knobs.py:466`) |
+| `ori_leitura_graus` | 0,0 | 1,0 | `Estimador.ori_leitura_graus` (`knobs.py:467`) |
+| `perda` (probabilidade por amostra) | 0,005 | 0,022 | `Estimador.perda` (`knobs.py:473`) |
+| `rajada_taxa` (1/s) | 0,0 | 0,035 | `Estimador.rajada_taxa` (`knobs.py:470`) |
 
-A duração da rajada, `Estimador.rajada_s` = (0,3; 1,0) s (`knobs.py:468`), não depende do degrau (`estimador.py:314-316`).
+A duração da rajada, `Estimador.rajada_s` = (0,3; 1,0) s (`knobs.py:469`), não depende do degrau (`estimador.py:314-316`).
 
 ### 5.4 O lidar e o mapa (termo `mapa`)
 
-O lidar está ligado. `Percepcao.ligada` = `True` (`knobs.py:483`). A task `Mjlab-G1-V3` usa `make_env_cfg()` com `ATIVO` (`tarefa.py:23, 58-64`). Com `ligada` verdadeiro, a cena ganha o sensor `lidar` (`cena.py:419-429`) e a observação inclui o `mapa` nos dois grupos (`observacoes.py:401-402`).
+O lidar está ligado. `Percepcao.ligada` = `True` (`knobs.py:484`). A task `Mjlab-G1-V3` usa `make_env_cfg()` com `ATIVO` (`tarefa.py:23, 58-64`). Com `ligada` verdadeiro, a cena ganha o sensor `lidar` (`cena.py:419-429`) e a observação inclui o `mapa` nos dois grupos (`observacoes.py:401-402`).
 
 A task `Mjlab-G1-V3-SemPercepcao` usa `ligada=False` (`tarefa.py:26, 53-54, 66-72`). Nela o sensor sai da cena (`cena.py:419-420`), o `mapa` sai dos dois grupos, o vetor do ator tem 575 números e o do crítico, 636.
 
-**O sensor** (`cena.py:423-428`): `RayCastSensorCfg` ancorado no site `mid360` do `torso_link` (posição `Percepcao.mid360_pos`, `knobs.py:501`; quaternion `Percepcao.mid360_quat`, `knobs.py:502`; site criado em `cena.py:165`). Os raios têm `ray_alignment="base"`, `max_distance` = `Percepcao.alcance[1]` = 6,0 m (`knobs.py:490`), grupos de geom (0, 1, 3) (terreno, mobília, almofadas) e `exclude_parent_body=True`.
+**O sensor** (`cena.py:423-428`): `RayCastSensorCfg` ancorado no site `mid360` do `torso_link` (posição `Percepcao.mid360_pos`, `knobs.py:502`; quaternion `Percepcao.mid360_quat`, `knobs.py:503`; site criado em `cena.py:165`). Os raios têm `ray_alignment="base"`, `max_distance` = `Percepcao.alcance[1]` = 6,0 m (`knobs.py:491`), grupos de geom (0, 1, 3) (terreno, mobília, almofadas) e `exclude_parent_body=True`.
 
-**O padrão de raios** (`PadraoMid360`, `percepcao_lidar.py:18-29`): `dados/mid360_passos.npz` tem direções de forma (200, 205, 3). A cada passo, `direcoes(passo)` devolve o trecho `passo mod 200`, com `passo = common_step_counter`, e a observação copia `direcoes(passo + 1)` para o sensor, para o `sense` seguinte (`observacoes.py:222-223`). Há, portanto, 205 raios por passo. O knob `Percepcao.raios_por_passo` (205, `knobs.py:489`) não é lido por nenhuma instrução; o número de raios sai do arquivo.
+**O padrão de raios** (`PadraoMid360`, `percepcao_lidar.py:18-29`): `dados/mid360_passos.npz` tem direções de forma (200, 205, 3). A cada passo, `direcoes(passo)` devolve o trecho `passo mod 200`, com `passo = common_step_counter`, e a observação copia `direcoes(passo + 1)` para o sensor, para o `sense` seguinte (`observacoes.py:222-223`). Há, portanto, 205 raios por passo. O knob `Percepcao.raios_por_passo` (205, `knobs.py:490`) não é lido por nenhuma instrução; o número de raios sai do arquivo.
 
 **Pipeline de uma leitura** (`passo_de_percepcao`, `observacoes.py:100-113`; chamada em `observacoes.py:212-233`), uma vez por passo:
 
 1. **Pontos** (`pontos_no_frame_do_mapa`, `percepcao_lidar.py:43-73`). Com o gerador ligado, cada raio recebe:
-   - ruído de alcance N(0; `Percepcao.ruido_alcance`) = N(0; 0,02 m) (`knobs.py:491`);
-   - ruído de direção N(0; `Percepcao.ruido_angulo_graus`) = N(0; 0,15°) por componente, com a direção renormalizada (`knobs.py:492`);
-   - perda: o raio cai se U[0; 1) < `Percepcao.perda` = 0,01 (`knobs.py:493`);
-   - uma inclinação por env e por passo: rotvec N(0; `Percepcao.ruido_incl_graus`) = N(0; 0,5°) por eixo, composta com a inclinação fixa do IMU `v3_incl_imu` (`knobs.py:494`; `percepcao_lidar.py:62-64`).
+   - ruído de alcance N(0; `Percepcao.ruido_alcance`) = N(0; 0,02 m) (`knobs.py:492`);
+   - ruído de direção N(0; `Percepcao.ruido_angulo_graus`) = N(0; 0,15°) por componente, com a direção renormalizada (`knobs.py:493`);
+   - perda: o raio cai se U[0; 1) < `Percepcao.perda` = 0,01 (`knobs.py:494`);
+   - uma inclinação por env e por passo: rotvec N(0; `Percepcao.ruido_incl_graus`) = N(0; 0,5°) por eixo, composta com a inclinação fixa do IMU `v3_incl_imu` (`knobs.py:495`; `percepcao_lidar.py:62-64`).
 
-   Sem o gerador, nenhum ruído entra. Um raio vale se a distância `d` está em `Percepcao.alcance` = (0,1; 6,0) m (`knobs.py:490`; `percepcao_lidar.py:65`). Os pontos vão ao mundo, depois ao frame de rumo da base (`percepcao_lidar.py:66-72`). A altura `z` do ponto é medida a partir da sola do pé mais baixo (`z_pe_min`, `observacoes.py:236-243`).
-2. **Filtro do corpo** (`filtra_corpo`, `percepcao_lidar.py:76-89`). Remove o ponto a menos de `raio + Percepcao.margem_corpo` de uma das 33 cápsulas do corpo, com `margem_corpo` = 0,03 m (`knobs.py:500`), e o ponto a menos de `Percepcao.raio_min` = 0,85 m do sensor (`knobs.py:488`). As cápsulas vêm de `dados/capsulas.npz` (`observacoes.py:66-73`).
-3. **Transporte** (`FiltroDeElevacao.prediz`, `percepcao_lidar.py:141-161`). Move o mapa interno pelo deslocamento da odometria, só em células inteiras; o resto fica em `o`. A altura `h` das células vistas desce pela variação de `z_ref`. A variância `P` cresce em `Percepcao.q_desloc` × deslocamento + `Percepcao.q_giro` × |giro| + `Percepcao.q_tempo` × dt, com `q_desloc` = 4·10⁻⁴, `q_giro` = 4·10⁻⁴ e `q_tempo` = 2,5·10⁻⁵ (`knobs.py:496-498`). A célula que sai do mapa volta a "nunca vista".
-4. **Atualização de Kalman por célula** (`atualiza`, `percepcao_lidar.py:163-190`). Cada célula usa a média dos `z` dos pontos que caem nela. Com `n` pontos e distância média `d̄`: `R = (rad(ruido_incl_graus)·d̄)² + (ruido_alcance² + (d̄·rad(ruido_angulo_graus))²) / n`. A célula nunca vista recebe `h = z` e `P = R`. A célula já vista recebe o ganho de Kalman `P / (P + R)`. Depois `P ≥ Percepcao.sigma_fixo²`, com `sigma_fixo` = 0,02 m (`knobs.py:499`).
+   Sem o gerador, nenhum ruído entra. Um raio vale se a distância `d` está em `Percepcao.alcance` = (0,1; 6,0) m (`knobs.py:491`; `percepcao_lidar.py:65`). Os pontos vão ao mundo, depois ao frame de rumo da base (`percepcao_lidar.py:66-72`). A altura `z` do ponto é medida a partir da sola do pé mais baixo (`z_pe_min`, `observacoes.py:236-243`).
+2. **Filtro do corpo** (`filtra_corpo`, `percepcao_lidar.py:76-89`). Remove o ponto a menos de `raio + Percepcao.margem_corpo` de uma das 33 cápsulas do corpo, com `margem_corpo` = 0,03 m (`knobs.py:501`), e o ponto a menos de `Percepcao.raio_min` = 0,85 m do sensor (`knobs.py:489`). As cápsulas vêm de `dados/capsulas.npz` (`observacoes.py:66-73`).
+3. **Transporte** (`FiltroDeElevacao.prediz`, `percepcao_lidar.py:141-161`). Move o mapa interno pelo deslocamento da odometria, só em células inteiras; o resto fica em `o`. A altura `h` das células vistas desce pela variação de `z_ref`. A variância `P` cresce em `Percepcao.q_desloc` × deslocamento + `Percepcao.q_giro` × |giro| + `Percepcao.q_tempo` × dt, com `q_desloc` = 4·10⁻⁴, `q_giro` = 4·10⁻⁴ e `q_tempo` = 2,5·10⁻⁵ (`knobs.py:497-499`). A célula que sai do mapa volta a "nunca vista".
+4. **Atualização de Kalman por célula** (`atualiza`, `percepcao_lidar.py:163-190`). Cada célula usa a média dos `z` dos pontos que caem nela. Com `n` pontos e distância média `d̄`: `R = (rad(ruido_incl_graus)·d̄)² + (ruido_alcance² + (d̄·rad(ruido_angulo_graus))²) / n`. A célula nunca vista recebe `h = z` e `P = R`. A célula já vista recebe o ganho de Kalman `P / (P + R)`. Depois `P ≥ Percepcao.sigma_fixo²`, com `sigma_fixo` = 0,02 m (`knobs.py:500`).
 5. **Recorte** (`recorte`, `percepcao_lidar.py:192-200`). Devolve 882 números: 441 alturas e depois 441 confianças.
 
-**Geometria do mapa**: o mapa interno tem `Percepcao.n_interno` × `Percepcao.n_interno` = 51 × 51 células (`knobs.py:486`), cada uma com `Percepcao.celula` = 0,10 m (`knobs.py:484`), centrado na base (`percepcao_lidar.py:99-117`). O recorte tem `Percepcao.n_recorte` × `Percepcao.n_recorte` = 21 × 21 células (`knobs.py:485`), de −1,0 m a +1,0 m em x e em y.
+**Geometria do mapa**: o mapa interno tem `Percepcao.n_interno` × `Percepcao.n_interno` = 51 × 51 células (`knobs.py:487`), cada uma com `Percepcao.celula` = 0,10 m (`knobs.py:485`), centrado na base (`percepcao_lidar.py:99-117`). O recorte tem `Percepcao.n_recorte` × `Percepcao.n_recorte` = 21 × 21 células (`knobs.py:486`), de −1,0 m a +1,0 m em x e em y.
 
 **Ordem dentro do recorte** (`percepcao_lidar.py:114-117, 192-200`): a linha vai de x = +1,0 m a x = −1,0 m (à frente primeiro); dentro da linha, y vai de +1,0 m a −1,0 m. O vetor de 882 números tem as 441 alturas nos índices 0 a 440 e as 441 confianças nos índices 441 a 881.
 
-**Valores**: a altura é o `h` da célula, limitado a ±`Percepcao.altura_clip` = ±1,0 m (`knobs.py:487`). A confiança é `σ_ref² / (σ_ref² + P)`, com `Percepcao.sigma_ref` = 0,05 m (`knobs.py:495`). A célula nunca vista vale 0 na altura e 0 na confiança (`percepcao_lidar.py:197-199`).
+**Valores**: a altura é o `h` da célula, limitado a ±`Percepcao.altura_clip` = ±1,0 m (`knobs.py:488`). A confiança é `σ_ref² / (σ_ref² + P)`, com `Percepcao.sigma_ref` = 0,05 m (`knobs.py:496`). A célula nunca vista vale 0 na altura e 0 na confiança (`percepcao_lidar.py:197-199`).
 
-O ator recebe o mapa com atraso (`mapa` está em `_ATRASO`, seção 4.4) e sem ruído adicional do gerente de observação. O crítico recebe o mesmo mapa, sem atraso. O knob `Percepcao.limiar_visto` (0,5, `knobs.py:503`) não entra na observação. Ele alimenta a função de métrica `fracao_mapa_visto` (`metricas.py:555`) e o exportador de cena (`exporta_cena.py:582`).
+O ator recebe o mapa com atraso (`mapa` está em `_ATRASO`, seção 4.4) e sem ruído adicional do gerente de observação. O crítico recebe o mesmo mapa, sem atraso. O knob `Percepcao.limiar_visto` (0,5, `knobs.py:504`) não entra na observação. Ele alimenta a função de métrica `fracao_mapa_visto` (`metricas.py:555`) e o exportador de cena (`exporta_cena.py:582`).
 
 O mapa interno não gira. O recorte lê o mapa nos eixos do rumo da base: `_no_mapa` gira os centros das 441 células do recorte pelo rumo `psi` acumulado e soma o resto `o` (`percepcao_lidar.py:127-130, 194`).
 
@@ -476,10 +476,10 @@ Um raio sem acerto, ou com distância acima de `max_distance`, volta do sensor c
 
 O evento `vies_imu` (modo `reset`) sorteia, por env e a cada reset (`env_cfg.py:166`; `eventos.py:492-509`):
 
-- se a trava `vies` do balanceador está ligada (`cur.dr()["vies_imu"]`): o giro fixo `v3_vies_giro`, U(−`DR.vies_imu_giro`; +`DR.vies_imu_giro`) = U(−0,05; +0,05) rad/s por eixo (`knobs.py:521`); e a inclinação fixa `v3_incl_imu`, uma rotação com ângulos U(−`DR.vies_imu_incl_graus`; +`DR.vies_imu_incl_graus`) = U(−1°; +1°) em torno de x e de y, e 0 em z (`knobs.py:522`; `eventos.py:500-505`);
+- se a trava `vies` do balanceador está ligada (`cur.dr()["vies_imu"]`): o giro fixo `v3_vies_giro`, U(−`DR.vies_imu_giro`; +`DR.vies_imu_giro`) = U(−0,05; +0,05) rad/s por eixo (`knobs.py:522`); e a inclinação fixa `v3_incl_imu`, uma rotação com ângulos U(−`DR.vies_imu_incl_graus`; +`DR.vies_imu_incl_graus`) = U(−1°; +1°) em torno de x e de y, e 0 em z (`knobs.py:523`; `eventos.py:500-505`);
 - se a trava está desligada: giro zero e inclinação identidade (`eventos.py:506-507`).
 
-A trava `vies` liga quando a nota da célula `andar` do ANDAR chega ao portão da célula (`balanceador.py:122-123, 201`). O portão da célula `andar` é `Balanceador.portao_andar` = 0,75 (`knobs.py:392`; `balanceador.py:97-98`).
+A trava `vies` liga quando a nota da célula `andar` do ANDAR chega ao portão da célula (`balanceador.py:124-125, 203`). O portão da célula `andar` é `Balanceador.portao_andar` = 0,75 (`knobs.py:392`; `balanceador.py:99-100`).
 
 O giro entra em `giro_base` (somado ao sensor). A inclinação entra em `gravidade` (multiplica o vetor) e na leitura do lidar (`percepcao_lidar.py:56, 62-64`).
 
@@ -556,7 +556,7 @@ Consequência: a travessia que termina o episódio no passo `N` conta também no
 - O primeiro reset (na construção do env) não conta visita, por causa da guarda de passos. O `terrain_types` não exclui esse reset: o mjlab dá a cada env uma coluna e uma origem na construção, e as colunas cobrem de 0 a 8 (`mjlab/terrains/terrain_entity.py:346-364`). O `v3_fatia` nasce 0 (ANDAR) e o `pose_ult` nasce 0 (`comando.py:732`), então `d` seria a distância da origem da célula à origem do mundo. O `episode_length_buf` nasce 0 e só volta a 0 no fim do `_reset_idx`, depois dos eventos (`manager_based_rl_env.py:232`, `manager_based_rl_env.py:590`). Nesse reset ele vale 0, e a guarda exclui todos os envs (`eventos.py:147-149`).
 - Travessia: visita com `d` > `dist_travessia` (`eventos.py:158`).
 - Um episódio de terreno que acaba no tempo máximo, com `pedido` < `dist_travessia` e `d` ≤ `dist_travessia`, não é visita. Um episódio que acaba em queda com `d` ≤ `dist_travessia` é visita sem travessia.
-- O registro soma em `vis_ter` e `trav_ter` do currículo, por coluna (`eventos.py:158-160`). O `fecha_iteracao` move a linha da coluna com a taxa `trav_ter / vis_ter` (`balanceador.py:178-182`; arquivo `04-comando-de-velocidade.md`, seção 4.2).
+- O registro soma em `vis_ter` e `trav_ter` do currículo, por coluna (`eventos.py:158-160`). O `fecha_iteracao` move a linha da coluna com a taxa `trav_ter / vis_ter` (`balanceador.py:180-184`; arquivo `04-comando-de-velocidade.md`, seção 4.2).
 
 ### 6.3 `queda`
 
@@ -651,7 +651,7 @@ Condição (`terminacoes.py:154-183`):
 - `fora`: `|q − centro| / meio > Terminacao.batente_frac` para qualquer das 29 juntas. `q` é `joint_pos` (sem viés do encoder). `centro` = (limite inferior + limite superior) / 2 e `meio` = (superior − inferior) / 2, dos limites duros do modelo, `joint_pos_limits` (`terminacoes.py:177-180`; `entity/entity.py:706-710`). `batente_frac` = 1,0 (`knobs.py:383`). A comparação é estrita (`>`).
 - `yaw`: `|q| > Terminacao.hip_yaw_max` em `left_hip_yaw_joint` ou `right_hip_yaw_joint`, com `hip_yaw_max` = 1,0 rad (`knobs.py:382`; `terminacoes.py:32, 163`).
 - Os dois gatilhos são alternativos (OU) (`terminacoes.py:164`).
-- `Refino.degrau_batente` = 1 (`knobs.py:547`). Com o degrau 0, a terminação vale `False`. `v3_degrau` é o degrau da tarefa do env (`terminacoes.py:181`).
+- `Refino.degrau_batente` = 1 (`knobs.py:548`). Com o degrau 0, a terminação vale `False`. `v3_degrau` é o degrau da tarefa do env (`terminacoes.py:181`).
 
 Depende do degrau do refino. É falha: entra em `terminated`.
 
@@ -695,4 +695,4 @@ Não determinado pelo código lido:
 - os valores numéricos de `Referencias.pelve_z`, `pelve_com_caixa` e `tronco`, usados no termo `referencia` (seção 4.5);
 - a regra de probabilidade que escolhe a célula de velocidade do CARREGAR e a fatia de cada episódio (seção 4.2).
 
-Knobs que nenhuma instrução lida usa: `Contrato.historico` (`knobs.py:56`; o histórico real vem de `Contrato.blocos_ator`) e `Percepcao.raios_por_passo` (`knobs.py:489`).
+Knobs que nenhuma instrução lida usa: `Contrato.historico` (`knobs.py:56`; o histórico real vem de `Contrato.blocos_ator`) e `Percepcao.raios_por_passo` (`knobs.py:490`).

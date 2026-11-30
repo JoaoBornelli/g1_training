@@ -1,6 +1,6 @@
 # Tarefa CARREGAR
 
-Código descrito: `g1_v3` no commit `69e8b6b`.
+Código descrito: `g1_v3` no commit `943bad5`.
 
 Fontes lidas:
 - `g1_v3/`: `env_cfg.py`, `tarefa.py`, `knobs.py`, `comando.py`, `eventos.py`, `balanceador.py`, `curriculo.py`, `recompensas.py`, `potencial.py`, `alvos.py`, `terminacoes.py`, `observacoes.py`, `cena.py`, `metricas.py`, `estimador.py` (linhas 100–388), `algoritmo.py`, `runner.py`.
@@ -41,18 +41,18 @@ Só as fatias `B` e `C` têm trecho CARREGAR. A fatia `ANDAR` nunca entra em CAR
 
 Quando: no reset de cada env, no primeiro evento de reset, `fatia` (`env_cfg.py:154`, `eventos.py:133-163`).
 
-Como: `torch.multinomial` com reposição sobre as três frações de `Curriculo.fracoes_fatias()` (`balanceador.py:302-304`).
+Como: `torch.multinomial` com reposição sobre as três frações de `Curriculo.fracoes_fatias()` (`balanceador.py:304-306`).
 
-De que as frações dependem (`balanceador.py:282-293`):
+De que as frações dependem (`balanceador.py:284-295`):
 - Uma fatia aberta recebe a mesma parte das outras abertas. Uma fatia fechada recebe 0.
-- A fatia `ANDAR` abre no começo (`balanceador.py:110`). O teto dela vale 1,0 (`balanceador.py:288`).
+- A fatia `ANDAR` abre no começo (`balanceador.py:112`). O teto dela vale 1,0 (`balanceador.py:290`).
 - Cada fatia nova tem um teto: `Balanceador.rampa_fatia_inicio` = 0,05 (`knobs.py:397`) + `Balanceador.rampa_fatia_passo` = 0,02 (`knobs.py:398`) × `_rampa[f]`.
-- `_rampa[f]` sobe 1 quando `d > 0` e `d` é múltiplo de `Balanceador.rampa_fatia_its` = 12 (`knobs.py:399`). `d` é a diferença entre a iteração corrente do balanceador e a iteração em que a fatia abriu (`balanceador.py:186-193`). A rampa nunca desce.
-- O código ordena as fatias abertas pelo teto, do menor ao maior. Cada uma recebe `min(teto, resto / quantas faltam)` (`balanceador.py:290-292`). O que o teto corta volta, em partes iguais, às fatias de teto maior.
+- `_rampa[f]` sobe 1 quando `d > 0` e `d` é múltiplo de `Balanceador.rampa_fatia_its` = 12 (`knobs.py:399`). `d` é a diferença entre a iteração corrente do balanceador e a iteração em que a fatia abriu (`balanceador.py:188-195`). A rampa nunca desce.
+- O código ordena as fatias abertas pelo teto, do menor ao maior. Cada uma recebe `min(teto, resto / quantas faltam)` (`balanceador.py:292-294`). O que o teto corta volta, em partes iguais, às fatias de teto maior.
 
-Quando a fatia `B` abre: o nível do ANDAR chega a `Balanceador.nivel_abre_b` = 5 (`knobs.py:396`, `balanceador.py:209-211`). A abertura da `B` abre as células `CARREGAR/reto` e `PEGAR/pegar` juntas.
+Quando a fatia `B` abre: o nível do ANDAR chega a `Balanceador.nivel_abre_b` = 5 (`knobs.py:396`, `balanceador.py:211-213`). A abertura da `B` abre as células `CARREGAR/reto` e `PEGAR/pegar` juntas.
 
-Quando a fatia `C` abre: a célula `PEGAR/pegar` passa no portão, e a célula `BOTAR/botar` abre (`balanceador.py:231-232`).
+Quando a fatia `C` abre: a célula `PEGAR/pegar` passa no portão, e a célula `BOTAR/botar` abre (`balanceador.py:233-234`).
 
 Não determinado pelo código lido: a fração dos passos de treino que ficam em CARREGAR. Ela depende do tempo que o PEGAR leva para fechar o P3 em cada episódio.
 
@@ -94,7 +94,7 @@ O reset de um env roda na ordem abaixo (`mjlab/envs/manager_based_rl_env.py:553-
 
 1. Termo de currículo `v3` (`curriculo.py:103-143`). Ele fecha a iteração do balanceador se a iteração mudou (§5.1).
 2. `sim.reset` e `scene.reset`.
-3. Eventos de modo `reset`, na ordem do dicionário `eventos_` de `env_cfg.py:153-211`: `fatia`, `cena`, `base`, `juntas`, `carga`, `atrito_pad`, `atrito_laje`, `vies_imu`, `pd`, `forca_motor`, `solref`, `filtros`. O evento `com_caixa` não entra no cfg porque `DR.com_caixa` = False (`knobs.py:527`, `env_cfg.py:182-183`).
+3. Eventos de modo `reset`, na ordem do dicionário `eventos_` de `env_cfg.py:153-211`: `fatia`, `cena`, `base`, `juntas`, `carga`, `atrito_pad`, `atrito_laje`, `vies_imu`, `pd`, `forca_motor`, `solref`, `filtros`. O evento `com_caixa` não entra no cfg porque `DR.com_caixa` = False (`knobs.py:528`, `env_cfg.py:182-183`).
 4. Reset dos gerenciadores de observação (zera os buffers de atraso e de histórico dos termos do env, `mjlab/managers/observation_manager.py:248-253`), de ação, de recompensa (zera a `v_ant` do `sacudida`, `mjlab/managers/reward_manager.py:112-113`), de métrica e de currículo (`mjlab/envs/manager_based_rl_env.py:566-578`).
 5. Reset dos termos de comando, nesta ordem: `cadeia`, depois `twist` (`env_cfg.py:118-128`, `mjlab/managers/command_manager.py:241-247`, `mjlab/envs/manager_based_rl_env.py:581`).
 6. Reset do gerenciador de eventos: o `forca_caixa`, que é termo-classe, zera o impulso ativo e sorteia de novo a pausa (`mjlab/envs/mdp/events.py:584-606`); o `empurrao`, que é função, não reinicia (§6.1). Depois, reset das terminações, e `episode_length_buf` volta a 0 (`mjlab/envs/manager_based_rl_env.py:584-590`).
@@ -109,11 +109,11 @@ Estes sorteios acontecem uma vez por env e valem pela vida inteira dele (`mjlab/
 
 | Evento | O que sorteia | Distribuição e faixa | Referência |
 |---|---|---|---|
-| `atrito_pe` | Atrito do pé, igual em todas as geoms do pé do mesmo env | Uniforme em `DR.atrito_pe` = (0,3; 1,0), operação `abs`, `shared_random=True`; só o eixo 0 (atrito tangencial) | `env_cfg.py:185-187`, `knobs.py:508`, `mjlab/envs/mdp/dr/geom.py:118-147` |
-| `massa_tronco` | Massa somada ao `torso_link`. A inércia do corpo não muda | Uniforme em `DR.massa_tronco` = (−1,0; 3,0) kg, operação `add` | `env_cfg.py:188-190`, `knobs.py:509`, `mjlab/envs/mdp/dr/body.py:285-325` |
-| `vies_encoder` | Viés de encoder por junta | Uniforme em ± `DR.vies_encoder` = 0,015 rad | `env_cfg.py:191-192`, `knobs.py:510`, `mjlab/envs/mdp/dr/joint.py:209-240` |
+| `atrito_pe` | Atrito do pé, igual em todas as geoms do pé do mesmo env | Uniforme em `DR.atrito_pe` = (0,3; 1,0), operação `abs`, `shared_random=True`; só o eixo 0 (atrito tangencial) | `env_cfg.py:185-187`, `knobs.py:509`, `mjlab/envs/mdp/dr/geom.py:118-147` |
+| `massa_tronco` | Massa somada ao `torso_link`. A inércia do corpo não muda | Uniforme em `DR.massa_tronco` = (−1,0; 3,0) kg, operação `add` | `env_cfg.py:188-190`, `knobs.py:510`, `mjlab/envs/mdp/dr/body.py:285-325` |
+| `vies_encoder` | Viés de encoder por junta | Uniforme em ± `DR.vies_encoder` = 0,015 rad | `env_cfg.py:191-192`, `knobs.py:511`, `mjlab/envs/mdp/dr/joint.py:209-240` |
 | `tamanho_caixa` | Meia aresta da caixa, gravada em `v3_meia` | Escolha uniforme entre `Cena.caixa_n_variantes` = 8 valores igualmente espaçados em `Cena.caixa_meia_faixa` = (0,07; 0,13) m (`torch.linspace`) | `eventos.py:417-440`, `env_cfg.py:193-195`, `knobs.py:78-79` |
-| `atraso` | Teto do atraso dos buffers do atuador e da observação | Teto = `DR.atraso_inicio[1]` = 0 passo (no atuador, × `Contrato.decimacao` = 4 passos de física) | `eventos.py:244-258`, `env_cfg.py:197-198`, `knobs.py:511` |
+| `atraso` | Teto do atraso dos buffers do atuador e da observação | Teto = `DR.atraso_inicio[1]` = 0 passo (no atuador, × `Contrato.decimacao` = 4 passos de física) | `eventos.py:244-258`, `env_cfg.py:197-198`, `knobs.py:512` |
 
 O tamanho da caixa não muda no reset. Cada env tem uma caixa de tamanho fixo.
 
@@ -136,7 +136,7 @@ O evento começa por registrar a visita e a travessia do episódio de terreno da
 
 O terreno vale o episódio inteiro, inclusive os trechos ANDAR (espera) e PEGAR antes do CARREGAR.
 
-Geometria do terreno (`cena.py:251-277`, `knobs.py:428-446`):
+Geometria do terreno (`cena.py:251-277`, `knobs.py:428-447`):
 - `Terreno.linhas` = 13 linhas e `Terreno.tamanho` = (8,0; 8,0) m por célula (`knobs.py:429-430`). Cada tipo de terreno ocupa uma coluna (`curriculum=True`).
 - A dificuldade da linha é `linha / (linhas − 1)`: o `difficulty_range` do gerador fica no padrão (0,0; 1,0) (`mjlab/terrains/terrain_generator.py:122`, `:256-257`). O gerador monta o terreno uma vez, na criação do env. O terreno não muda depois.
 - Tetos de `Terreno.tetos_andar` (`knobs.py:432`): degrau 0,20 m, rampa 0,36, obstáculo 0,15 m (`cena.py:261-273`). Cada coluna do CARREGAR usa a dificuldade `d` (0 a 1) assim:
@@ -150,7 +150,7 @@ Geometria do terreno (`cena.py:251-277`, `knobs.py:428-446`):
 | `caixas` | Número de caixas = `int(80 × (0,5 + 0,5 × d))`, com `num_boxes` = 80 no preset; altura de cada uma = U(0; 0,15) m × (0,2 + 0,8 × `d`); rotação 0 (`box_yaw_range` = (0; 0)) | `mjlab/terrains/primitive_terrains.py:743`, `:796`, `mjlab/terrains/config.py:170-171`, `cena.py:272-273` |
 
 - Cada coluna do CARREGAR tem plataforma plana `Terreno.plataforma` = 2,0 m (`knobs.py:441`, `cena.py:260-273`).
-- `Terreno.borda` = 20,0 m de borda (`knobs.py:446`, `cena.py:275-276`).
+- `Terreno.borda` = 20,0 m de borda (`knobs.py:447`, `cena.py:275-276`).
 - A origem do sub-terreno (a posição onde `fatia` põe `env_origins`) fica no centro da célula em x e y, a 4,0 m de cada borda da célula. A altura dela em z depende da coluna: `escada` = (número de degraus + 1) × altura do degrau (topo da pirâmide); `escada_inv` = o mesmo valor com sinal negativo; `escada_aleatoria` = a altura acumulada do último degrau; `rampa` = altura máxima da superfície; `rampa_inv` = −(altura máxima da superfície); `obstaculos` = 0 (`origin_z_offset` = 0,0); `caixas` = 0 (`mjlab/terrains/primitive_terrains.py:233-235`, `:410-412`, `:832`, `:1159`; `mjlab/terrains/heightfield_terrains.py:352-370`, `:840-841`; `mjlab/terrains/terrain_generator.py:321`).
 
 Não determinado pelo código lido: o número de degraus de cada pirâmide e a altura máxima da superfície da rampa em metros, porque dependem de contas de malha que o trecho lido não fecha.
@@ -166,9 +166,9 @@ Sorteios por env (todos pelo gerador `v3_gerador`, `eventos.py:77-79`):
 | Topo da laje, fatia `B` | Uniforme em [`h_k` + `extra`; `h_0` + `extra`]. `(h_k, m_k)` = `Niveis.pegar[nível do PEGAR]`, com `Niveis.pegar` = ((0,55; 1), (0,45; 2), (0,30; 3), (0,15; 4), (0,04; 5)) (`knobs.py:417`). `h_0` = 0,55 m. `extra` = `Niveis.subnivel_extra[subnível do PEGAR]` com `subnivel_extra` = (0,10; 0,0) (`knobs.py:422`) | `eventos.py:82-109`, `:344-346` |
 | Topo da laje, fatia `C` | Uniforme em [`max(h_k; Niveis.topo_min_c)` + `extra`; `h_0` + `extra`]. `Niveis.topo_min_c` = 0,30 m (`knobs.py:419`) | `eventos.py:105-106` |
 | Massa da caixa, fatia `B` | Uniforme em [`Cena.caixa_massa_base` = 1,0 kg (`knobs.py:80`); `m_k`] kg, com `m_k` do nível do PEGAR | `eventos.py:107-108` |
-| Massa da caixa, fatia `C` | Uniforme em [1,0; `m_j`] kg. `j` é `nivel_passou("PEGAR")`. Com `j` = −1 o teto é 1,0 kg | `eventos.py:102`, `:107-108`, `balanceador.py:350-356` |
+| Massa da caixa, fatia `C` | Uniforme em [1,0; `m_j`] kg. `j` é `nivel_passou("PEGAR")`. Com `j` = −1 o teto é 1,0 kg | `eventos.py:102`, `:107-108`, `balanceador.py:352-358` |
 | Rumo da cena, só fatia `B` com terreno (coluna > 0) | `k` uniforme em {0, 1, 2, 3}; rumo = `k` × π/2 rad. Sem terreno, rumo 0 | `eventos.py:112-130` |
-| Deslocamento da cena, só fatia `B` com terreno | `R(rumo)` · (`Terreno.laje_do_centro` − `Cena.prateleira_xy[0]`; 0) = `R(rumo)` · (0,75 − 0,50; 0) m. Fixo, sem sorteio (`knobs.py:94`, `:444`) | `eventos.py:127-129` |
+| Deslocamento da cena, só fatia `B` com terreno | `R(rumo)` · (`Terreno.laje_do_centro` − `Cena.prateleira_xy[0]`; 0) = `R(rumo)` · (0,75 − 0,50; 0) m. Fixo, sem sorteio (`knobs.py:94`, `:445`) | `eventos.py:127-129` |
 | `dx` da caixa | `Cena.jitter_x_max[nível do PEGAR]` × U[0; 1). `jitter_x_max` = (0,20; 0,20; 0,20; 0,15; 0,08) m (`knobs.py:99`). Só para um lado | `eventos.py:358` |
 | `dy` da caixa | Uniforme em `Cena.caixa_jitter_y` = (−0,18; 0,18) m (`knobs.py:97`) | `eventos.py:359` |
 
@@ -212,16 +212,16 @@ Escreve no modelo a massa de `v3_massa` e a inércia `(2/3) · m · a²` em cada
 | Evento | Trava `portao0` desligada | Trava `portao0` ligada |
 |---|---|---|
 | `atrito_pad` (geoms `left_palm_pad` e `right_palm_pad`) | Fixo em `Cena.pad_atrito[0]` = 1,0 (`knobs.py:81`) | Uniforme em [`mu_min_pad`; `DR.atrito_pad[1]` = 1,0] |
-| `atrito_laje` (geom `table_geom`) | Fixo em `Cena.prateleira_atrito[0]` = 1,0 (`knobs.py:91`) | Uniforme em `DR.atrito_laje` = (0,3; 1,0) (`knobs.py:524`) |
+| `atrito_laje` (geom `table_geom`) | Fixo em `Cena.prateleira_atrito[0]` = 1,0 (`knobs.py:91`) | Uniforme em `DR.atrito_laje` = (0,3; 1,0) (`knobs.py:525`) |
 
-- A trava `portao0` fica verdadeira quando `nivel_passou("PEGAR") >= 0` (`balanceador.py:200`). Ela nunca volta a falso.
-- `mu_min_pad` = `max(DR.mu_pad_min, DR.atrito_pad[0] − DR.passo_mu_pad × (nível do PEGAR + nível do CARREGAR))` com `mu_pad_min` = 0,5, `atrito_pad[0]` = 0,6 e `passo_mu_pad` = 0,025 (`knobs.py:523,525,526`, `balanceador.py:371-373`). Com a trava desligada, o evento não usa esse valor (`eventos.py:474`).
+- A trava `portao0` fica verdadeira quando `nivel_passou("PEGAR") >= 0` (`balanceador.py:202`). Ela nunca volta a falso.
+- `mu_min_pad` = `max(DR.mu_pad_min, DR.atrito_pad[0] − DR.passo_mu_pad × (nível do PEGAR + nível do CARREGAR))` com `mu_pad_min` = 0,5, `atrito_pad[0]` = 0,6 e `passo_mu_pad` = 0,025 (`knobs.py:524,526,527`, `balanceador.py:373-375`). Com a trava desligada, o evento não usa esse valor (`eventos.py:474`).
 - A operação é `abs` na coluna 0 (atrito tangencial), com distribuição uniforme (`mjlab/envs/mdp/dr/geom.py:118-147`).
 - A laje tem prioridade `Cena.prioridade_laje` = 3, acima da caixa (`Cena.caixa_priority` = 0, `knobs.py:82`, `:105`, `cena.py:113`, `:126`). A prioridade maior faz o atrito da laje valer no contato caixa–laje (semântica do campo `priority` do MuJoCo).
 
 #### 2.3.7 `vies_imu` (`eventos.py:492-509`)
 
-Liga quando a trava `vies` é verdadeira (`balanceador.py:201`: a célula `ANDAR/andar` passou no portão). Ligado: o viés do giro da base é uniforme em ± `DR.vies_imu_giro` = 0,05 rad/s por eixo, e a inclinação do IMU é uniforme em ± `DR.vies_imu_incl_graus` = 1,0° nos eixos x e y, com z = 0 (`knobs.py:521-522`). Desligado: giro zero e inclinação identidade.
+Liga quando a trava `vies` é verdadeira (`balanceador.py:203`: a célula `ANDAR/andar` passou no portão). Ligado: o viés do giro da base é uniforme em ± `DR.vies_imu_giro` = 0,05 rad/s por eixo, e a inclinação do IMU é uniforme em ± `DR.vies_imu_incl_graus` = 1,0° nos eixos x e y, com z = 0 (`knobs.py:522-523`). Desligado: giro zero e inclinação identidade.
 
 #### 2.3.8 `pd`, `forca_motor` e `solref`
 
@@ -242,7 +242,7 @@ Zera o filtro de elevação do mapa, a odometria (que recomeça na pose verdadei
 
 Depois, `twist.reset` fecha o segmento do episódio velho com as fotos tiradas na abertura dele, zera os filtros do episódio e reamostra (`comando.py:879-895`). O filtro `v_filt` zera, `q_filt` volta a 0,5 e `g_marcha` volta a 0. Isso está em `comando.py:886-888`.
 
-O trecho PEGAR abre sem alvo (`v3_alvo_idx` = −1). O P0 abre no primeiro passo em que o estimador tem uma leitura válida da caixa: `tem_leitura` exige que a idade da última leitura entregue seja menor que `Estimador.idade_max` = 2,0 s (`comando.py:370-392`, `estimador.py:373-376`, `knobs.py:453`). Só nesse passo o PEGAR vira pendente de registro (`comando.py:384`). Enquanto o P0 não abre, o P3 não fecha e o relógio do trecho PEGAR não corre (§1.4).
+O trecho PEGAR abre sem alvo (`v3_alvo_idx` = −1). O P0 abre no primeiro passo em que o estimador tem uma leitura válida da caixa: `tem_leitura` exige que a idade da última leitura entregue seja menor que `Estimador.idade_max` = 2,0 s (`comando.py:370-392`, `estimador.py:373-376`, `knobs.py:454`). Só nesse passo o PEGAR vira pendente de registro (`comando.py:384`). Enquanto o P0 não abre, o P3 não fecha e o relógio do trecho PEGAR não corre (§1.4).
 
 ---
 
@@ -275,16 +275,16 @@ A célula é a classe de comando do CARREGAR. Há quatro: `reto`, `giro_lugar`, 
 
 Um env CARREGAR da fatia `B` recebe a célula assim (`comando.py:914-919`):
 - Episódio de terreno (`terrain_types != 0`): célula `terreno`.
-- Outro episódio: sorteio entre as células abertas do CARREGAR, com a fração da célula `terreno` posta em 0 (`sorteia_celulas(..., sem_tipo="terreno")`, `balanceador.py:306-316`). A escolha é `multinomial` com reposição.
+- Outro episódio: sorteio entre as células abertas do CARREGAR, com a fração da célula `terreno` posta em 0 (`sorteia_celulas(..., sem_tipo="terreno")`, `balanceador.py:308-318`). A escolha é `multinomial` com reposição.
 
-Fração de cada célula aberta (`fracoes`, `balanceador.py:37-41`, `:295-299`):
+Fração de cada célula aberta (`fracoes`, `balanceador.py:37-41`, `:297-301`):
 
 `F_i = piso_sub + (1 − n · piso_sub) · (D_i + eps) / Σ_j (D_j + eps)`
 
 - `n` é o número de células abertas do CARREGAR.
 - `piso_sub` = `Balanceador.piso_sub` = 0,10 (`knobs.py:389`).
 - `eps` = `Balanceador.eps` = 0,02 (`knobs.py:390`).
-- `D_i` = `max(portao_i − s_i, 0)`. `s_i` é a nota da célula (§5.2). `portao_i` = `Balanceador.portao` = 0,75 para as células do CARREGAR (`knobs.py:391`, `balanceador.py:97-98`).
+- `D_i` = `max(portao_i − s_i, 0)`. `s_i` é a nota da célula (§5.2). `portao_i` = `Balanceador.portao` = 0,75 para as células do CARREGAR (`knobs.py:391`, `balanceador.py:99-100`).
 
 ### 3.4 Tetos por nível
 
@@ -385,10 +385,10 @@ O termo de currículo `v3` roda no começo de todo `_reset_idx` (`mjlab/envs/man
 
 Quando `it` difere do `v3_iter` guardado (e `v3_iter >= 0`), ele chama `Curriculo.fecha_iteracao()` (`curriculo.py:120-122`). A primeira chamada só grava `v3_iter`. Ou seja: o balanceador fecha uma iteração a cada 24 passos do env, no primeiro reset depois da virada.
 
-Ordem dentro de `fecha_iteracao` (`balanceador.py:153-195`):
+Ordem dentro de `fecha_iteracao` (`balanceador.py:155-197`):
 1. EMA das células (§5.2).
 2. Zona das etapas (§5.6).
-3. Linha de terreno de cada coluna do ANDAR, pela taxa de travessia (`balanceador.py:177-182`; §5.3).
+3. Linha de terreno de cada coluna do ANDAR, pela taxa de travessia (`balanceador.py:179-184`; §5.3).
 4. Contador do refino de cada tarefa (§5.5).
 5. Aberturas (§5.3).
 6. Marca de abertura das fatias e rampa das fatias (§1.3).
@@ -408,7 +408,7 @@ Nota do segmento CARREGAR, `sucesso_do_segmento` (`comando.py:227-242`) com `seg
 - `razao` = `int_proj / max(int_cmd, 1e-6)`. `int_proj[0]` = Σ (`v_xy · ĉ`) · `step_dt` no segmento inteiro. `int_cmd[0]` = Σ `‖cmd_xy‖` · `step_dt`. Para o giro: `int_proj[1]` = Σ `wz · sinal(cmd_z)` · `step_dt`, e `int_cmd[1]` = Σ `|cmd_z|` · `step_dt` (`comando.py:823-831`). A velocidade é a da base no frame da base.
 - `ok_lin` = `razao[0] ≥ Comando.razao_portao` = 0,50 (`knobs.py:146`) se o canal linear é ativo. Se não, `ok_lin` = `deriva_pos < lim_pos`.
 - `ok_giro` = `razao[1] ≥ 0,50` se o canal de giro é ativo. Se não, `ok_giro` = `deriva_rumo < Comando.deriva_rumo_rad` = 0,25 rad (`knobs.py:144`).
-- `lim_pos` = `no_degrau(Comando.deriva_pos_inicio, Comando.deriva_pos_m, restricao, 1)` = 0,25 + (0,10 − 0,25) · `restricao` m (`knobs.py:142-143`, `comando.py:773`). `restricao` é o menor `nível / máximo` das quatro tarefas (`balanceador.py:345-348`).
+- `lim_pos` = `no_degrau(Comando.deriva_pos_inicio, Comando.deriva_pos_m, restricao, 1)` = 0,25 + (0,10 − 0,25) · `restricao` m (`knobs.py:142-143`, `comando.py:773`). `restricao` é o menor `nível / máximo` das quatro tarefas (`balanceador.py:347-350`).
 - `deriva_pos` e `deriva_rumo` medem a pose no fecho contra a âncora. A âncora grava a pose em `max(abertura do segmento, último empurrão) + Comando.ancora_s` = 1,5 s (`knobs.py:145`, `comando.py:221-224`, `:833-842`).
 - `sucesso = ok_lin & ok_giro & ~perdeu`. Na célula `terreno` também `~(incl_max_seg > Comando.incl_max_terreno_graus)`, com 15,0° (`knobs.py:149`, `comando.py:240`). `incl_max_seg` é o pico, no segmento, da inclinação da caixa (`comando.py:753-757`).
 - O segmento registra quando `t_fecho ≥ t_ancora` (o fecho vem depois da âncora) ou quando acaba em falha (`comando.py:241`, `:790`). Um empurrão (§6.1) adia a âncora para o instante do empurrão + `ancora_s`. Se esse instante cai depois do fecho, o segmento não registra, salvo em falha (`comando.py:221-224`, `:834-837`). Falha = terminação que não é `time_out`, ou perda da caixa no segmento com caixa (`comando.py:820`, `:882-883`).
@@ -416,48 +416,48 @@ Nota do segmento CARREGAR, `sucesso_do_segmento` (`comando.py:227-242`) com `seg
 
 A fatia `C` não registra nota de CARREGAR: o segmento tem `v3_celula` = −1 e o laço só registra células ≥ 0 (`comando.py:792`).
 
-Fecho da iteração, EMA por célula (`balanceador.py:162-168`):
+Fecho da iteração, EMA por célula (`balanceador.py:164-170`):
 - Se a célula registrou `n > 0` segmentos na iteração: `x = soma / n`.
 - Se `n_medidas == 0`: `s = x`. Senão: `s += alfa · (x − s)`, com `Balanceador.alfa` = 0,05 (`knobs.py:394`).
 - `n_medidas` sobe 1. Sem registro, `s` não muda. `s` começa em 0.
 
 ### 5.3 Abertura das células
 
-`_abre` (`balanceador.py:204-232`) roda uma vez por fecho de iteração.
+`_abre` (`balanceador.py:206-234`) roda uma vez por fecho de iteração.
 
 | O que abre | Condição exata |
 |---|---|
 | `CARREGAR/reto` (e `PEGAR/pegar`) | `nivel["ANDAR"] >= Balanceador.nivel_abre_b` = 5 (`knobs.py:396`) e `reto` ainda fechada |
 | `CARREGAR/giro_lugar` e depois `CARREGAR/arco` | `reto` aberta e há célula de velocidade fechada e `passa_media(abertas)`. Uma célula por fecho, na ordem `reto`, `giro_lugar`, `arco` |
-| `CARREGAR/terreno` | `nivel["CARREGAR"] == max_nivel["CARREGAR"]` (= 4) e a célula ainda fechada e `nivel_terreno("ANDAR") >= 1` e `passa_media(abertas)` (`balanceador.py:218-228`) |
+| `CARREGAR/terreno` | `nivel["CARREGAR"] == max_nivel["CARREGAR"]` (= 4) e a célula ainda fechada e `nivel_terreno("ANDAR") >= 1` e `passa_media(abertas)` (`balanceador.py:220-230`) |
 
-`nivel_terreno("ANDAR")` é o piso da média das linhas das 8 colunas de terreno do ANDAR: `floor(Σ linha[1:] / 8)` (`balanceador.py:329-333`). A linha de cada coluna sobe e desce pela taxa de travessia (`balanceador.py:177-182`), com `linha_ganho` = 2,5, `linha_n_min` = 50 e `zona_t_alvo` = 0,6 (`knobs.py:410-411`, `:404`). A célula `ANDAR/terreno` abre no nível `Balanceador.nivel_abre_terreno` = 2 do ANDAR (`balanceador.py:222`, `knobs.py:412`). A nota da célula `ANDAR/terreno` não entra na abertura do CARREGAR.
+`nivel_terreno("ANDAR")` é o piso da média das linhas das 8 colunas de terreno do ANDAR: `floor(Σ linha[1:] / 8)` (`balanceador.py:331-335`). A linha de cada coluna sobe e desce pela taxa de travessia (`balanceador.py:179-184`), com `linha_ganho` = 2,5, `linha_n_min` = 50 e `zona_t_alvo` = 0,6 (`knobs.py:410-411`, `:404`). A célula `ANDAR/terreno` abre no nível `Balanceador.nivel_abre_terreno` = 2 do ANDAR (`balanceador.py:224`, `knobs.py:412`). A nota da célula `ANDAR/terreno` não entra na abertura do CARREGAR.
 
-`passa_media(ids)` (`balanceador.py:125-128`): `ids` não vazio e a média de `s` das células `ids` é ≥ a média dos portões delas. Para o CARREGAR o portão vale 0,75 em todas as células (`knobs.py:391`).
+`passa_media(ids)` (`balanceador.py:127-130`): `ids` não vazio e a média de `s` das células `ids` é ≥ a média dos portões delas. Para o CARREGAR o portão vale 0,75 em todas as células (`knobs.py:391`).
 
 Uma célula nova abre com `s` = 0 e `n_medidas` = 0. Ela não passa no mesmo fecho.
 
 ### 5.4 Subida de nível e de linha de terreno
 
-`_sobe` (`balanceador.py:250-278`) roda uma vez por fecho de iteração, para cada tarefa.
+`_sobe` (`balanceador.py:252-280`) roda uma vez por fecho de iteração, para cada tarefa.
 
 Condição `ok` do CARREGAR:
 - Se `nivel < max_nivel` (4): todas as três células de velocidade (`reto`, `giro_lugar`, `arco`) abertas e `passa_media` delas verdadeira.
-- Senão, se `nivel_terreno < max_ter` (9): a célula `terreno` aberta e `s_terreno >= 0,75` (`_passa`, `balanceador.py:122-123`). `max_ter` do CARREGAR = maior valor de `Terreno.linha_max_carregar` = 9 (`balanceador.py:77-78`).
+- Senão, se `nivel_terreno < max_ter` (9): a célula `terreno` aberta e `s_terreno >= 0,75` (`_passa`, `balanceador.py:124-125`). `max_ter` do CARREGAR = maior valor de `Terreno.linha_max_carregar` = 9 (`balanceador.py:77-78`).
 - Senão: `ok` falso.
 
-Contagem: `seguidas[CARREGAR]` sobe 1 por fecho com `ok`. Um fecho sem `ok` zera. Com `seguidas ≥ Balanceador.iters_nivel` = 50 (`knobs.py:395`), `seguidas` volta a 0 e acontece uma subida (`balanceador.py:265-268`):
+Contagem: `seguidas[CARREGAR]` sobe 1 por fecho com `ok`. Um fecho sem `ok` zera. Com `seguidas ≥ Balanceador.iters_nivel` = 50 (`knobs.py:395`), `seguidas` volta a 0 e acontece uma subida (`balanceador.py:267-270`):
 - Se `nivel == max_nivel`: `nivel_terreno["CARREGAR"] += 1`, e `n_medidas` da célula `terreno` volta a 0.
-- Senão: `nivel["CARREGAR"] += 1` (o subnível do CARREGAR vale sempre o último, então não há subnível em andamento, `balanceador.py:325-327`). `n_medidas` de todas as células do CARREGAR volta a 0. O `s` fica até a primeira medida nova.
+- Senão: `nivel["CARREGAR"] += 1` (o subnível do CARREGAR vale sempre o último, então não há subnível em andamento, `balanceador.py:327-329`). `n_medidas` de todas as células do CARREGAR volta a 0. O `s` fica até a primeira medida nova.
 
 | O que sobe | O que muda no env | Quem mede |
 |---|---|---|
-| `nivel["CARREGAR"]` 0 → 4 | Os tetos do comando (§3.4). `v3_freio` do próximo trecho = nível + 1 (`balanceador.py:335-336`). A trava `subida` liga no 1º nível ≥ 1 do PEGAR ou do CARREGAR (§5.7). `mu_min_pad` cai 0,025 por nível, até `mu_pad_min` (§2.3.6). A conta de `restricao` (§5.7) | Notas das células `reto`, `giro_lugar`, `arco` (§5.2) |
+| `nivel["CARREGAR"]` 0 → 4 | Os tetos do comando (§3.4). `v3_freio` do próximo trecho = nível + 1 (`balanceador.py:337-338`). A trava `subida` liga no 1º nível ≥ 1 do PEGAR ou do CARREGAR (§5.7). `mu_min_pad` cai 0,025 por nível, até `mu_pad_min` (§2.3.6). A conta de `restricao` (§5.7) | Notas das células `reto`, `giro_lugar`, `arco` (§5.2) |
 | `nivel_terreno["CARREGAR"]` 0 → 9 | A linha máxima sorteada nos episódios de terreno da fatia `B` (§2.3.1) | Nota da célula `terreno` |
 
 ### 5.5 Degrau de refino
 
-`_conta_refino` (`balanceador.py:234-248`) roda antes das subidas, no mesmo fecho.
+`_conta_refino` (`balanceador.py:236-250`) roda antes das subidas, no mesmo fecho.
 
 Condição para o contador subir (`cont[CARREGAR] += 1`): `nivel == max_nivel` e a célula `terreno` aberta e `nivel_terreno == max_ter` (9) e `passa_media` das células abertas do CARREGAR. Se a condição falha, `cont` volta a 0.
 
@@ -469,16 +469,16 @@ O env lê o degrau do CARREGAR na abertura de cada trecho (`v3_degrau`, `comando
 |---|---|---|
 | Inclinação máxima da caixa, `incl_lim` | `no_degrau(Alvos.incl_inicio_graus` = 30, `Alvos.incl_fim_graus` = 15, `d`, 5) = 30 − 3·`d` graus. Entra no portão `incl` do fecho do P3 (§4.2) e na qualidade do rastreio (§7.3) | `recompensas.py:462-464`, `comando.py:464`, `recompensas.py:587`, `knobs.py:203-204` |
 | Fator da `sacudida` e do `aperto` | `d / 5` | `recompensas.py:944`, `:955` |
-| Terminação `batente` liga | Quando `d ≥ Refino.degrau_batente` = 1 | `terminacoes.py:164`, `:180-181`, `knobs.py:547` |
+| Terminação `batente` liga | Quando `d ≥ Refino.degrau_batente` = 1 | `terminacoes.py:164`, `:180-181`, `knobs.py:548` |
 | Observação `degrau` do crítico | `d / 5` | `observacoes.py:338-340` |
 
-O degrau global `g` é o menor degrau das quatro tarefas (`balanceador.py:341-343`). Ele move o DR e o ruído de estimação (§6).
+O degrau global `g` é o menor degrau das quatro tarefas (`balanceador.py:343-345`). Ele move o DR e o ruído de estimação (§6).
 
 ### 5.6 Zona adaptativa
 
 A zona é uma escala `z` em [0, 1] por etapa do PEGAR e do BOTAR. `z` = 1 é o critério largo. `z` = 0 é o critério final (`balanceador.py:9-10`, `knobs.py:211-220`). O CARREGAR não tem zona própria. Ele lê a zona da etapa P3 (`z[3]`), pela `tol_transporte_p3` efetiva da qualidade do rastreio (§7.3).
 
-Atualização (`balanceador.py:170-176`), uma vez por fecho de iteração:
+Atualização (`balanceador.py:172-178`), uma vez por fecho de iteração:
 - Se `vis_acum[e] ≥ Balanceador.zona_n_min` = 200 (`knobs.py:406`): `taxa[e] = fech_acum[e] / vis_acum[e]`; `z[e] ← clip(z[e] − Balanceador.zona_ganho · (taxa − Balanceador.zona_t_alvo), 0, 1)` com `zona_ganho` = 0,05 e `zona_t_alvo` = 0,6 (`knobs.py:404-405`); os acumuladores voltam a 0.
 - Depois, para `e` em P1, P2, P3, B2 e B3: `z[e] = max(z[e], z[e−1] − Balanceador.zona_folga_cadeia)`, com `zona_folga_cadeia` = 0,2 (`knobs.py:408`).
 
@@ -488,7 +488,7 @@ O `Alvos` efetivo é refeito uma vez por iteração (`cur.it` mudou): `valor = f
 
 ### 5.7 Travas do DR, `restricao` e degrau global
 
-As travas só ligam, nunca desligam (`balanceador.py:197-202`).
+As travas só ligam, nunca desligam (`balanceador.py:199-204`).
 
 | Trava | Condição para ligar | Efeito que alcança o CARREGAR |
 |---|---|---|
@@ -496,7 +496,7 @@ As travas só ligam, nunca desligam (`balanceador.py:197-202`).
 | `vies` | Célula `ANDAR/andar` passa no portão | `vies_imu` liga (§2.3.7) |
 | `subida` | `nivel["PEGAR"] + nivel["CARREGAR"] > 0` | `forca_caixa` e `rfi` ligam (§6) |
 
-`restricao` = `min(nivel[t] / max_nivel[t])` sobre as quatro tarefas (`balanceador.py:345-348`). Os máximos: ANDAR 7, CARREGAR 4, PEGAR 4, BOTAR 4 (`balanceador.py:72-74`). Ela fixa:
+`restricao` = `min(nivel[t] / max_nivel[t])` sobre as quatro tarefas (`balanceador.py:347-350`). Os máximos: ANDAR 7, CARREGAR 4, PEGAR 4, BOTAR 4 (`balanceador.py:72-74`). Ela fixa:
 - O fator de estilo `0,25 + 0,75 · restricao` (§7.3).
 - O `sigma_zero_ang` do sinal de renda do CARREGAR (§7.3).
 - O teto `lim_pos` da deriva (§5.2).
@@ -519,10 +519,10 @@ Todas valem em CARREGAR salvo nota. O modo `play` as desliga em parte (`env_cfg.
 
 | Perturbação | Quando | Distribuição e faixa | Condição | Referência |
 |---|---|---|---|---|
-| Empurrão na base | Intervalo, por env. O tempo até o próximo empurrão é sorteado por env | Tempo uniforme em `DR.periodo_empurrao_s` = (3,0; 7,0) s. Cada eixo (`x`, `y`) soma uma velocidade uniforme em ± `DR.empurrao` = 0,5 m/s à velocidade da raiz | Só fora do `play`. O timer não reinicia no reset, porque `empurrao` é função, não classe. O primeiro prazo de cada env é sorteado na criação do env, uniforme em `periodo_empurrao_s`. Cada disparo grava `v3_t_empurrao` = `episode_length_buf × step_dt`, que adia a âncora do segmento de comando (§5.2) | `env_cfg.py:201-205`, `knobs.py:517-520`, `eventos.py:261-269`, `mjlab/envs/mdp/events.py:316-337`, `mjlab/managers/event_manager.py:226`, `:278-286`, `:367-375` |
-| Força na caixa | Passo, depois do `command_manager.compute` (`mjlab/envs/manager_based_rl_env.py:456-459`). Cada env tem um timer próprio, sorteado na criação do env e de novo no reset do env | Cada componente (x, y, z) uniforme em `DR.forca_caixa_N` = (−11,5; 11,5) N. Torque (0; 0). Duração uniforme em `DR.forca_caixa_dur_s` = (0,1; 0,3) s. Pausa uniforme em `DR.forca_caixa_periodo_s` = (3,0; 8,0) s, sorteada de novo no fim de cada impulso | Trava `subida` ligada (sem a trava o termo sai antes de andar o timer) e o env em `(v3_tarefa == CARREGAR) & v3_pegou & ~v3_perdeu`. Fora disso a força é zerada logo depois de escrita e o timer segue | `env_cfg.py:207-209`, `eventos.py:584-602`, `knobs.py:530-533`, `mjlab/envs/mdp/events.py:386-552` |
-| RFI (ruído de torque) | Passo, depois do comando; o valor vale nos 4 subpassos de física do passo seguinte | Por env e por junta: `(2u − 1) · s · TAU_MAX[j]`, com `u` uniforme. `s = no_degrau(DR.rfi[0], DR.rfi[1], g, 5)` = 0,05 + 0,01·`g` com a trava `subida`; senão 0 | Só fora do `play`. Com `s` = 0 o evento escreve zero | `eventos.py:605-615`, `balanceador.py:384`, `knobs.py:534` |
-| Ruído da observação do ator | Todo passo | Uniforme em ± `DR.ruido_obs`: `giro_base` 0,2; `gravidade` 0,05; `juntas` 0,01; `vel_juntas` 1,5, antes da escala | Só no ator, só com a corrupção ligada | `observacoes.py:373-387`, `knobs.py:516`, `mjlab/managers/observation_manager.py:332-353` |
+| Empurrão na base | Intervalo, por env. O tempo até o próximo empurrão é sorteado por env | Tempo uniforme em `DR.periodo_empurrao_s` = (3,0; 7,0) s. Cada eixo (`x`, `y`) soma uma velocidade uniforme em ± `DR.empurrao` = 0,5 m/s à velocidade da raiz | Só fora do `play`. O timer não reinicia no reset, porque `empurrao` é função, não classe. O primeiro prazo de cada env é sorteado na criação do env, uniforme em `periodo_empurrao_s`. Cada disparo grava `v3_t_empurrao` = `episode_length_buf × step_dt`, que adia a âncora do segmento de comando (§5.2) | `env_cfg.py:201-205`, `knobs.py:518-521`, `eventos.py:261-269`, `mjlab/envs/mdp/events.py:316-337`, `mjlab/managers/event_manager.py:226`, `:278-286`, `:367-375` |
+| Força na caixa | Passo, depois do `command_manager.compute` (`mjlab/envs/manager_based_rl_env.py:456-459`). Cada env tem um timer próprio, sorteado na criação do env e de novo no reset do env | Cada componente (x, y, z) uniforme em `DR.forca_caixa_N` = (−11,5; 11,5) N. Torque (0; 0). Duração uniforme em `DR.forca_caixa_dur_s` = (0,1; 0,3) s. Pausa uniforme em `DR.forca_caixa_periodo_s` = (3,0; 8,0) s, sorteada de novo no fim de cada impulso | Trava `subida` ligada (sem a trava o termo sai antes de andar o timer) e o env em `(v3_tarefa == CARREGAR) & v3_pegou & ~v3_perdeu`. Fora disso a força é zerada logo depois de escrita e o timer segue | `env_cfg.py:207-209`, `eventos.py:584-602`, `knobs.py:531-534`, `mjlab/envs/mdp/events.py:386-552` |
+| RFI (ruído de torque) | Passo, depois do comando; o valor vale nos 4 subpassos de física do passo seguinte | Por env e por junta: `(2u − 1) · s · TAU_MAX[j]`, com `u` uniforme. `s = no_degrau(DR.rfi[0], DR.rfi[1], g, 5)` = 0,05 + 0,01·`g` com a trava `subida`; senão 0 | Só fora do `play`. Com `s` = 0 o evento escreve zero | `eventos.py:605-615`, `balanceador.py:386`, `knobs.py:535` |
+| Ruído da observação do ator | Todo passo | Uniforme em ± `DR.ruido_obs`: `giro_base` 0,2; `gravidade` 0,05; `juntas` 0,01; `vel_juntas` 1,5, antes da escala | Só no ator, só com a corrupção ligada | `observacoes.py:373-387`, `knobs.py:517`, `mjlab/managers/observation_manager.py:332-353` |
 | Atraso da ação e da observação | Primeiro passo depois do reset; fica no episódio inteiro | Inteiro uniforme em [0; teto] por env (`delay_min_lag` = 0). Teto = `atraso_max` do `Curriculo.dr()`, em passos da política na observação e em `atraso_max × Contrato.decimacao` passos de física no atuador | Ver §6.2 | `mjlab/utils/buffers/delay_buffer.py:194-213`, `:247-270`, `observacoes.py:382-386`, `cena.py:188-197`, `eventos.py:244-258` |
 | Viés do giro e da inclinação do IMU | Reset | Ver §2.3.7 | Trava `vies` | `eventos.py:492-509` |
 | Atrito do pé, massa do tronco, viés de encoder, tamanho da caixa | Startup | Ver §2.2 | Sempre | `env_cfg.py:185-198` |
@@ -532,20 +532,20 @@ Todas valem em CARREGAR salvo nota. O modo `play` as desliga em parte (`env_cfg.
 | `solref[0]` dos contatos | Reset | Um valor uniforme em `dr()["solref"]` por env, para pés, pads de palma, pads de dorso, laje e caixa | Só fora do `play` | `eventos.py:549-565`, `env_cfg.py:177-180` |
 | Estimador da caixa e odometria | Ver §6.4 | Ver §6.4 | Sempre | `observacoes.py:76-90` |
 
-Não determinado pelo código lido: como o ruído do lidar (`Percepcao.ruido_alcance` = 0,02 m, `ruido_angulo_graus` = 0,15°, `perda` = 0,01, `ruido_incl_graus` = 0,5°, `knobs.py:491-494`) entra no mapa. O módulo `percepcao_lidar.py` o aplica, e esse módulo não faz parte das fontes lidas. O gerador desse ruído é `v3_gerador` (`observacoes.py:229-233`).
+Não determinado pelo código lido: como o ruído do lidar (`Percepcao.ruido_alcance` = 0,02 m, `ruido_angulo_graus` = 0,15°, `perda` = 0,01, `ruido_incl_graus` = 0,5°, `knobs.py:492-495`) entra no mapa. O módulo `percepcao_lidar.py` o aplica, e esse módulo não faz parte das fontes lidas. O gerador desse ruído é `v3_gerador` (`observacoes.py:229-233`).
 
-### 6.2 Faixas por degrau global `g` (`balanceador.py:358-389`)
+### 6.2 Faixas por degrau global `g` (`balanceador.py:360-391`)
 
 `no_degrau(ini, fim, d, degraus)` = `ini + (fim − ini) · d / degraus`, com `degraus` = 5 (`balanceador.py:48-51`, `knobs.py:401`).
 
 | Grandeza | Início (`g` = 0) | Fim (`g` = 5) | Faixa no degrau `g` | Referência |
 |---|---|---|---|---|
-| `pd` | (1; 1) | (0,9; 1,1) (`DR.pd`) | [1 − 0,02·`g`; 1 + 0,02·`g`] | `knobs.py:535` |
-| `forca_motor` | (1; 1) | (0,9; 1,1) (`DR.forca_motor`) | [1 − 0,02·`g`; 1 + 0,02·`g`] | `knobs.py:536` |
-| `forca_motor_bracos` | (1; 1) | (0,8; 1,1) (`DR.forca_motor_bracos`) | [1 − 0,04·`g`; 1 + 0,02·`g`] | `knobs.py:537` |
-| `solref` | `DR.solref_base` = 0,02 | (0,015; 0,03) (`DR.solref`) | [0,02 − 0,001·`g`; 0,02 + 0,002·`g`] | `knobs.py:539-540` |
-| `rfi` (fração do `TAU_MAX`) | `DR.rfi[0]` = 0,05 | `DR.rfi[1]` = 0,1 | 0,05 + 0,01·`g`; vale 0 sem a trava `subida` | `knobs.py:534` |
-| `atraso_max` (passos) | `ceil(DR.atraso_portao[1] · restricao − 1e-9)`, com `atraso_portao[1]` = 2 | `DR.atraso_refino[1]` = 3 | 3 se `g ≥ DR.degrau_atraso_refino` = 3; senão o valor da primeira coluna | `knobs.py:512-514` |
+| `pd` | (1; 1) | (0,9; 1,1) (`DR.pd`) | [1 − 0,02·`g`; 1 + 0,02·`g`] | `knobs.py:536` |
+| `forca_motor` | (1; 1) | (0,9; 1,1) (`DR.forca_motor`) | [1 − 0,02·`g`; 1 + 0,02·`g`] | `knobs.py:537` |
+| `forca_motor_bracos` | (1; 1) | (0,8; 1,1) (`DR.forca_motor_bracos`) | [1 − 0,04·`g`; 1 + 0,02·`g`] | `knobs.py:538` |
+| `solref` | `DR.solref_base` = 0,02 | (0,015; 0,03) (`DR.solref`) | [0,02 − 0,001·`g`; 0,02 + 0,002·`g`] | `knobs.py:540-541` |
+| `rfi` (fração do `TAU_MAX`) | `DR.rfi[0]` = 0,05 | `DR.rfi[1]` = 0,1 | 0,05 + 0,01·`g`; vale 0 sem a trava `subida` | `knobs.py:535` |
+| `atraso_max` (passos) | `ceil(DR.atraso_portao[1] · restricao − 1e-9)`, com `atraso_portao[1]` = 2 | `DR.atraso_refino[1]` = 3 | 3 se `g ≥ DR.degrau_atraso_refino` = 3; senão o valor da primeira coluna | `knobs.py:513-515` |
 
 O termo `v3` leva `atraso_max` aos buffers só quando ele difere de `DR.atraso_inicio[1]` (`curriculo.py:123-126`).
 
@@ -559,26 +559,26 @@ A observação `caixa` do ator vem do estimador, não da verdade (§9). O estima
 
 | Magnitude | Início | Refino | Referência |
 |---|---|---|---|
-| Posição, σ absoluto (m) | `Estimador.sigma_pos[0]` = 0,005 | 0 | `knobs.py:471`, `observacoes.py:84` |
-| Posição, σ relativo à distância câmera–caixa | 0 | `Estimador.sigma_pos[1]` = 0,02 | `knobs.py:471`, `observacoes.py:85` |
-| Viés de orientação, mediana (graus) | `Estimador.ori_graus[0][0]` = 1,5 | `ori_graus[1][0]` = 5,3 | `knobs.py:465`, `observacoes.py:83,86` |
-| Viés de orientação, p90 (graus) | `ori_graus[0][1]` = 2,5 | `ori_graus[1][1]` = 15,3 | `knobs.py:465`, `observacoes.py:87` |
-| Ruído de orientação por leitura (graus) | `ori_leitura_graus[0]` = 0,0 | `ori_leitura_graus[1]` = 1,0 | `knobs.py:466` |
-| Probabilidade de perda da leitura | `Estimador.perda[0]` = 0,005 | `perda[1]` = 0,022 | `knobs.py:472` |
-| Viés da meia aresta (m) | `vies_meia[0]` = 0,005 | `vies_meia[1]` = 0,02 | `knobs.py:459` |
-| Viés de posição (m) | `vies_pos[0]` = 0,0 | `vies_pos[1]` = 0,02 | `knobs.py:460` |
-| Taxa de rajada de perda (1/s) | `rajada_taxa[0]` = 0,0 | `rajada_taxa[1]` = 0,035 | `knobs.py:469` |
+| Posição, σ absoluto (m) | `Estimador.sigma_pos[0]` = 0,005 | 0 | `knobs.py:472`, `observacoes.py:84` |
+| Posição, σ relativo à distância câmera–caixa | 0 | `Estimador.sigma_pos[1]` = 0,02 | `knobs.py:472`, `observacoes.py:85` |
+| Viés de orientação, mediana (graus) | `Estimador.ori_graus[0][0]` = 1,5 | `ori_graus[1][0]` = 5,3 | `knobs.py:466`, `observacoes.py:83,86` |
+| Viés de orientação, p90 (graus) | `ori_graus[0][1]` = 2,5 | `ori_graus[1][1]` = 15,3 | `knobs.py:466`, `observacoes.py:87` |
+| Ruído de orientação por leitura (graus) | `ori_leitura_graus[0]` = 0,0 | `ori_leitura_graus[1]` = 1,0 | `knobs.py:467` |
+| Probabilidade de perda da leitura | `Estimador.perda[0]` = 0,005 | `perda[1]` = 0,022 | `knobs.py:473` |
+| Viés da meia aresta (m) | `vies_meia[0]` = 0,005 | `vies_meia[1]` = 0,02 | `knobs.py:460` |
+| Viés de posição (m) | `vies_pos[0]` = 0,0 | `vies_pos[1]` = 0,02 | `knobs.py:461` |
+| Taxa de rajada de perda (1/s) | `rajada_taxa[0]` = 0,0 | `rajada_taxa[1]` = 0,035 | `knobs.py:470` |
 
-Outros parâmetros do estimador (`knobs.py:450-478`): `Estimador.taxa_hz` = 30,0 Hz; `latencia_s` = 0,033 s; `idade_max` = 2,0 s; `presa_margem` = 0,05 m; `rajada_s` = (0,3; 1,0) s; `pontos_visiveis_min` = 3. A leitura cai numa grade de tempo de passo 1/`taxa_hz` e chega depois de `latencia_s` (`estimador.py:204-209`, `:319-352`).
+Outros parâmetros do estimador (`knobs.py:451-479`): `Estimador.taxa_hz` = 30,0 Hz; `latencia_s` = 0,033 s; `idade_max` = 2,0 s; `presa_margem` = 0,05 m; `rajada_s` = (0,3; 1,0) s; `pontos_visiveis_min` = 3. A leitura cai numa grade de tempo de passo 1/`taxa_hz` e chega depois de `latencia_s` (`estimador.py:204-209`, `:319-352`).
 
 Sorteios do estimador:
 - No reset do env (`estimador.py:262-280`, `eventos.py:241`), o estimador sorteia quatro quantidades fixas do episódio: `z_meia` e `z_pos` (cada eixo) uniformes em [−1; 1], o eixo do viés de orientação (uniforme na esfera, a partir de três normais normalizadas) e `z_ang` (normal padrão). A escala do degrau global entra depois, a cada passo: viés da meia aresta = `z_meia × vies_meia`, viés de posição = `z_pos × vies_pos` (por eixo), ângulo do viés de orientação = `mediana × exp(σ_ln × z_ang)` com `σ_ln = ln(p90 / mediana) / Φ⁻¹(0,9)`, com `Φ⁻¹(0,9)` = `statistics.NormalDist().inv_cdf(0.9)` (`estimador.py:14`, `:294-309`).
 - A cada passo, o estimador sorteia uma rotação de leitura: cada componente do vetor de rotação vale `ori_leitura_graus × U[−1; 1]` graus (`estimador.py:307`).
 - A cada amostra da grade de tempo (`estimador.py:320-338`), a posição soma `(σ_abs + σ_rel × distância câmera–caixa) × U[−1; 1]` por eixo. O σ vale como meia largura da uniforme.
 - A leitura é perdida se a caixa não é visível (§9.1), se `U[0; 1) < perda`, ou se a leitura cai dentro de uma rajada (`estimador.py:331`).
-- A rajada abre a cada passo, num env fora de rajada, com probabilidade `rajada_taxa × dt` (`estimador.py:311-317`). A duração é uniforme em `Estimador.rajada_s` = (0,3; 1,0) s (`knobs.py:468`). A rajada não é sorteada no reset: o reset só a fecha (`estimador.py:280`).
+- A rajada abre a cada passo, num env fora de rajada, com probabilidade `rajada_taxa × dt` (`estimador.py:311-317`). A duração é uniforme em `Estimador.rajada_s` = (0,3; 1,0) s (`knobs.py:469`). A rajada não é sorteada no reset: o reset só a fecha (`estimador.py:280`).
 
-A odometria soma ruído normal a cada passo (`estimador.py:166-174`). O desvio de x, y e z vale `√(odo² · ‖Δp‖ + pos_giro² · |Δψ|)`, e o do rumo vale `√(rumo² · ‖Δp‖ + rumo_giro² · |Δψ|)`. As derivas vão pelo degrau global: `odo` (0,002 → 0,0075), `rumo` (0,002 → 0,005), `pos_giro` (0,004 → 0,008), `rumo_giro` (0,0035 → 0,014) (`comando.py:247-250`, `:623-625`, `estimador.py:158-184`, `knobs.py:473-476`).
+A odometria soma ruído normal a cada passo (`estimador.py:166-174`). O desvio de x, y e z vale `√(odo² · ‖Δp‖ + pos_giro² · |Δψ|)`, e o do rumo vale `√(rumo² · ‖Δp‖ + rumo_giro² · |Δψ|)`. As derivas vão pelo degrau global: `odo` (0,002 → 0,0075), `rumo` (0,002 → 0,005), `pos_giro` (0,004 → 0,008), `rumo_giro` (0,0035 → 0,014) (`comando.py:247-250`, `:623-625`, `estimador.py:158-184`, `knobs.py:474-477`).
 
 ---
 
@@ -642,7 +642,7 @@ Notas da tabela:
 - `cerca_com`: o CoM inclui a caixa quando `v3_pegou & ~v3_perdeu` e o alvo está em P3, B1 ou B2 (`recompensas.py:419-435`). Em CARREGAR o índice é P3 e `v3_pegou` é verdadeiro.
 - `perda_caixa`: o custo efetivo por pulso é `240,0 × 0,02` = 4,8. A cobrança sai no passo seguinte à detecção; nesse passo a tarefa já é ANDAR (§8.3).
 - `terminacao`: o custo efetivo é `300,0 × 0,02` = 6,0.
-- `freio`: `v3_freio` = nível do CARREGAR + 1, gravado na abertura do trecho (`comando.py:515`, `balanceador.py:335-336`). O regime sai do total do comando `‖c_xy‖ + |c_z|` (`recompensas.py:905-909`), com `freio_limiar_andar` = 0,05 e `freio_limiar_correr` = 1,5 (`knobs.py:308-309`): parado se total < 0,05, andando se 0,05 ≤ total < 1,5, correndo se total ≥ 1,5. Em CARREGAR o total fica abaixo de `Comando.frente_tetos[4]` + `Comando.giro_tetos[3]` = 1,0 + 0,5 = 1,5, porque os dois sorteios usam U[0; 1), que não chega ao teto (`comando.py:107`, `:115`). Logo o regime correndo não ocorre em CARREGAR. O teto de cada junta sai da tabela do regime (`knobs.py:311-331`). A rampa usa `s_t` = média de `s` das células abertas da tarefa CARREGAR, dividida por `Balanceador.portao` = 0,75, com teto 1 (`recompensas.py:916-918`).
+- `freio`: `v3_freio` = nível do CARREGAR + 1, gravado na abertura do trecho (`comando.py:515`, `balanceador.py:337-338`). O regime sai do total do comando `‖c_xy‖ + |c_z|` (`recompensas.py:905-909`), com `freio_limiar_andar` = 0,05 e `freio_limiar_correr` = 1,5 (`knobs.py:308-309`): parado se total < 0,05, andando se 0,05 ≤ total < 1,5, correndo se total ≥ 1,5. Em CARREGAR o total fica abaixo de `Comando.frente_tetos[4]` + `Comando.giro_tetos[3]` = 1,0 + 0,5 = 1,5, porque os dois sorteios usam U[0; 1), que não chega ao teto (`comando.py:107`, `:115`). Logo o regime correndo não ocorre em CARREGAR. O teto de cada junta sai da tabela do regime (`knobs.py:311-331`). A rampa usa `s_t` = média de `s` das células abertas da tarefa CARREGAR, dividida por `Balanceador.portao` = 0,75, com teto 1 (`recompensas.py:916-918`).
 
 ### 7.3 Fórmulas completas dos termos principais
 
@@ -765,7 +765,7 @@ O `sinal` (`recompensas.py:859-867`):
 
 As conquistas (`recompensas.py:519-563`); todas em [0, 1]:
 - `c₀ = 1 − tanh(d_faces / (Alvos.largura_tanh · Recompensa.sigma_palmas))`, com `largura_tanh` = 2,0 (`knobs.py:221`) e `sigma_palmas` = 0,08 m (`knobs.py:344`). `d_faces` = média das distâncias das duas palmas aos pontos-alvo do P2 no frame da caixa. Os pontos do P2 são `x` = 0, `y` = ±(`v3_meia` + `Alvos.palma_face` = 0,045 + 0), `z` = 0 (`alvos.py:138-154`, `knobs.py:178`).
-- `c₁ = tanh(min(F_esq, F_dir) / F_pega)` com `F_pega = margem_pega · massa · g / (2 · μ)`. `Recompensa.margem_pega` = 2,5 (`knobs.py:365`), `μ` = `DR.atrito_pad[0]` = 0,6 (`knobs.py:523`), `g` = `−gravidade do modelo`.
+- `c₁ = tanh(min(F_esq, F_dir) / F_pega)` com `F_pega = margem_pega · massa · g / (2 · μ)`. `Recompensa.margem_pega` = 2,5 (`knobs.py:365`), `μ` = `DR.atrito_pad[0]` = 0,6 (`knobs.py:524`), `g` = `−gravidade do modelo`.
 - `c₂ = clip(1 − apoio_N / peso_N, 0, 1) · c₁`. `apoio_N` = Σ |Fz| do sensor `apoio_caixa` (caixa–laje). `peso_N` = `v3_massa · g`.
 - A máscara `mantem` vale verdadeiro em CARREGAR (`recompensas.py:875`). O peso `c₂` entra porque `com_peso` = 1 com `fecho_pega` (`recompensas.py:877`). O fator `almofadas` vale 1 fora do P2 (`recompensas.py:876`).
 
@@ -825,7 +825,7 @@ Depois da perda, a tarefa é ANDAR e o env se comporta assim nas recompensas:
 
 ### 8.4 `batente`
 
-Condição (`terminacoes.py:154-164`, `:167-183`): `degrau da tarefa ≥ Refino.degrau_batente` = 1 (`knobs.py:547`) e (`alguma das 29 juntas` com `|q − c| / m > Terminacao.batente_frac` = 1,0, ou `|hip_yaw|` de alguma perna `> Terminacao.hip_yaw_max` = 1,0 rad) (`knobs.py:382-383`). `c` e `m` são o centro e a meia faixa do limite duro da junta no modelo. A comparação é estrita (`>`).
+Condição (`terminacoes.py:154-164`, `:167-183`): `degrau da tarefa ≥ Refino.degrau_batente` = 1 (`knobs.py:548`) e (`alguma das 29 juntas` com `|q − c| / m > Terminacao.batente_frac` = 1,0, ou `|hip_yaw|` de alguma perna `> Terminacao.hip_yaw_max` = 1,0 rad) (`knobs.py:382-383`). `c` e `m` são o centro e a meia faixa do limite duro da junta no modelo. A comparação é estrita (`>`).
 
 `v3_degrau` do env é o degrau do CARREGAR, gravado na abertura do trecho (§1.4). Depois da perda da caixa, `_publica` regrava `v3_degrau` com o degrau do ANDAR (`comando.py:516-518`, `:420`), e o `batente` passa a usar esse valor.
 
@@ -865,7 +865,7 @@ A escala e o histórico vêm de `Contrato.blocos_ator` (`knobs.py:58-63`): `giro
 
 Depois dessa escala, o normalizador de observação do PPO (`obs_normalization` = True, `rl_cfg.py:16`, `:26`) atua sobre o vetor do ator. Três termos do ator têm média 0 e desvio fixos: `tarefa` 1,0, `mapa` 1,0 e `caixa` 0,1 (`runner.py:32-34`). Os outros termos usam a estatística empírica, com piso de 0,05 no desvio (`algoritmo.py:63-83`). O `fase` não está em `_FIXOS` e passa pelo normalizador empírico (`runner.py:32-34`).
 
-O `mapa` (882 canais) existe com `Percepcao.ligada` = True (`knobs.py:483`). Ele não depende da tarefa.
+O `mapa` (882 canais) existe com `Percepcao.ligada` = True (`knobs.py:484`). Ele não depende da tarefa.
 
 ### 9.2 Crítico
 
@@ -957,7 +957,7 @@ Os gerenciadores do mjlab publicam `Episode_Reward/<termo>` (soma do episódio d
 
 ⚠ Divergência: o comentário de `Curriculo.__init__` diz que o ANDAR tem 10 níveis (`balanceador.py:71`). O código dá `round((1,0 − 0,3) / 0,1)` = 7 (`balanceador.py:72`, `knobs.py:122`, `:129`, `:134`).
 
-⚠ Divergência: o comentário de `Curriculo._abre` diz que o CARREGAR abre a célula `terreno` "com o ANDAR já fora da linha 0" (`balanceador.py:220`). O código exige `nivel_terreno("ANDAR") >= 1`, ou seja, o piso da média das 8 linhas por coluna ≥ 1 (`balanceador.py:225`).
+⚠ Divergência: o comentário de `Curriculo._abre` diz que o CARREGAR abre a célula `terreno` "com o ANDAR já fora da linha 0" (`balanceador.py:222`). O código exige `nivel_terreno("ANDAR") >= 1`, ou seja, o piso da média das 8 linhas por coluna ≥ 1 (`balanceador.py:227`).
 
 ## Resumo dos pontos não determinados pelo código lido
 

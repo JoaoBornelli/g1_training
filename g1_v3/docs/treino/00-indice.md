@@ -1,6 +1,6 @@
 # Índice da documentação do treino da v3
 
-Código descrito: `g1_v3` no commit `69e8b6b`.
+Código descrito: `g1_v3` no commit `943bad5`.
 
 Fontes lidas:
 - `env_cfg.py`, `knobs.py`, `balanceador.py`, `observacoes.py`, `metricas.py` (inventário de termos, eventos, knobs, células, fatias).
@@ -104,24 +104,24 @@ Notação: `02 §5.8` = documento 02, seção 5.8.
 | fatia | O grupo de tarefas que um env recebe no reset: ANDAR, B ou C. | `knobs.py:43`; `balanceador.py:34`; `eventos.py:133-175` |
 | trecho | Uma parte da sequência de tarefas de uma fatia. Cada trecho publica uma tarefa e acaba por tempo ou por aviso. | `comando.py:164-197`; `comando.py:201-218` |
 | célula | Uma unidade de medida do currículo: um par (tarefa, tipo) com nota `s`. São 8, na ordem de `LAYOUT`. | `balanceador.py:22-25`; `balanceador.py:55-61` |
-| nota `s` | A média móvel do sucesso da célula, atualizada no fecho da iteração. | `balanceador.py:55-61`; `balanceador.py:153-195` |
-| nível | Um inteiro por tarefa. Ele escolhe a dificuldade dos sorteios (tetos de velocidade, altura da laje, massa). | `balanceador.py:83`; `balanceador.py:322` |
-| subnível | Um degrau do nível 0 do PEGAR e do BOTAR. | `balanceador.py:91`; `balanceador.py:325` |
-| linha de terreno | Um inteiro por tarefa de cadeia (ANDAR, CARREGAR). Ele escolhe a linha da grade de terreno. No ANDAR, o inteiro é o piso da média das linhas por coluna (`nivel_terreno`). | `balanceador.py:84`; `balanceador.py:329`; `eventos.py:43-74` |
-| portão | O limiar que a nota `s` de uma célula precisa alcançar. É um por célula. | `balanceador.py:96-98`; `balanceador.py:122-123` |
-| zona | Um número em [0, 1] por etapa. Com z = 1 o critério de fecho é largo; com z = 0 é o final. | `knobs.py:211-220`; `balanceador.py:105` |
-| degrau de refino | Um inteiro por tarefa, de 0 a `Balanceador.degraus`. Ele leva as perturbações e certas regras do valor inicial ao final. | `balanceador.py:48-51`; `balanceador.py:338`; `knobs.py:401` |
-| degrau global | O menor degrau de refino entre as quatro tarefas. | `balanceador.py:341-343` |
-| `restricao` | O menor valor de `nível / nível máximo` entre as quatro tarefas. Ela escala o estilo (os desvios, só no CARREGAR) e as cercas (só no ANDAR). | `balanceador.py:345-348`; `recompensas.py:453-459` |
-| trava (de DR) | Um bit que liga uma randomização e nunca desliga: `portao0`, `vies`, `subida`. | `balanceador.py:197-202` |
+| nota `s` | A média móvel do sucesso da célula, atualizada no fecho da iteração. | `balanceador.py:55-61`; `balanceador.py:155-197` |
+| nível | Um inteiro por tarefa. Ele escolhe a dificuldade dos sorteios (tetos de velocidade, altura da laje, massa). | `balanceador.py:83`; `balanceador.py:324` |
+| subnível | Um degrau do nível 0 do PEGAR e do BOTAR. | `balanceador.py:93`; `balanceador.py:327` |
+| linha de terreno | Um inteiro por tarefa de cadeia (ANDAR, CARREGAR). Ele escolhe a linha da grade de terreno. No ANDAR, o inteiro é o piso da média das linhas por coluna (`nivel_terreno`). | `balanceador.py:84`; `balanceador.py:331`; `eventos.py:43-74` |
+| portão | O limiar que a nota `s` de uma célula precisa alcançar. É um por célula. | `balanceador.py:98-100`; `balanceador.py:124-125` |
+| zona | Um número em [0, 1] por etapa. Com z = 1 o critério de fecho é largo; com z = 0 é o final. | `knobs.py:211-220`; `balanceador.py:107` |
+| degrau de refino | Um inteiro por tarefa, de 0 a `Balanceador.degraus`. Ele leva as perturbações e certas regras do valor inicial ao final. | `balanceador.py:48-51`; `balanceador.py:340`; `knobs.py:401` |
+| degrau global | O menor degrau de refino entre as quatro tarefas. | `balanceador.py:343-345` |
+| `restricao` | O menor valor de `nível / nível máximo` entre as quatro tarefas. Ela escala o estilo (os desvios, só no CARREGAR) e as cercas (só no ANDAR). | `balanceador.py:347-350`; `recompensas.py:453-459` |
+| trava (de DR) | Um bit que liga uma randomização e nunca desliga: `portao0`, `vies`, `subida`. | `balanceador.py:199-204` |
 | iteração | O bloco de `Balanceador.passos_por_iteracao` passos de ambiente. Também é a unidade do fecho do currículo. | `knobs.py:402`; `curriculo.py:119-122`; `tarefa.py` (`num_steps_per_env`) |
-| fecho da iteração | O método que atualiza todo o estado do currículo uma vez por iteração. | `balanceador.py:153-195` |
+| fecho da iteração | O método que atualiza todo o estado do currículo uma vez por iteração. | `balanceador.py:155-197` |
 | etapa (ou alvo) | Um sub-objetivo geométrico: P0, P1, P2, P3 (PEGAR) e B1, B2, B3 (BOTAR). O índice vai de 0 a 6; −1 é "sem alvo". | `knobs.py:44`; `balanceador.py:33` |
 | fecho da etapa | A condição mantida pelo tempo da etapa que faz o índice do alvo avançar. | `alvos.py:195-210`; `comando.py:41-91` |
 | invariante | O produto de três portões (deslocamento, inclinação, mãos) que tem de valer 1 para a etapa fechar. | `comando.py:462-466` |
 | aviso | Latch ligado pelo fecho do P3 (PEGAR) ou do B3 (BOTAR). Ele deixa o trecho avançar. | `comando.py:604-607`; `comando.py:201-218` |
-| visita (de etapa) | Uma abertura de etapa registrada para a taxa de fecho da zona. | `balanceador.py:106-107`; `comando.py:646-650` |
-| linha da coluna | Um número real por coluna de terreno do ANDAR (a coluna 0, o plano, fica fora). Ele sobe ou desce no fecho da iteração pela taxa de travessia da coluna (travessias por visita). | `balanceador.py:84-89`; `balanceador.py:177-182` |
+| visita (de etapa) | Uma abertura de etapa registrada para a taxa de fecho da zona. | `balanceador.py:108-109`; `comando.py:646-650` |
+| linha da coluna | Um número real por coluna de terreno do ANDAR (a coluna 0, o plano, fica fora). Ele sobe ou desce no fecho da iteração pela taxa de travessia da coluna (travessias por visita). | `balanceador.py:84-91`; `balanceador.py:179-184` |
 | visita (de coluna) | Um episódio que cumpre as três condições: era ANDAR em terreno (coluna ≠ 0); tinha passos (`episode_length_buf` > 0); e o comando pediu ≥ `Terreno.dist_travessia`, ou o episódio acabou em queda, ou a base passou dessa distância. A coluna conta uma visita. | `eventos.py:155-156` |
 | travessia | Uma visita em que a base passou de `Terreno.dist_travessia` (3,5 m, `knobs.py:442`) da origem da célula. O episódio acaba nela, como `time_out`. O episódio acaba nela, como `time_out`. | `eventos.py:143-160`; `terminacoes.py:58-72` |
 | rumo | O alvo de giro do ANDAR de terreno: o múltiplo de π/2 mais próximo do rumo de partida. O fabricante calcula o wz por ele. | `comando.py:932-937`; `comando.py:943-947` |
@@ -148,7 +148,7 @@ Notação: `02 §5.8` = documento 02, seção 5.8.
 | odometria | A pose da base estimada com deriva, que substitui a pose verdadeira nas observações. | `estimador.py`; `eventos.py:228-241` |
 | mapa | O vetor de 882 canais do lidar (altura e confiança). Existe com `Percepcao.ligada` = True. | `observacoes.py:361-422`; `percepcao_lidar.py` |
 | play | O modo de inspeção: ator sem ruído, sem empurrão, sem DR de refino, sem currículo. | `env_cfg.py:80-88`; `env_cfg.py:200`; `env_cfg.py:216` |
-| `ATIVO` | A instância única de `Knobs` que o treino lê. | `knobs.py:569` |
+| `ATIVO` | A instância única de `Knobs` que o treino lê. | `knobs.py:570` |
 
 ## 6. Arquivos de `g1_v3` que não fazem parte do treino rodando
 
@@ -165,7 +165,7 @@ O treino rodando é `container/entrada.sh`, que chama `python -m g1_v3.train`. E
 | `dados/gera_capsulas.py`, `dados/gera_mid360.py`, `dados/gera_referencias.py` | Geradores dos arquivos `.npz`. O treino lê os `.npz`, e não os geradores. | `dados/gera_capsulas.py:1`; `observacoes.py:66`; `curriculo.py:20`; `knobs.py:73` |
 | `container/treino_runpod.ipynb`, `container/treino_kaggle.ipynb` | Notebooks de lançamento. Eles escolhem as variáveis e chamam `entrada.sh`. | `container/treino_runpod.ipynb` (célula que roda `entrada.sh`) |
 
-Os `.npz` de `dados/` fazem parte do treino: `referencias.npz` (`knobs.py:73`, `knobs.py:584`), `capsulas.npz` (`observacoes.py:66`) e `mid360_passos.npz` (`cena.py:425`, `curriculo.py:20`).
+Os `.npz` de `dados/` fazem parte do treino: `referencias.npz` (`knobs.py:73`, `knobs.py:585`), `capsulas.npz` (`observacoes.py:66`) e `mid360_passos.npz` (`cena.py:425`, `curriculo.py:20`).
 
 ### Funções de módulos de treino sem chamador no treino
 
@@ -174,7 +174,7 @@ Os `.npz` de `dados/` fazem parte do treino: `referencias.npz` (`knobs.py:73`, `
 | `alvos.detecta_fim` (`alvos.py:213-228`) | Detector de pose de fim, com `Detector.estavel_s` e `Detector.juntas_paradas`. | Nenhum módulo de treino. O comentário em `alvos.py:216` cita `pilota_v3.py`, fora do pacote. |
 | `potencial.dobradica` (`potencial.py:65-67`) | `relu(x − limite)`. | Nenhum módulo. |
 | `potencial.L_alvo` (`potencial.py:109-119`) | Comprimento de passo alvo por `Recompensa.L_min` e `Recompensa.fator_T`. | Só `parte0/item8_passo.py:81`. |
-| `knobs.dim_ator` (`knobs.py:575-578`) | Soma os canais do ator (1 457 números). | Só `exporta_cena.py`. |
+| `knobs.dim_ator` (`knobs.py:576-579`) | Soma os canais do ator (1 457 números). | Só `exporta_cena.py`. |
 
 ## 7. Knobs sem leitor no treino
 
@@ -185,8 +185,8 @@ Conferência por grep em `g1_v3` (todos os módulos de treino, e depois `parte0/
 | `Contrato.historico` | 5 | `knobs.py:56` | Ninguém. O histórico de cada termo vem de `Contrato.blocos_ator` (`observacoes.py:369`, `observacoes.py:379`). |
 | `Recompensa.L_min` | 0,20 m | `knobs.py:246` | `parte0/item8_passo.py:81`, por `potencial.L_alvo`. |
 | `Recompensa.fator_T` | (0,8; 1,4) | `knobs.py:247` | `parte0/item8_passo.py:81`, por `potencial.L_alvo`. |
-| `Balanceador.piso_tarefa` | 0,20 | `knobs.py:388` | `parte0/item4_balanceador.py:64`. O balanceador de células usa `Balanceador.piso_sub` (`balanceador.py:299`). |
-| `Percepcao.raios_por_passo` | 205 | `knobs.py:489` | Ninguém. O número de raios vem do arquivo `mid360_passos.npz` (`percepcao_lidar.py:19-29`). |
+| `Balanceador.piso_tarefa` | 0,20 | `knobs.py:388` | `parte0/item4_balanceador.py:64`. O balanceador de células usa `Balanceador.piso_sub` (`balanceador.py:301`). |
+| `Percepcao.raios_por_passo` | 205 | `knobs.py:490` | Ninguém. O número de raios vem do arquivo `mid360_passos.npz` (`percepcao_lidar.py:19-29`). |
 | `Detector.estavel_s` | 0,5 s | `knobs.py:169` | Só `alvos.detecta_fim` (`alvos.py:228`), sem chamador no treino. |
 | `Detector.juntas_paradas` | 0,2 | `knobs.py:170` | Só `alvos.detecta_fim` (`alvos.py:225`), sem chamador no treino. |
 

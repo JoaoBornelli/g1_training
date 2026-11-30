@@ -1,6 +1,6 @@
 # Tarefa BOTAR
 
-Código descrito: `g1_v3` no commit `69e8b6b`.
+Código descrito: `g1_v3` no commit `943bad5`.
 
 Fontes lidas:
 
@@ -30,9 +30,9 @@ Duas unidades de tempo valem em todo o documento.
 | etapa (alvo) | O alvo corrente dentro do PEGAR e do BOTAR: P0, P1, P2, P3, B1, B2, B3. O índice vai de 0 a 6; −1 quer dizer "sem alvo". | `knobs.py:44`; `alvos.py:16` |
 | aviso | Um latch (valor que fica ligado até o trecho fechar) que marca o fecho da etapa final do trecho: P3 no PEGAR, B3 no BOTAR. | `comando.py:604-607` |
 | célula | A unidade do balanceador que acumula a nota de um tipo de episódio. O BOTAR tem uma célula só, `botar`. | `balanceador.py:22-24` |
-| zona z | Escala em [0, 1] do critério de fecho de cada etapa. Com z = 1 o critério é largo; com z = 0 é o final. | `balanceador.py:105` |
-| nível, subnível | Posição da tarefa na tabela de dificuldade. O BOTAR tem 5 níveis; o nível 0 tem 2 subníveis. | `balanceador.py:72-74,90-92` |
-| degrau | Posição da tarefa no refino (0 a 5). Cada tarefa tem o seu; o degrau global é o menor dos quatro. | `balanceador.py:99,341-343` |
+| zona z | Escala em [0, 1] do critério de fecho de cada etapa. Com z = 1 o critério é largo; com z = 0 é o final. | `balanceador.py:107` |
+| nível, subnível | Posição da tarefa na tabela de dificuldade. O BOTAR tem 5 níveis; o nível 0 tem 2 subníveis. | `balanceador.py:72-74,92-94` |
+| degrau | Posição da tarefa no refino (0 a 5). Cada tarefa tem o seu; o degrau global é o menor dos quatro. | `balanceador.py:101,343-345` |
 
 ### 1.2 Quando o env está na tarefa BOTAR
 
@@ -64,14 +64,14 @@ Entre o fecho do B3 e o fim do atraso a tarefa continua BOTAR e o índice do alv
 
 A tarefa do env **não é sorteada**. A ordem dos trechos é fixa por fatia (`comando.py:175-180`). O que se sorteia é a fatia, no reset, e as durações dos trechos.
 
-A fatia sai de `torch.multinomial` sobre o vetor de frações, com reposição, uma amostra por env que faz reset (`balanceador.py:302-304`; `eventos.py:161`). O vetor vem de `fracoes_fatias` (`balanceador.py:282-293`).
+A fatia sai de `torch.multinomial` sobre o vetor de frações, com reposição, uma amostra por env que faz reset (`balanceador.py:304-306`; `eventos.py:161`). O vetor vem de `fracoes_fatias` (`balanceador.py:284-295`).
 
-1. Uma fatia está aberta quando tem ao menos uma célula aberta. A fatia ANDAR abre no começo (`balanceador.py:26-27,110`). A fatia B tem as células `CARREGAR/reto` e `PEGAR/pegar`. A fatia C tem a célula `BOTAR/botar` (`balanceador.py:34`).
-2. O teto de cada fatia aberta: 1,0 para o ANDAR; `Balanceador.rampa_fatia_inicio` (0,05, `knobs.py:397`) + `Balanceador.rampa_fatia_passo` (0,02, `knobs.py:398`) × `_rampa[f]` para B e C (`balanceador.py:288`).
-3. As fatias abertas entram em ordem crescente de teto. A fatia da posição j recebe `min(teto, resto/(n − j))`, e o resto cai desse valor (`balanceador.py:290-292`). O que o teto corta volta em partes iguais às fatias de teto maior.
+1. Uma fatia está aberta quando tem ao menos uma célula aberta. A fatia ANDAR abre no começo (`balanceador.py:26-27,112`). A fatia B tem as células `CARREGAR/reto` e `PEGAR/pegar`. A fatia C tem a célula `BOTAR/botar` (`balanceador.py:34`).
+2. O teto de cada fatia aberta: 1,0 para o ANDAR; `Balanceador.rampa_fatia_inicio` (0,05, `knobs.py:397`) + `Balanceador.rampa_fatia_passo` (0,02, `knobs.py:398`) × `_rampa[f]` para B e C (`balanceador.py:290`).
+3. As fatias abertas entram em ordem crescente de teto. A fatia da posição j recebe `min(teto, resto/(n − j))`, e o resto cai desse valor (`balanceador.py:292-294`). O que o teto corta volta em partes iguais às fatias de teto maior.
 4. Fatia fechada recebe 0.
 
-A fração da fatia C depende só de quantas fatias estão abertas e dos contadores `_rampa[1]` e `_rampa[2]`, porque o teto da fatia B também entra na divisão do resto (`balanceador.py:288-292`). Ela **não depende da nota** de nenhuma célula (o código não lê `s` em `fracoes_fatias`). `_rampa[f]` sobe 1 a cada `Balanceador.rampa_fatia_its` (12, `knobs.py:399`) fechos de iteração depois da abertura da fatia, e nunca desce (`balanceador.py:189-193`). Com `rampa_fatia_inicio` 0,05 e `rampa_fatia_passo` 0,02, o teto da fatia C chega a 0,35 com `_rampa[2]` = 15 (aritmética dos dois knobs).
+A fração da fatia C depende só de quantas fatias estão abertas e dos contadores `_rampa[1]` e `_rampa[2]`, porque o teto da fatia B também entra na divisão do resto (`balanceador.py:290-294`). Ela **não depende da nota** de nenhuma célula (o código não lê `s` em `fracoes_fatias`). `_rampa[f]` sobe 1 a cada `Balanceador.rampa_fatia_its` (12, `knobs.py:399`) fechos de iteração depois da abertura da fatia, e nunca desce (`balanceador.py:191-195`). Com `rampa_fatia_inicio` 0,05 e `rampa_fatia_passo` 0,02, o teto da fatia C chega a 0,35 com `_rampa[2]` = 15 (aritmética dos dois knobs).
 
 A fração de episódios que de fato passa pelo BOTAR é menor que a fração da fatia C. O env só chega ao trecho 4 se fechar o P3 no PEGAR (trecho 2, por aviso) e cumprir o CARREGAR do trecho 3.
 
@@ -103,7 +103,7 @@ A ordem do `_reset_idx` vem do mjlab (`mjlab/envs/manager_based_rl_env.py:553-59
 | 11 | `solref` | `eventos.solref` | `solref[0]` das geoms de contato | `env_cfg.py:177-180`; `eventos.py:548-565` |
 | 12 | `filtros` | `eventos.reinicia_filtros` | Filtro de elevação, odometria e estimador da caixa | `env_cfg.py:184`; `eventos.py:228-241` |
 
-O evento `com_caixa` só entra no cfg se `DR.com_caixa` for True (`env_cfg.py:182-183`). O valor é False (`knobs.py:527`), então o evento não existe.
+O evento `com_caixa` só entra no cfg se `DR.com_caixa` for True (`env_cfg.py:182-183`). O valor é False (`knobs.py:528`), então o evento não existe.
 
 Depois dos eventos, o reset do comando roda a cadeia (`CadeiaCmd._resample`, `comando.py:639-660`) e em seguida o twist (`TwistV3.reset`, `comando.py:879-895`). A ordem é a do dict de comandos (`env_cfg.py:118-128`; `mjlab/managers/command_manager.py:241-247`).
 
@@ -194,7 +194,7 @@ A laje de destino é a mesma laje mocap da cena, teletransportada na abertura do
 | longe (m) | subnível abaixo do último: `u₂·subnivel_longe[subnível]`; subnível último: `u₂·jitter_x_max[nível do BOTAR]` | `Niveis.subnivel_longe` (0,10; 0,20) m (`knobs.py:423`); `Cena.jitter_x_max` (`knobs.py:99`) |
 | topo (m, sobre o chão local) | subnível abaixo do último: `botar[0] + subnivel_extra[subnível]`; subnível último: `botar[n] + (botar[0] − botar[n])·u₃` | `Niveis.botar` (0,55; 0,45; 0,30; 0,15; 0,04) m (`knobs.py:418`); `Niveis.subnivel_extra` (0,10; 0,0) m (`knobs.py:422`) |
 
-O subnível "abaixo do último" é o subnível 0 (`eventos.py:387`; `_sub_max` = 1, `balanceador.py:92`). Faixas por nível, derivadas da tabela acima:
+O subnível "abaixo do último" é o subnível 0 (`eventos.py:387`; `_sub_max` = 1, `balanceador.py:94`). Faixas por nível, derivadas da tabela acima:
 
 | Nível do BOTAR | Subnível | Topo da laje (m) | `longe` máximo (m) |
 |---|---|---|---|
@@ -217,8 +217,8 @@ O subnível "abaixo do último" é o subnível 0 (`eventos.py:387`; `_sub_max` =
 
 **Viés do alvo.** Na abertura, se o gerador `env.v3_gerador` existe (`comando.py:550`), o ponto de soltura recebe um erro uniforme por eixo: `(2u − 1)·(vxy, vxy, vz)`, com u em [0, 1) por eixo (`comando.py:550-557`). O `garante_v3` cria o gerador em todo env (`curriculo.py:62-64`), então o viés entra no treino. `vxy` e `vz` seguem `no_degrau` do degrau global g (seção 5.6):
 
-- `vxy` vai de `Estimador.vies_alvo_botar_xy[0]` = 0,01 m a `[1]` = 0,05 m (`knobs.py:461`).
-- `vz` vai de `Estimador.vies_alvo_botar_z[0]` = 0,005 m a `[1]` = 0,03 m (`knobs.py:462`).
+- `vxy` vai de `Estimador.vies_alvo_botar_xy[0]` = 0,01 m a `[1]` = 0,05 m (`knobs.py:462`).
+- `vz` vai de `Estimador.vies_alvo_botar_z[0]` = 0,005 m a `[1]` = 0,03 m (`knobs.py:463`).
 
 O ponto com o viés é o `v3_alvo_w`. Ele vale para a observação, para o Φ do B1, para o fecho do B1 (`comando.py:476`) e para o raio da perda da caixa (`comando.py:407`).
 
@@ -333,7 +333,7 @@ As contagens vão para `vis_acum[e]` e `fech_acum[e]` do currículo (`comando.py
 
 ## 5. Progressão
 
-A progressão do BOTAR roda no `fecha_iteracao`, em sete passos de ordem fixa (`balanceador.py:153-195`). Antes do primeiro passo, o contador `it` do currículo soma 1 (`balanceador.py:162`).
+A progressão do BOTAR roda no `fecha_iteracao`, em sete passos de ordem fixa (`balanceador.py:155-197`). Antes do primeiro passo, o contador `it` do currículo soma 1 (`balanceador.py:164`).
 
 1. EMA da nota das células.
 2. Zona z das etapas.
@@ -351,7 +351,7 @@ O termo `curriculo.v3` roda no início de cada `_reset_idx`. A iteração é `co
 
 A nota `s` da célula `botar` é uma EMA (média móvel exponencial) do sucesso dos episódios que passaram pelo BOTAR.
 
-**Quem mede.** A cadeia registra um BOTAR por episódio com `CadeiaCmd._registra(..., botar=True)` (`comando.py:521-540`). O registro chama `Curriculo.registra(célula, n, soma)` com `n` = número de envs registrados e `soma` = número de sucessos (`comando.py:539`; `balanceador.py:148-151`). O twist **não** registra a célula `botar` (o `seg_cel` é −1 na fatia C, `comando.py:792`).
+**Quem mede.** A cadeia registra um BOTAR por episódio com `CadeiaCmd._registra(..., botar=True)` (`comando.py:521-540`). O registro chama `Curriculo.registra(célula, n, soma)` com `n` = número de envs registrados e `soma` = número de sucessos (`comando.py:539`; `balanceador.py:150-153`). O twist **não** registra a célula `botar` (o `seg_cel` é −1 na fatia C, `comando.py:792`).
 
 **Quando registra.**
 
@@ -365,29 +365,29 @@ A nota `s` da célula `botar` é uma EMA (média móvel exponencial) do sucesso 
 
 O último termo exige as zonas z do B1, do B2 e do B3 **todas em 0,0**. Enquanto alguma zona for maior que 0, todo episódio entra na célula como falha.
 
-**EMA** (`balanceador.py:162-168`): uma atualização por fecho de iteração para a célula que teve `n > 0` registros: `x = Σ sucessos / n`; se `n_medidas == 0`, `s = x`; senão `s ← s + alfa·(x − s)`, com `Balanceador.alfa` 0,05 (`knobs.py:394`). `n_medidas` sobe 1. Com `n = 0`, `s` não muda.
+**EMA** (`balanceador.py:164-170`): uma atualização por fecho de iteração para a célula que teve `n > 0` registros: `x = Σ sucessos / n`; se `n_medidas == 0`, `s = x`; senão `s ← s + alfa·(x − s)`, com `Balanceador.alfa` 0,05 (`knobs.py:394`). `n_medidas` sobe 1. Com `n = 0`, `s` não muda.
 
 ### 5.3 Zona adaptativa z (B1, B2, B3)
 
 O que muda no env: o valor efetivo dos critérios de fecho (seção 4.5): `final + z·(largo − final)`. Só o fecho (`ok_agora_*`), o tempo de permanência e a qualidade do CARREGAR leem o efetivo; o Φ, a distância `d`, os portões e o ponto-alvo seguem no valor final (`comando.py:428-431`).
 
-**Estado inicial:** z = 1,0 em todas as etapas (`balanceador.py:105`).
+**Estado inicial:** z = 1,0 em todas as etapas (`balanceador.py:107`).
 
 **Quem mede:** a cadeia conta visitas e fechos (seção 4.8). O `fecha_iteracao` lê os acumuladores.
 
-**Condição de atualização** (`balanceador.py:169-174`), para cada etapa `e` no fecho de uma iteração:
+**Condição de atualização** (`balanceador.py:171-176`), para cada etapa `e` no fecho de uma iteração:
 
 - Se `vis_acum[e] ≥ Balanceador.zona_n_min` (200, `knobs.py:406`): `taxa[e] = fech_acum[e]/vis_acum[e]`; `z[e] = clip(z[e] − zona_ganho·(taxa[e] − zona_t_alvo), 0, 1)`; os acumuladores zeram.
 - `Balanceador.zona_ganho` 0,05 (`knobs.py:405`); `Balanceador.zona_t_alvo` 0,6 (`knobs.py:404`).
 - Taxa acima de 0,6: z desce (o critério aperta). Taxa abaixo de 0,6: z sobe (o critério afrouxa).
 
-**Trava de cadeia** (`balanceador.py:175-176`): depois da atualização, `z[e] = max(z[e], z[e−1] − Balanceador.zona_folga_cadeia)` para e = B2 (5) e B3 (6), com `zona_folga_cadeia` 0,2 (`knobs.py:408`). O B1 (índice 4) não sofre trava do P3: o B1 abre a cadeia do BOTAR.
+**Trava de cadeia** (`balanceador.py:177-178`): depois da atualização, `z[e] = max(z[e], z[e−1] − Balanceador.zona_folga_cadeia)` para e = B2 (5) e B3 (6), com `zona_folga_cadeia` 0,2 (`knobs.py:408`). O B1 (índice 4) não sofre trava do P3: o B1 abre a cadeia do BOTAR.
 
 **Momento:** os valores efetivos (`env.v3_alvos` e os tempos) são refeitos uma vez por iteração, no primeiro `_alvos` com `cur.it` diferente de `it_zona` (`comando.py:428-443`).
 
 ### 5.4 Níveis e subníveis do BOTAR
 
-O BOTAR tem 5 níveis (0 a 4), pois `max_nivel["BOTAR"] = len(Niveis.botar) − 1` = 4 (`balanceador.py:74`; `knobs.py:418`). O nível 0 tem 2 subníveis (0 e 1), pois `_sub_max = len(Niveis.subnivel_extra) − 1` = 1 (`balanceador.py:92`; `knobs.py:422`).
+O BOTAR tem 5 níveis (0 a 4), pois `max_nivel["BOTAR"] = len(Niveis.botar) − 1` = 4 (`balanceador.py:74`; `knobs.py:418`). O nível 0 tem 2 subníveis (0 e 1), pois `_sub_max = len(Niveis.subnivel_extra) − 1` = 1 (`balanceador.py:94`; `knobs.py:422`).
 
 **O que muda quando sobe** (efeitos do BOTAR):
 
@@ -397,14 +397,14 @@ O BOTAR tem 5 níveis (0 a 4), pois `max_nivel["BOTAR"] = len(Niveis.botar) − 
 | Nível n → n + 1 | O topo da laje de destino passa a U(`botar[n+1]`; 0,55) m e o `longe` máximo segue `jitter_x_max[n+1]` (seção 3.2); o `v3_freio` do BOTAR sobe 1 (seção 7); o canal `niveis` do crítico muda (seção 9) |
 | Nível n → n + 1 | O menor nível relativo entre as quatro tarefas (`restricao`) pode subir: afeta o fator de estilo das recompensas e o teto do atraso (seção 5.6) |
 
-O `v3_freio` é `niveis_abertos("BOTAR")` = nível + 1, escrito na publicação da tarefa (`balanceador.py:335-336`; `comando.py:515-517`).
+O `v3_freio` é `niveis_abertos("BOTAR")` = nível + 1, escrito na publicação da tarefa (`balanceador.py:337-338`; `comando.py:515-517`).
 
-**Condição exata de subida** (`_sobe`, `balanceador.py:250-278`), para t = BOTAR:
+**Condição exata de subida** (`_sobe`, `balanceador.py:252-280`), para t = BOTAR:
 
-1. Se `nível < max_nivel` (4): `ok = célula botar aberta & s_botar ≥ Balanceador.portao` (0,75, `knobs.py:391`). A condição `_passa_media` com uma célula equivale a `s ≥ portão` (`balanceador.py:125-128`). Com nível = 4, `ok` = False para o BOTAR, pois ele não é tarefa de cadeia (`balanceador.py:261-264`).
-2. `_seguidas[BOTAR]` soma 1 se `ok`, senão vai a 0 (`balanceador.py:265`).
-3. Se `_seguidas ≥ Balanceador.iters_nivel` (50, `knobs.py:395`): `_seguidas` = 0 e sobe (`balanceador.py:266-268`). Se `subnível < _sub_max`, sobe o subnível; senão sobe o nível (`balanceador.py:273-276`).
-4. Depois da subida, `n_medidas` de todas as células da tarefa vai a 0 (`balanceador.py:277-278`). A EMA recomeça na primeira medida nova. O `_sobe` **não** exige `n_medidas > 0`: `s` guarda o valor antigo até essa primeira medida (`balanceador.py:165-167,265`).
+1. Se `nível < max_nivel` (4): `ok = célula botar aberta & s_botar ≥ Balanceador.portao` (0,75, `knobs.py:391`). A condição `_passa_media` com uma célula equivale a `s ≥ portão` (`balanceador.py:127-130`). Com nível = 4, `ok` = False para o BOTAR, pois ele não é tarefa de cadeia (`balanceador.py:263-266`).
+2. `_seguidas[BOTAR]` soma 1 se `ok`, senão vai a 0 (`balanceador.py:267`).
+3. Se `_seguidas ≥ Balanceador.iters_nivel` (50, `knobs.py:395`): `_seguidas` = 0 e sobe (`balanceador.py:268-270`). Se `subnível < _sub_max`, sobe o subnível; senão sobe o nível (`balanceador.py:275-278`).
+4. Depois da subida, `n_medidas` de todas as células da tarefa vai a 0 (`balanceador.py:279-280`). A EMA recomeça na primeira medida nova. O `_sobe` **não** exige `n_medidas > 0`: `s` guarda o valor antigo até essa primeira medida (`balanceador.py:167-169,267`).
 
 **Quem mede:** a nota `s_botar` (seção 5.2).
 
@@ -412,11 +412,11 @@ O `v3_freio` é `niveis_abertos("BOTAR")` = nível + 1, escrito na publicação 
 
 O degrau é um contador de 0 a 5 que aperta as regras do BOTAR e, pelo degrau global, a randomização (seção 5.6).
 
-**Condição de subida** (`_conta_refino`, `balanceador.py:234-248`), por fecho de iteração, enquanto `degrau[BOTAR] < Balanceador.degraus` (5, `knobs.py:401`):
+**Condição de subida** (`_conta_refino`, `balanceador.py:236-250`), por fecho de iteração, enquanto `degrau[BOTAR] < Balanceador.degraus` (5, `knobs.py:401`):
 
-- `ultimo = nível do BOTAR == max_nivel (4)` (o BOTAR não é de cadeia, então não exige terreno) (`balanceador.py:239-240`).
-- Se `ultimo` e a média das células abertas do BOTAR (só `botar`) ≥ `portao`: `_cont` soma 1; senão `_cont` = 0 (`balanceador.py:241-245`).
-- Se `_cont ≥ Balanceador.iters_refino` (100, `knobs.py:400`): `degrau` soma 1 e `_cont` = 0 (`balanceador.py:246-248`). O degrau nunca desce.
+- `ultimo = nível do BOTAR == max_nivel (4)` (o BOTAR não é de cadeia, então não exige terreno) (`balanceador.py:241-242`).
+- Se `ultimo` e a média das células abertas do BOTAR (só `botar`) ≥ `portao`: `_cont` soma 1; senão `_cont` = 0 (`balanceador.py:243-247`).
+- Se `_cont ≥ Balanceador.iters_refino` (100, `knobs.py:400`): `degrau` soma 1 e `_cont` = 0 (`balanceador.py:248-250`). O degrau nunca desce.
 
 **Quem mede:** a nota `s_botar` (seção 5.2).
 
@@ -429,29 +429,29 @@ O degrau é um contador de 0 a 5 que aperta as regras do BOTAR e, pelo degrau gl
 | Força do joelho da laje | 50,0 N | 10,0 N | `contato_laje` | `Recompensa.laje_joelho_N` (`knobs.py:302`); `recompensas.py:890` |
 | Fator de `sacudida` e `aperto` | 0 | 1 | Custos no B1 | `recompensas.py:944,955` |
 | Limite da terminação `chegada` | 1,0 m/s | 0,25 m/s | Terminação | `Terminacao.chegada` (`knobs.py:381`); `terminacoes.py:149` |
-| Terminação `batente` | desligada com d < 1 | ligada com d ≥ 1 | Terminação | `Refino.degrau_batente` 1 (`knobs.py:547`); `terminacoes.py:164` |
+| Terminação `batente` | desligada com d < 1 | ligada com d ≥ 1 | Terminação | `Refino.degrau_batente` 1 (`knobs.py:548`); `terminacoes.py:164` |
 
 ### 5.6 Degrau global e restrição (efeitos compartilhados)
 
 Dois valores resumem as quatro tarefas.
 
-- **Degrau global** g = menor degrau entre ANDAR, PEGAR, CARREGAR e BOTAR (`balanceador.py:341-343`). Ele só sobe quando as quatro tarefas chegam lá. Por isso o BOTAR segura o g.
-- **Restrição** = menor valor de `nível/max_nivel` entre as quatro tarefas; começa em 0 e nunca desce (`balanceador.py:345-348`).
+- **Degrau global** g = menor degrau entre ANDAR, PEGAR, CARREGAR e BOTAR (`balanceador.py:343-345`). Ele só sobe quando as quatro tarefas chegam lá. Por isso o BOTAR segura o g.
+- **Restrição** = menor valor de `nível/max_nivel` entre as quatro tarefas; começa em 0 e nunca desce (`balanceador.py:347-350`).
 
 Efeitos que o BOTAR sente:
 
 | Grandeza | Fórmula | Knob |
 |---|---|---|
 | Fator de estilo das recompensas `giro_xy`, `vel_junta`, `acel_junta`, `energia` | `0,25 + 0,75·restrição` | `Recompensa.estilo_inicio` 0,25 (`knobs.py:260`); `recompensas.py:453-459` |
-| Teto do atraso (`atraso_max`), em passos | g < 3: `ceil(2·restrição − 1e-9)`; g ≥ 3: 3 | `DR.atraso_portao[1]` 2 (`knobs.py:512`); `DR.atraso_refino[1]` 3 (`knobs.py:513`); `DR.degrau_atraso_refino` 3 (`knobs.py:514`). `balanceador.py:381-382` |
+| Teto do atraso (`atraso_max`), em passos | g < 3: `ceil(2·restrição − 1e-9)`; g ≥ 3: 3 | `DR.atraso_portao[1]` 2 (`knobs.py:513`); `DR.atraso_refino[1]` 3 (`knobs.py:514`); `DR.degrau_atraso_refino` 3 (`knobs.py:515`). `balanceador.py:383-384` |
 | Faixas da DR (`pd`, `forca_motor`, `solref`, `rfi`) | `no_degrau(ini, fim, g, 5)` | seção 6 |
 | Magnitudes do estimador da caixa | `no_degrau(início, refino, g, 5)` | seção 6 |
 | Viés do alvo do B1 | `no_degrau`, seção 3.2 | `Estimador.vies_alvo_botar_*` |
-| Deriva da odometria | `no_degrau`, `comando.deriva_do_degrau` | `Estimador.deriva_*` (`knobs.py:473-476`); `comando.py:247-250` |
+| Deriva da odometria | `no_degrau`, `comando.deriva_do_degrau` | `Estimador.deriva_*` (`knobs.py:474-477`); `comando.py:247-250` |
 
 ### 5.7 Travas da DR (ligam e nunca desligam)
 
-Três travas ligam recursos de randomização (`balanceador.py:101-103,197-202`).
+Três travas ligam recursos de randomização (`balanceador.py:103-105,199-204`).
 
 | Trava | Condição | Liga |
 |---|---|---|
@@ -459,17 +459,17 @@ Três travas ligam recursos de randomização (`balanceador.py:101-103,197-202`)
 | `vies` | A célula `ANDAR/andar` passa no portão (`s ≥ portao_andar`) | `vies_imu` |
 | `subida` | `nível PEGAR + nível CARREGAR > 0` | `forca_caixa` (não vale no BOTAR) e `rfi` |
 
-`nivel_passou(t)` devolve o maior nível cuja célula já passou no portão (−1 = nenhum). Com o subnível abaixo do último o nível 0 ainda não passou; no nível 0 exige `n_medidas > 0` (`balanceador.py:350-356`). `Balanceador.portao_andar` vale 0,75 (`knobs.py:392`).
+`nivel_passou(t)` devolve o maior nível cuja célula já passou no portão (−1 = nenhum). Com o subnível abaixo do último o nível 0 ainda não passou; no nível 0 exige `n_medidas > 0` (`balanceador.py:352-358`). `Balanceador.portao_andar` vale 0,75 (`knobs.py:392`).
 
 ### 5.8 Abertura da célula BOTAR e da fatia C
 
-`_abre` (`balanceador.py:204-232`) abre a célula `BOTAR/botar` quando ela está fechada e `s` da célula `PEGAR/pegar` ≥ `portao` (0,75). A fatia C passa a ter célula aberta no mesmo fecho, e o primeiro `_it_abertura[2]` é gravado (`balanceador.py:186-188,231-232`). A célula nova entra com `s` = 0 e não abre mais nada no mesmo fecho.
+`_abre` (`balanceador.py:206-234`) abre a célula `BOTAR/botar` quando ela está fechada e `s` da célula `PEGAR/pegar` ≥ `portao` (0,75). A fatia C passa a ter célula aberta no mesmo fecho, e o primeiro `_it_abertura[2]` é gravado (`balanceador.py:188-190,233-234`). A célula nova entra com `s` = 0 e não abre mais nada no mesmo fecho.
 
-A fatia B abre primeiro (e com ela a célula `PEGAR/pegar`) quando o nível do ANDAR ≥ `Balanceador.nivel_abre_b` (5, `knobs.py:396`) (`balanceador.py:209-211`).
+A fatia B abre primeiro (e com ela a célula `PEGAR/pegar`) quando o nível do ANDAR ≥ `Balanceador.nivel_abre_b` (5, `knobs.py:396`) (`balanceador.py:211-213`).
 
 ### 5.9 Linha de terreno
 
-O BOTAR **não tem** linha de terreno. Só o ANDAR e o CARREGAR têm célula `terreno` (`balanceador.py:31,77-78`). O `_nivel_ter` só sobe no CARREGAR; o ANDAR tem uma linha por coluna (`balanceador.py:84-89`). A fatia C sempre usa o plano (seção 1.3).
+O BOTAR **não tem** linha de terreno. Só o ANDAR e o CARREGAR têm célula `terreno` (`balanceador.py:31,77-78`). O `_nivel_ter` só sobe no CARREGAR; o ANDAR tem uma linha por coluna (`balanceador.py:84-91`). A fatia C sempre usa o plano (seção 1.3).
 
 ---
 
@@ -481,32 +481,32 @@ Todas as DR abaixo valem para um env no BOTAR, com a exceção marcada. No modo 
 
 | Perturbação | Momento | Faixa e distribuição | Condição | Vale no BOTAR | Ref. |
 |---|---|---|---|---|---|
-| Atrito do pé | Startup, 1 vez por env, igual nas 14 geoms do pé | U(0,3; 1,0), valor absoluto | Sempre | Sim | `DR.atrito_pe` (`knobs.py:508`); `env_cfg.py:60,185-187`; `mjlab/envs/mdp/dr/geom.py:117-147` |
-| Massa do tronco | Startup, 1 vez por env | Soma U(−1,0; 3,0) kg ao `torso_link` | Sempre | Sim | `DR.massa_tronco` (`knobs.py:509`); `env_cfg.py:188-190` |
-| Viés de encoder | Startup, 1 vez por env, por junta | U(−0,015; 0,015) rad | Sempre | Sim. O ator lê as juntas com `biased=True`; o crítico sem | `DR.vies_encoder` (`knobs.py:510`); `env_cfg.py:191-192`; `mjlab/envs/mdp/dr/joint.py:209-241`; `observacoes.py:394, 404`; `mjlab/envs/mdp/observations.py:60` |
+| Atrito do pé | Startup, 1 vez por env, igual nas 14 geoms do pé | U(0,3; 1,0), valor absoluto | Sempre | Sim | `DR.atrito_pe` (`knobs.py:509`); `env_cfg.py:60,185-187`; `mjlab/envs/mdp/dr/geom.py:117-147` |
+| Massa do tronco | Startup, 1 vez por env | Soma U(−1,0; 3,0) kg ao `torso_link` | Sempre | Sim | `DR.massa_tronco` (`knobs.py:510`); `env_cfg.py:188-190` |
+| Viés de encoder | Startup, 1 vez por env, por junta | U(−0,015; 0,015) rad | Sempre | Sim. O ator lê as juntas com `biased=True`; o crítico sem | `DR.vies_encoder` (`knobs.py:511`); `env_cfg.py:191-192`; `mjlab/envs/mdp/dr/joint.py:209-241`; `observacoes.py:394, 404`; `mjlab/envs/mdp/observations.py:60` |
 | Tamanho da caixa | Startup | Uma de 8 meias arestas em [0,07; 0,13] m | Sempre | Sim | seção 2.3 |
 | Massa da caixa | Reset | U(1,0; m_j) kg | Sempre na fatia C | Sim | seção 2.3 |
-| Atrito do pad | Reset | Sem a trava `portao0`: 1,0 fixo. Com a trava: U(`mu_min`; 1,0), `mu_min = max(0,5; 0,6 − 0,025·(nível PEGAR + nível CARREGAR))` | Trava `portao0` | Sim | `Cena.pad_atrito[0]` (`knobs.py:81`); `DR.atrito_pad` (0,6; 1,0) (`knobs.py:523`); `DR.passo_mu_pad` 0,025 (`knobs.py:525`); `DR.mu_pad_min` 0,5 (`knobs.py:526`); `eventos.py:464-475`; `balanceador.py:371-373` |
-| Atrito da laje | Reset | Sem a trava: 1,0 fixo. Com a trava: U(0,3; 1,0) | Trava `portao0` | Sim | `Cena.prateleira_atrito[0]` (`knobs.py:91`); `DR.atrito_laje` (0,3; 1,0) (`knobs.py:524`); `eventos.py:478-489` |
+| Atrito do pad | Reset | Sem a trava `portao0`: 1,0 fixo. Com a trava: U(`mu_min`; 1,0), `mu_min = max(0,5; 0,6 − 0,025·(nível PEGAR + nível CARREGAR))` | Trava `portao0` | Sim | `Cena.pad_atrito[0]` (`knobs.py:81`); `DR.atrito_pad` (0,6; 1,0) (`knobs.py:524`); `DR.passo_mu_pad` 0,025 (`knobs.py:526`); `DR.mu_pad_min` 0,5 (`knobs.py:527`); `eventos.py:464-475`; `balanceador.py:373-375` |
+| Atrito da laje | Reset | Sem a trava: 1,0 fixo. Com a trava: U(0,3; 1,0) | Trava `portao0` | Sim | `Cena.prateleira_atrito[0]` (`knobs.py:91`); `DR.atrito_laje` (0,3; 1,0) (`knobs.py:525`); `eventos.py:478-489` |
 | Atrito da caixa e do dorso da mão | Constante (sem sorteio) | Caixa: (0,3; 0,02; 0,001); pad de dorso e geoms de colisão do robô: `Cena.robo_atrito` (0,3; 0,02; 0,001) | — | Sim | `Cena.caixa_atrito` (`knobs.py:83`); `Cena.robo_atrito` (`knobs.py:84`); `Cena.caixa_priority` 0 (`knobs.py:82`); `Cena.prioridade_laje` 3 (`knobs.py:105`); `Cena.caixa_condim` e `Cena.prateleira_condim` 3 (`knobs.py:115,93`); `cena.py:109-113, 155, 219` |
-| Viés do IMU | Reset | Giro: U(−0,05; 0,05) rad/s por eixo. Inclinação: U(−1,0; 1,0)° em x e y; z zero | Trava `vies` | Sim | `DR.vies_imu_giro` (`knobs.py:521`); `DR.vies_imu_incl_graus` (`knobs.py:522`); `eventos.py:492-509` |
-| Ganhos kp e kd do PD | Reset | Escala U(`no_degrau(1; 0,9; g)`; `no_degrau(1; 1,1; g)`), duas amostras (kp e kd) por alvo | Sempre; faixa pelo degrau global g | Sim | `DR.pd` (0,9; 1,1) (`knobs.py:535`); `eventos.py:523-531`; `mjlab/envs/mdp/dr/actuator.py:72-90` |
-| Força do motor | Reset | Escala U em `no_degrau(1; 0,9; g)` a `no_degrau(1; 1,1; g)` (pernas e cintura); `no_degrau(1; 0,8; g)` a `no_degrau(1; 1,1; g)` (braços) | Pelo degrau global g | Sim | `DR.forca_motor` (0,9; 1,1) (`knobs.py:536`); `DR.forca_motor_bracos` (0,8; 1,1) (`knobs.py:537`); `eventos.py:534-545` |
-| `solref[0]` das geoms de contato | Reset, 1 valor por env nas geoms do pé, dos pads, da laje e da caixa | U(`no_degrau(0,02; 0,015; g)`; `no_degrau(0,02; 0,03; g)`) | Pelo degrau global g | Sim | `DR.solref_base` 0,02 (`knobs.py:540`); `DR.solref` (0,015; 0,03) (`knobs.py:539`); `env_cfg.py:177-180`; `eventos.py:548-565` |
-| Torque aleatório (RFI) | A cada passo, vale nos 4 subpassos | Por junta: U(−1; 1)·s·τ_max, com `s = no_degrau(0,05; 0,1; g)` | Trava `subida`; sem ela s = 0 | Sim | `DR.rfi` (0,05; 0,1) (`knobs.py:534`); `eventos.py:605-615`; `balanceador.py:384`; `TAU_MAX` (`knobs.py:572`) |
-| Empurrão na base | Intervalo, por env | Soma U(−0,5; 0,5) m/s à velocidade da base em x e em y | Timer por env: o primeiro valor U(3,0; 7,0) s; depois de cada disparo, novo U(3,0; 7,0) s. O reset do episódio **não** reinicia o timer | Sim, sem máscara de tarefa | `DR.empurrao` (`knobs.py:517`); `DR.periodo_empurrao_s` (3,0; 7,0) s (`knobs.py:520`); `env_cfg.py:201-205`; `eventos.py:261-269`; `mjlab/managers/event_manager.py:225-233, 277-288, 361-375`; `mjlab/envs/mdp/events.py:316-337` |
-| Força na caixa | Passo | Impulso por eixo U(−11,5; 11,5) N, duração U(0,1; 0,3) s, pausa U(3,0; 8,0) s | Trava `subida`; só com (tarefa CARREGAR & `v3_pegou` & ~`v3_perdeu`) | **Não**: o evento zera o torque nas outras tarefas | `DR.forca_caixa_N` (`knobs.py:531`); `DR.forca_caixa_dur_s` (`knobs.py:532`); `DR.forca_caixa_periodo_s` (`knobs.py:533`); `eventos.py:584-602` |
-| Ruído do ator | A cada passo | Uniforme ±: `giro_base` 0,2; `gravidade` 0,05; `juntas` 0,01; `vel_juntas` 1,5. O ruído entra na ordem ruído, depois escala | Só no ator | Sim | `DR.ruido_obs` (`knobs.py:516`); `observacoes.py:373-387`; `mjlab/managers/observation_manager.py:331-340` |
-| Atraso da observação | Reset (lag sorteado no primeiro passo depois do reset) | Inteiro uniforme em [0; `max_lag`] por env, nos termos `giro_base`, `gravidade`, `juntas`, `vel_juntas`, `mapa` do ator | `max_lag` = `DR.atraso_inicio[1]` = 0 na criação (`knobs.py:511`); depois `atraso_max` (seção 5.6) | Sim | `observacoes.py:55, 381-386`; `mjlab/utils/buffers/delay_buffer.py:247-287`; `eventos.py:244-258`; `curriculo.py:124-126` |
-| Atraso da ação | Reset (lag sorteado no primeiro subpasso de física depois do reset e mantido até o fim do episódio) | Inteiro uniforme em [0; `max_lag`] passos de física por env; `max_lag` de criação = `DR.atraso_refino[1]·Contrato.decimacao` = 3 × 4 = 12 (`knobs.py:513`, `knobs.py:55`); teto efetivo = `atraso_max·decimacao` | Mesmo `atraso_max` | Sim | `cena.py:188-198`; `eventos.py:253-255`; `mjlab/actuator/actuator.py:310-322, 424-425`; `mjlab/actuator/builtin_group.py:158-173`; `mjlab/utils/buffers/delay_buffer.py:247-287` |
+| Viés do IMU | Reset | Giro: U(−0,05; 0,05) rad/s por eixo. Inclinação: U(−1,0; 1,0)° em x e y; z zero | Trava `vies` | Sim | `DR.vies_imu_giro` (`knobs.py:522`); `DR.vies_imu_incl_graus` (`knobs.py:523`); `eventos.py:492-509` |
+| Ganhos kp e kd do PD | Reset | Escala U(`no_degrau(1; 0,9; g)`; `no_degrau(1; 1,1; g)`), duas amostras (kp e kd) por alvo | Sempre; faixa pelo degrau global g | Sim | `DR.pd` (0,9; 1,1) (`knobs.py:536`); `eventos.py:523-531`; `mjlab/envs/mdp/dr/actuator.py:72-90` |
+| Força do motor | Reset | Escala U em `no_degrau(1; 0,9; g)` a `no_degrau(1; 1,1; g)` (pernas e cintura); `no_degrau(1; 0,8; g)` a `no_degrau(1; 1,1; g)` (braços) | Pelo degrau global g | Sim | `DR.forca_motor` (0,9; 1,1) (`knobs.py:537`); `DR.forca_motor_bracos` (0,8; 1,1) (`knobs.py:538`); `eventos.py:534-545` |
+| `solref[0]` das geoms de contato | Reset, 1 valor por env nas geoms do pé, dos pads, da laje e da caixa | U(`no_degrau(0,02; 0,015; g)`; `no_degrau(0,02; 0,03; g)`) | Pelo degrau global g | Sim | `DR.solref_base` 0,02 (`knobs.py:541`); `DR.solref` (0,015; 0,03) (`knobs.py:540`); `env_cfg.py:177-180`; `eventos.py:548-565` |
+| Torque aleatório (RFI) | A cada passo, vale nos 4 subpassos | Por junta: U(−1; 1)·s·τ_max, com `s = no_degrau(0,05; 0,1; g)` | Trava `subida`; sem ela s = 0 | Sim | `DR.rfi` (0,05; 0,1) (`knobs.py:535`); `eventos.py:605-615`; `balanceador.py:386`; `TAU_MAX` (`knobs.py:573`) |
+| Empurrão na base | Intervalo, por env | Soma U(−0,5; 0,5) m/s à velocidade da base em x e em y | Timer por env: o primeiro valor U(3,0; 7,0) s; depois de cada disparo, novo U(3,0; 7,0) s. O reset do episódio **não** reinicia o timer | Sim, sem máscara de tarefa | `DR.empurrao` (`knobs.py:518`); `DR.periodo_empurrao_s` (3,0; 7,0) s (`knobs.py:521`); `env_cfg.py:201-205`; `eventos.py:261-269`; `mjlab/managers/event_manager.py:225-233, 277-288, 361-375`; `mjlab/envs/mdp/events.py:316-337` |
+| Força na caixa | Passo | Impulso por eixo U(−11,5; 11,5) N, duração U(0,1; 0,3) s, pausa U(3,0; 8,0) s | Trava `subida`; só com (tarefa CARREGAR & `v3_pegou` & ~`v3_perdeu`) | **Não**: o evento zera o torque nas outras tarefas | `DR.forca_caixa_N` (`knobs.py:532`); `DR.forca_caixa_dur_s` (`knobs.py:533`); `DR.forca_caixa_periodo_s` (`knobs.py:534`); `eventos.py:584-602` |
+| Ruído do ator | A cada passo | Uniforme ±: `giro_base` 0,2; `gravidade` 0,05; `juntas` 0,01; `vel_juntas` 1,5. O ruído entra na ordem ruído, depois escala | Só no ator | Sim | `DR.ruido_obs` (`knobs.py:517`); `observacoes.py:373-387`; `mjlab/managers/observation_manager.py:331-340` |
+| Atraso da observação | Reset (lag sorteado no primeiro passo depois do reset) | Inteiro uniforme em [0; `max_lag`] por env, nos termos `giro_base`, `gravidade`, `juntas`, `vel_juntas`, `mapa` do ator | `max_lag` = `DR.atraso_inicio[1]` = 0 na criação (`knobs.py:512`); depois `atraso_max` (seção 5.6) | Sim | `observacoes.py:55, 381-386`; `mjlab/utils/buffers/delay_buffer.py:247-287`; `eventos.py:244-258`; `curriculo.py:124-126` |
+| Atraso da ação | Reset (lag sorteado no primeiro subpasso de física depois do reset e mantido até o fim do episódio) | Inteiro uniforme em [0; `max_lag`] passos de física por env; `max_lag` de criação = `DR.atraso_refino[1]·Contrato.decimacao` = 3 × 4 = 12 (`knobs.py:514`, `knobs.py:55`); teto efetivo = `atraso_max·decimacao` | Mesmo `atraso_max` | Sim | `cena.py:188-198`; `eventos.py:253-255`; `mjlab/actuator/actuator.py:310-322, 424-425`; `mjlab/actuator/builtin_group.py:158-173`; `mjlab/utils/buffers/delay_buffer.py:247-287` |
 | Estimador da caixa | A cada leitura e a cada episódio | Seção 6.2 | Sempre | Sim | `estimador.py:204-387` |
 | Viés do alvo do B1 | Abertura do BOTAR | Seção 3.2 | Sempre | Sim | `comando.py:550-557` |
 | Deriva da odometria | A cada passo | Ruído gaussiano por eixo, variância `deriva²·|Δp| + deriva_giro²·|Δψ|` | Sempre | Sim | `estimador.py:158-184`; `comando.py:623-625` |
-| Mapa do lidar (termo `mapa` do ator) | A cada passo da política, por raio | Alcance: ruído gaussiano com desvio `Percepcao.ruido_alcance` = 0,02 m. Direção: ruído gaussiano por componente com desvio `Percepcao.ruido_angulo_graus` = 0,15°. Perda: cada raio cai com probabilidade `Percepcao.perda` = 0,01. Giro de inclinação por leitura: gaussiano por eixo com desvio `Percepcao.ruido_incl_graus` = 0,5°, composto com o giro fixo do IMU do episódio (`v3_incl_imu`). Só valem raios com alcance em `Percepcao.alcance` = (0,1; 6,0) m | `Percepcao.ligada` = True | Sim | `knobs.py:483-494`; `percepcao_lidar.py:58-65`; `observacoes.py:140-157` |
+| Mapa do lidar (termo `mapa` do ator) | A cada passo da política, por raio | Alcance: ruído gaussiano com desvio `Percepcao.ruido_alcance` = 0,02 m. Direção: ruído gaussiano por componente com desvio `Percepcao.ruido_angulo_graus` = 0,15°. Perda: cada raio cai com probabilidade `Percepcao.perda` = 0,01. Giro de inclinação por leitura: gaussiano por eixo com desvio `Percepcao.ruido_incl_graus` = 0,5°, composto com o giro fixo do IMU do episódio (`v3_incl_imu`). Só valem raios com alcance em `Percepcao.alcance` = (0,1; 6,0) m | `Percepcao.ligada` = True | Sim | `knobs.py:484-495`; `percepcao_lidar.py:58-65`; `observacoes.py:140-157` |
 
 O evento `com_caixa` não está registrado (seção 2.1).
 
-⚠ Divergência: o comentário de `observacoes.py:54` diz "Atraso 0–1 passo"; o código dá ao buffer da observação a capacidade `DR.atraso_refino[1]` = 3 passos (`observacoes.py:371, 384`; `knobs.py:513`) e o teto efetivo `atraso_max` de 0 a 3 (seção 5.6).
+⚠ Divergência: o comentário de `observacoes.py:54` diz "Atraso 0–1 passo"; o código dá ao buffer da observação a capacidade `DR.atraso_refino[1]` = 3 passos (`observacoes.py:371, 384`; `knobs.py:514`) e o teto efetivo `atraso_max` de 0 a 3 (seção 5.6).
 
 O lag do atuador sai da mesma classe `DelayBuffer` da observação, em outra instância, com `delay_update_period` = `NUNCA` (10⁹) e `delay_per_env_phase` False (`cena.py:195-197`): o buffer sorteia o lag quando o contador de passos do env vale 0, ou seja, na primeira chamada depois do reset (`delay_buffer.py:208-209, 247-258`). O buffer do atuador recebe um comando por subpasso de física (`actuator.py:174-176`). Os grupos de atuador que o mjlab funde compartilham um buffer (`eventos.py:253-254`).
 
@@ -514,29 +514,29 @@ O lag do atuador sai da mesma classe `DelayBuffer` da observação, em outra ins
 
 O ator não lê a posição verdadeira da caixa. Ele lê a saída do `EstimadorCaixa`, que simula uma câmera (`estimador.py:204-387`). As leituras têm estas regras.
 
-- **Grade de amostragem.** A leitura cai numa grade de `Estimador.taxa_hz` = 30 Hz (`knobs.py:451`) desde o primeiro passo depois do reset (`estimador.py:289-291, 320-338`).
-- **Latência.** A amostra entra na saída `Estimador.latencia_s` = 0,033 s depois do instante dela (`knobs.py:452`; `estimador.py:343`).
-- **Visibilidade.** A amostra só vale se o centro da caixa está no campo de visão da câmera D435i e na faixa do depth, e se `Estimador.pontos_visiveis_min` = 3 dos 9 pontos da caixa estão sem oclusão pelas cápsulas dos braços. Campo: horizontal 69°, vertical 42° (`Estimador.fov_h_graus`, `fov_v_graus`, `knobs.py:455-456`); faixa (0,28; 3,0) m (`Estimador.alcance`, `knobs.py:457`) (`estimador.py:111-126`).
-- **Perda.** Cada amostra visível é descartada com probabilidade `perda` (uniforme); há rajadas de perda de duração U(0,3; 1,0) s (`Estimador.rajada_s`, `knobs.py:468`) abertas com taxa `rajada_taxa` por segundo (`estimador.py:310-317, 331`).
+- **Grade de amostragem.** A leitura cai numa grade de `Estimador.taxa_hz` = 30 Hz (`knobs.py:452`) desde o primeiro passo depois do reset (`estimador.py:289-291, 320-338`).
+- **Latência.** A amostra entra na saída `Estimador.latencia_s` = 0,033 s depois do instante dela (`knobs.py:453`; `estimador.py:343`).
+- **Visibilidade.** A amostra só vale se o centro da caixa está no campo de visão da câmera D435i e na faixa do depth, e se `Estimador.pontos_visiveis_min` = 3 dos 9 pontos da caixa estão sem oclusão pelas cápsulas dos braços. Campo: horizontal 69°, vertical 42° (`Estimador.fov_h_graus`, `fov_v_graus`, `knobs.py:456-457`); faixa (0,28; 3,0) m (`Estimador.alcance`, `knobs.py:458`) (`estimador.py:111-126`).
+- **Perda.** Cada amostra visível é descartada com probabilidade `perda` (uniforme); há rajadas de perda de duração U(0,3; 1,0) s (`Estimador.rajada_s`, `knobs.py:469`) abertas com taxa `rajada_taxa` por segundo (`estimador.py:310-317, 331`).
 - **Ruído da posição:** por eixo, U(−1; 1)·(σ_pos + σ_rel·dist), mais o viés de posição do episódio (`estimador.py:326-327`).
 - **Vieses do episódio:** meia aresta (`vies_meia`), posição (`vies_pos`) e orientação (ângulo lognormal de mediana e p90 dados, eixo uniforme na esfera), sorteados em `reinicia` (`estimador.py:275-279, 302-309`).
 - **Ruído da orientação por leitura:** gaussiano por eixo, com desvio `ori_leitura_graus`, sorteado uma vez por passo da política e igual para todas as amostras da grade desse passo (`estimador.py:307`; `_sorteia(..., True)` com `normal=True`, `estimador.py:250-260`).
-- **Idade:** `t − instante` da última leitura, cortada em `Estimador.idade_max` = 2,0 s (`knobs.py:453`; `estimador.py:378-385`). Sem leitura, os 7 primeiros canais valem zero (`estimador.py:386`).
-- **Caixa presa às palmas:** sem leitura nova, se na última leitura `|caixa − meio das palmas| < meia aresta + Estimador.presa_margem` (0,05 m, `knobs.py:454`), a saída anda com o meio das palmas e gira com o eixo delas (`estimador.py:353-371`).
+- **Idade:** `t − instante` da última leitura, cortada em `Estimador.idade_max` = 2,0 s (`knobs.py:454`; `estimador.py:378-385`). Sem leitura, os 7 primeiros canais valem zero (`estimador.py:386`).
+- **Caixa presa às palmas:** sem leitura nova, se na última leitura `|caixa − meio das palmas| < meia aresta + Estimador.presa_margem` (0,05 m, `knobs.py:455`), a saída anda com o meio das palmas e gira com o eixo delas (`estimador.py:353-371`).
 
 Magnitudes pelo degrau global g (`observacoes.py:76-90`; `no_degrau(início, refino, g, 5)`):
 
 | Magnitude | Início | Refino | Knob |
 |---|---|---|---|
-| σ da posição absoluto | 0,005 m | 0 | `Estimador.sigma_pos[0]` (`knobs.py:471`) |
-| σ da posição relativa à distância | 0 | 0,02 | `Estimador.sigma_pos[1]` (`knobs.py:471`) |
-| Probabilidade de perda | 0,005 | 0,022 | `Estimador.perda` (`knobs.py:472`) |
-| Viés da meia aresta | 0,005 m | 0,02 m | `Estimador.vies_meia` (`knobs.py:459`) |
-| Viés de posição | 0,0 m | 0,02 m | `Estimador.vies_pos` (`knobs.py:460`) |
-| Orientação, mediana | 1,5° | 5,3° | `Estimador.ori_graus` (`knobs.py:465`) |
-| Orientação, p90 | 2,5° | 15,3° | `Estimador.ori_graus` (`knobs.py:465`) |
-| Ruído da orientação por leitura | 0,0° | 1,0° | `Estimador.ori_leitura_graus` (`knobs.py:466`) |
-| Taxa de rajada | 0,0/s | 0,035/s | `Estimador.rajada_taxa` (`knobs.py:469`) |
+| σ da posição absoluto | 0,005 m | 0 | `Estimador.sigma_pos[0]` (`knobs.py:472`) |
+| σ da posição relativa à distância | 0 | 0,02 | `Estimador.sigma_pos[1]` (`knobs.py:472`) |
+| Probabilidade de perda | 0,005 | 0,022 | `Estimador.perda` (`knobs.py:473`) |
+| Viés da meia aresta | 0,005 m | 0,02 m | `Estimador.vies_meia` (`knobs.py:460`) |
+| Viés de posição | 0,0 m | 0,02 m | `Estimador.vies_pos` (`knobs.py:461`) |
+| Orientação, mediana | 1,5° | 5,3° | `Estimador.ori_graus` (`knobs.py:466`) |
+| Orientação, p90 | 2,5° | 15,3° | `Estimador.ori_graus` (`knobs.py:466`) |
+| Ruído da orientação por leitura | 0,0° | 1,0° | `Estimador.ori_leitura_graus` (`knobs.py:467`) |
+| Taxa de rajada | 0,0/s | 0,035/s | `Estimador.rajada_taxa` (`knobs.py:470`) |
 
 ---
 
@@ -619,7 +619,7 @@ A tabela de estados do env no BOTAR (`recompensas.py:845-884`). Ela usa as vari�
 - Valores da parcela de etapa por segundo: B1 = 6,0 × 4 × h = 24·h; B2 = 30·h; B3 = 36·h; depois do B3 = 6,0 × 7 × 1 = 42.
 - **Conquistas** (`mantem`): só valem sem `sem_caixa` e sem `bota_fechada`, e no alvo B1 (da tupla `_CAIXA_ALVO` = P3, B1; `recompensas.py:58,875`). No B1: `conquistas[0] + conquistas[1]·almofadas + conquistas[2]·com_peso`, com `almofadas` = 1 fora do P2 e `com_peso` = 0 fora do P3 e depois do fecho do P3 (`recompensas.py:874-882`). Logo, no B1 valem `c₀ + c₁`.
   - `c₀ = 1 − tanh(d_faces/(largura_tanh·sigma_palmas))`, `d_faces` = distância média das palmas à pose do P2 no frame da caixa (`recompensas.py:560,563`); `Alvos.largura_tanh` 2,0 (`knobs.py:221`); `Recompensa.sigma_palmas` 0,08 m (`knobs.py:344`).
-  - `c₁ = tanh(min(F_esq, F_dir)/F_pega)`, com `F_pega = margem_pega·m·g/(2·μ)`; `Recompensa.margem_pega` 2,5 (`knobs.py:365`); μ = `DR.atrito_pad[0]` = 0,6 (`knobs.py:523`) (`recompensas.py:557-559`). F_esq e F_dir vêm das 12 fatias do sensor `caixa_faces` (`recompensas.py:345-356`).
+  - `c₁ = tanh(min(F_esq, F_dir)/F_pega)`, com `F_pega = margem_pega·m·g/(2·μ)`; `Recompensa.margem_pega` 2,5 (`knobs.py:365`); μ = `DR.atrito_pad[0]` = 0,6 (`knobs.py:524`) (`recompensas.py:557-559`). F_esq e F_dir vêm das 12 fatias do sensor `caixa_faces` (`recompensas.py:345-356`).
 - **Fator h** (renda da etapa): em cada etapa com alvo, `h' = min(1, h·exp(−dt/τ) + recarga·ganho)` (`n_pressa`, `recompensas.py:294-296`), com `ganho = relu(Φ − melhor Φ da etapa)`; `Recompensa.tau_renda` 3,0 s (`knobs.py:347`); `Recompensa.recarga_renda` 5,0 (`knobs.py:348`); `dt` 0,02 s. O `v3_phi_melhor` vira `max(melhor, Φ)` (`recompensas.py:858-869`). O h volta a 1 e o melhor Φ a 0 na abertura de cada etapa (`comando.py:504,561`). O h multiplica **só** a parcela da etapa (`h_ef`, `recompensas.py:870`).
 - `v3_phi` guarda o Φ do alvo corrente (−1 sem alvo) para as métricas (`recompensas.py:883`).
 
@@ -708,7 +708,7 @@ O env_cfg registra cinco terminações (`env_cfg.py:137-147`). A terminação ma
 | `queda` | TODAS | Terminação | No BOTAR (ramo de manipulação): inclinação da base do robô > 70° **ou** folga do joelho mais baixo sobre o terreno < 0,05 m | `terminacoes.py:35-50,86-112`; `Terminacao.incl_manip_graus` 70,0° (`knobs.py:377`); `Terminacao.joelho_min` 0,05 m (`knobs.py:378`) |
 | `caixa_perdida` | PEGAR_CARREGAR_BOTAR | Terminação **só se** `caixa_perdida_vira_andar` for False | `v3_perdeu_agora & (não vira_andar)`; com a chave True (`knobs.py:161`) o termo nunca dispara | `terminacoes.py:75-83,115-125`; `env_cfg.py:141-142` |
 | `chegada` | BOTAR | Terminação | Primeiro contato caixa–laje (`apoio_caixa.compute_first_contact`) **e** `−v3_vz_caixa_ant > limite`, com `limite = por_degrau(1,0; 0,25)` m/s | `terminacoes.py:128-151`; `Terminacao.chegada` (`knobs.py:381`) |
-| `batente` | TODAS | Terminação | Alguma das 29 juntas com `\|q − centro\|/meio > batente_frac` **ou** `\|hip_yaw\| > hip_yaw_max` em alguma perna, **e** `v3_degrau ≥ degrau_batente` | `terminacoes.py:154-183`; `Terminacao.batente_frac` 1,0 (`knobs.py:383`); `Terminacao.hip_yaw_max` 1,0 rad (`knobs.py:382`); `Refino.degrau_batente` 1 (`knobs.py:547`) |
+| `batente` | TODAS | Terminação | Alguma das 29 juntas com `\|q − centro\|/meio > batente_frac` **ou** `\|hip_yaw\| > hip_yaw_max` em alguma perna, **e** `v3_degrau ≥ degrau_batente` | `terminacoes.py:154-183`; `Terminacao.batente_frac` 1,0 (`knobs.py:383`); `Terminacao.hip_yaw_max` 1,0 rad (`knobs.py:382`); `Refino.degrau_batente` 1 (`knobs.py:548`) |
 
 Detalhes das condições.
 
@@ -836,7 +836,7 @@ O mjlab registra as métricas por episódio e loga a média (`mjlab/managers/met
 
 ### 10.2 Métricas gerais registradas (valem no BOTAR)
 
-`tempo_de_voo`, `pico_de_altura`, `velocidade_de_escorrego`, `velocidade_de_junta`, `fracao_do_curso` (máximo do episódio), `forca_de_pouso`, `passo_medio` (conta toques só com comando acima de `Comando.limiar_canal` 0,02, `knobs.py:138`, então fica sem leitura no BOTAR), `fracao_mapa_visto` (limiar `Percepcao.limiar_visto` 0,5, `knobs.py:503`) (`metricas.py:532-556`).
+`tempo_de_voo`, `pico_de_altura`, `velocidade_de_escorrego`, `velocidade_de_junta`, `fracao_do_curso` (máximo do episódio), `forca_de_pouso`, `passo_medio` (conta toques só com comando acima de `Comando.limiar_canal` 0,02, `knobs.py:138`, então fica sem leitura no BOTAR), `fracao_mapa_visto` (limiar `Percepcao.limiar_visto` 0,5, `knobs.py:504`) (`metricas.py:532-556`).
 
 Métricas de outras etapas, registradas mas que não contam no BOTAR: `phi_P0..P3` e `tempo_P0..P3`, `inclinacao_caixa_p3`, `erro_p3_*`, `deslocamento_caixa_laje`, `fracao_fora_da_plataforma` (`metricas.py:558-570`).
 
