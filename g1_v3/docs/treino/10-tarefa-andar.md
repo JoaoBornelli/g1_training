@@ -1,6 +1,6 @@
 # Tarefa ANDAR
 
-Código descrito: `g1_v3` no commit `943bad5`.
+Código descrito: `g1_v3` no commit `7c89fd6`.
 
 Fontes lidas:
 - `g1_v3/env_cfg.py`, `knobs.py`, `comando.py`, `eventos.py`, `balanceador.py`, `curriculo.py`, `recompensas.py`, `terminacoes.py`, `observacoes.py`, `cena.py`, `metricas.py`.
@@ -104,7 +104,7 @@ A tabela abaixo mostra o que cada coluna sorteia. A linha `r` vira a dificuldade
 | 0 | `plano` | chão plano | `cena.py:263` |
 | 1 | `escada` | degrau = 0 + t·`tetos_andar["degrau"]` = t·0,20 m. Largura do degrau 0,3 m, plataforma 2,0 m | `knobs.py:432`, `primitive_terrains.py:79-81`, `config.py:46-52`, `cena.py:264` |
 | 2 | `escada_inv` | mesma regra, escada invertida | `primitive_terrains.py:256-258`, `cena.py:265` |
-| 3 | `rampa` | inclinação (subida/avanço) = t·`tetos_andar["rampa"]` = t·0,36 | `heightfield_terrains.py:243`, `cena.py:266` |
+| 3 | `rampa` | inclinação (subida/avanço) = t·`tetos_andar["rampa"]` = t·0,176 (derivado; 10° na linha 12) | `heightfield_terrains.py:243`, `cena.py:266` |
 | 4 | `rampa_inv` | mesma regra, invertida | `heightfield_terrains.py:239-241`, `cena.py:267` |
 | 5 | `escada_aleatoria` | altura de cada degrau = U(0; 0,20 m)·(0,5 + 0,5·t). Largura 0,8 m | `primitive_terrains.py:1061`, `config.py:198-208`, `cena.py:268` |
 | 6 | `irregular` | ruído de altura de (0,02·t; 0,10·t) m, com `scale_with_difficulty` ligado | `config.py:99-108`, `heightfield_terrains.py:418-420`, `cena.py:269` |

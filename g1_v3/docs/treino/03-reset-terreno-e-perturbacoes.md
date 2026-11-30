@@ -1,6 +1,6 @@
 # Reset, terreno, perturbações e randomização de domínio
 
-Código descrito: `g1_v3` no commit `943bad5`.
+Código descrito: `g1_v3` no commit `7c89fd6`.
 
 Fontes lidas:
 
@@ -444,7 +444,7 @@ O terreno é construído uma vez, na criação da entidade (`mjlab/terrains/terr
 
 Tamanho calculado da grade de tipos: 13 × 8 = 104 m em x e 9 × 8 = 72 m em y, mais a borda de 20 m.
 
-Os tetos de dificuldade vêm de `Terreno.tetos_andar` = (`degrau` 0,20; `rampa` 0,36; `obstaculo` 0,15) (`knobs.py:432`; `cena.py:259`, `:261`). `Terreno.plataforma` = 2,0 m é o `platform_width` passado a cada tipo que tem plataforma (`knobs.py:441`; `cena.py:260`).
+Os tetos de dificuldade vêm de `Terreno.tetos_andar` = (`degrau` 0,20; `rampa` 0,176 = tan 10°; `obstaculo` 0,15) (`knobs.py:432`; `cena.py:259`, `:261`). `Terreno.plataforma` = 2,0 m é o `platform_width` passado a cada tipo que tem plataforma (`knobs.py:441`; `cena.py:260`).
 
 ### 7.2 Tipos de coluna
 
@@ -455,14 +455,14 @@ A ordem abaixo é a ordem das colunas (0 a 8), igual a `Terreno.colunas` (`knobs
 | 0 | `plano` | `flat()` | — | nada | Plano 8 × 8 m em z = 0. Origem (4; 4; 0) na célula (`primitive_terrains.py:41-51`). |
 | 1 | `escada` | `pyramid_stairs(step_height_range=(0; 0,20), platform_width=2,0)` | `step_width` 0,3 m; `border_width` 1,0 m (`config.py:46-54`) | Altura do degrau `h` = 0,20 · `t` m (`primitive_terrains.py:79-81`) | Anéis: `int((8 − 2·1,0 − 2,0) / (2·0,3))` = 6 (calculado de `primitive_terrains.py:84-92`). O centro sobe até (6 + 1) · `h`. Origem do spawn no centro, em z = 7 · `h` (`primitive_terrains.py:213-235`). O topo central mede 8 − 2·1,0 − 2·6·0,3 = 2,4 m de lado (calculado de `primitive_terrains.py:213-217`). |
 | 2 | `escada_inv` | `pyramid_stairs_inv(step_height_range=(0; 0,20), platform_width=2,0)` | iguais às da `escada` | Profundidade do degrau `h` = 0,20 · `t` m | Poço: origem do spawn no fundo, em z = −7 · `h` (`primitive_terrains.py:410-411`). |
-| 3 | `rampa` | `hf_pyramid_slope(slope_range=(0; 0,36), platform_width=2,0)` | `border_width` 0,25 m; resolução 0,1 m; escala vertical 0,005 m (`config.py:72-81`; `heightfield_terrains.py:226-228`) | Inclinação `slope` = 0,36 · `t` (`heightfield_terrains.py:243-245`) | Altura da pirâmide: `height_max · xx · yy`, limitada ao valor no canto da plataforma de 2,0 m (`heightfield_terrains.py:253-286`). Com `t` = 1: plataforma central a ≈ 0,74 m (calculado). Origem do spawn no centro, em z = altura física máxima (`heightfield_terrains.py:368-370`). |
-| 4 | `rampa_inv` | `hf_pyramid_slope_inv(slope_range=(0; 0,36), platform_width=2,0)` | iguais às da `rampa`, `inverted` True | `slope` = −0,36 · `t` (`heightfield_terrains.py:238-241`) | Origem do spawn no fundo da depressão, em z = −altura física máxima (`heightfield_terrains.py:346-349`, `:365-366`). |
+| 3 | `rampa` | `hf_pyramid_slope(slope_range=(0; 0,176), platform_width=2,0)` | `border_width` 0,25 m; resolução 0,1 m; escala vertical 0,005 m (`config.py:72-81`; `heightfield_terrains.py:226-228`) | Inclinação `slope` = 0,176 · `t` (`heightfield_terrains.py:243-245`) | Altura da pirâmide: `height_max · xx · yy`, limitada ao valor no canto da plataforma de 2,0 m (`heightfield_terrains.py:253-286`). Com `t` = 1: plataforma central a ≈ 0,36 m (derivado: 0,74 m com o teto antigo 0,36, escalado por 0,176/0,36). Origem do spawn no centro, em z = altura física máxima (`heightfield_terrains.py:368-370`). |
+| 4 | `rampa_inv` | `hf_pyramid_slope_inv(slope_range=(0; 0,176), platform_width=2,0)` | iguais às da `rampa`, `inverted` True | `slope` = −0,176 · `t` (`heightfield_terrains.py:238-241`) | Origem do spawn no fundo da depressão, em z = −altura física máxima (`heightfield_terrains.py:346-349`, `:365-366`). |
 | 5 | `escada_aleatoria` | `random_stairs(step_height_range=(0; 0,20), platform_width=2,0)` | `step_width` 0,8 m; `border_width` 0,25 m (`config.py:198-208`) | A altura de cada degrau é `U(0; 0,20) · (0,5 + 0,5 · t)` m, sorteada por degrau no gerador do terreno (`primitive_terrains.py:1060-1061`) | Degraus: `int((8 − 2·0,25 − 2,0) / (2·0,8))` = 3 (calculado de `primitive_terrains.py:1025-1033`). A altura acumula degrau a degrau. Origem do spawn no centro, em z = altura acumulada (`primitive_terrains.py:1140`, `:1159`). Topo central 8 − 2·0,25 − 2·3·0,8 = 2,7 m de lado (calculado de `primitive_terrains.py:1143-1146`). |
 | 6 | `irregular` | `random_rough(scale_with_difficulty=True)` | `noise_range` (0,02; 0,10) m; `noise_step` 0,02 m; `border_width` 0,25 m (`config.py:99-108`) | Amplitude do ruído × `t`: (0,02 · `t`; 0,10 · `t`) m (`heightfield_terrains.py:418-420`) | Sem parâmetro de plataforma. Uma grade de pontos a cada 0,1 m recebe alturas sorteadas com igual probabilidade entre os valores `noise_lo + k · 0,02 m` (k inteiro), em unidades de 0,005 m, de `noise_lo` até abaixo de `noise_hi + 0,02 m` (`np.arange(height_min, height_max + height_step, height_step)`); o último valor pode passar de `noise_hi`. Depois uma spline interpola a grade (`heightfield_terrains.py:455-475`). Origem do spawn em z = 0,06 · `t` m (`heightfield_terrains.py:535-536`; calculado como a média da faixa). |
 | 7 | `obstaculos` | `discrete_obstacles(obstacle_height_range=(0; 0,15), platform_width=2,0)` | 40 obstáculos; largura (0,3; 1,0) m; `border_width` 0,25 m (`config.py:123-133`) | Altura do obstáculo `obs_h` = 0,15 · `t` m, truncada em múltiplos de 0,005 m (`int(obs_height / vertical_scale)`; `heightfield_terrains.py:725-727`, `:733`) | Cada obstáculo tem altura sorteada, com igual probabilidade, entre −`obs_h`, −`obs_h` // 2, +`obs_h` // 2 e +`obs_h`: buracos e blocos (`heightfield_terrains.py:752-753`). Largura e comprimento sorteados de modo independente entre {0,2; 0,6; 1,0} m: `int(0,3 / 0,1)` vale 2 em ponto flutuante (0,3 / 0,1 = 2,9999999999999996), e `np.arange(2, 11, 4)` dá os pixels 2, 6 e 10 de 0,1 m (calculado de `heightfield_terrains.py:734-735`, `:747`, `:757-758`). Posição sorteada em passos de 0,4 m (`heightfield_terrains.py:760-765`). Quadrado central de 2,0 m zerado (`heightfield_terrains.py:771-779`). Origem do spawn em z = 0 (`heightfield_terrains.py:840-841`). |
 | 8 | `caixas` | `random_spread_boxes(box_height_range=(0; 0,15), box_yaw_range=(0; 0), platform_width=2,0)` | 80 caixas; largura (0,1; 1,0) m; comprimento (0,1; 2,0) m; `border_width` 0,25 m (`config.py:167-179`) | Número de caixas `int(80 · (0,5 + 0,5 · t))`; altura `U(0; 0,15) · (0,2 + 0,8 · t)` m (`primitive_terrains.py:743`, `:793-796`) | Piso plano com topo em z = 0 (`primitive_terrains.py:760-770`). Cada caixa tem largura `U(0,1; 1,0)` m, comprimento `U(0,1; 2,0)` m e posição uniforme na área interna (`primitive_terrains.py:791-804`). Uma caixa cuja posição cai no quadrado central de 2,0 m, alargado de meia largura e meio comprimento da caixa, é descartada, qualquer que seja o giro (`primitive_terrains.py:806-810`). O giro vale sempre 0, porque `box_yaw_range` = (0; 0) (`primitive_terrains.py:815`). Origem do spawn em (4; 4; 0) (`primitive_terrains.py:832`). |
 
-Os números 0,20, 0,36 e 0,15 vêm de `Terreno.tetos_andar` (`knobs.py:432`). Os números 2,0 vêm de `Terreno.plataforma` (`knobs.py:441`).
+Os números 0,20, 0,176 e 0,15 vêm de `Terreno.tetos_andar` (`knobs.py:432`). Os números 2,0 vêm de `Terreno.plataforma` (`knobs.py:441`).
 
 ### 7.3 Teto de cada coluna no CARREGAR
 
@@ -471,7 +471,7 @@ A fatia B usa a linha limitada por `Terreno.linha_max_carregar` (`knobs.py:439-4
 | Coluna | Linha-teto | `t` | Parâmetro máximo (calculado) |
 |---|---|---|---|
 | `escada`, `escada_inv` | 9 | 0,75 | degrau 0,20 · 0,75 = 0,15 m |
-| `rampa`, `rampa_inv` | 9 | 0,75 | `slope` 0,36 · 0,75 = 0,27 |
+| `rampa`, `rampa_inv` | 9 | 0,75 | `slope` 0,176 · 0,75 = 0,132 (derivado) |
 | `escada_aleatoria` | 6 | 0,50 | degrau máximo 0,20 · (0,5 + 0,5 · 0,50) = 0,15 m |
 | `obstaculos` | 8 | 0,667 | `obs_h` 0,15 · 8/12 = 0,0999… m, truncado para 19 unidades de 0,005 m = 0,095 m (calculado) |
 | `caixas` | 7 | 0,583 | altura máxima 0,15 · (0,2 + 0,8 · 0,583) = 0,10 m |

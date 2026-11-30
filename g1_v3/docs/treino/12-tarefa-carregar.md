@@ -1,6 +1,6 @@
 # Tarefa CARREGAR
 
-Código descrito: `g1_v3` no commit `943bad5`.
+Código descrito: `g1_v3` no commit `7c89fd6`.
 
 Fontes lidas:
 - `g1_v3/`: `env_cfg.py`, `tarefa.py`, `knobs.py`, `comando.py`, `eventos.py`, `balanceador.py`, `curriculo.py`, `recompensas.py`, `potencial.py`, `alvos.py`, `terminacoes.py`, `observacoes.py`, `cena.py`, `metricas.py`, `estimador.py` (linhas 100–388), `algoritmo.py`, `runner.py`.
@@ -139,12 +139,12 @@ O terreno vale o episódio inteiro, inclusive os trechos ANDAR (espera) e PEGAR 
 Geometria do terreno (`cena.py:251-277`, `knobs.py:428-447`):
 - `Terreno.linhas` = 13 linhas e `Terreno.tamanho` = (8,0; 8,0) m por célula (`knobs.py:429-430`). Cada tipo de terreno ocupa uma coluna (`curriculum=True`).
 - A dificuldade da linha é `linha / (linhas − 1)`: o `difficulty_range` do gerador fica no padrão (0,0; 1,0) (`mjlab/terrains/terrain_generator.py:122`, `:256-257`). O gerador monta o terreno uma vez, na criação do env. O terreno não muda depois.
-- Tetos de `Terreno.tetos_andar` (`knobs.py:432`): degrau 0,20 m, rampa 0,36, obstáculo 0,15 m (`cena.py:261-273`). Cada coluna do CARREGAR usa a dificuldade `d` (0 a 1) assim:
+- Tetos de `Terreno.tetos_andar` (`knobs.py:432`): degrau 0,20 m, rampa 0,176 (10°, derivado), obstáculo 0,15 m (`cena.py:261-273`). Cada coluna do CARREGAR usa a dificuldade `d` (0 a 1) assim:
 
 | Coluna | Efeito da dificuldade `d` | Referência |
 |---|---|---|
 | `escada`, `escada_inv` | Altura do degrau = 0 + `d` × 0,20 m (`degrau` = (0; 0,20)) | `mjlab/terrains/primitive_terrains.py:79-81`, `:256-258` |
-| `rampa`, `rampa_inv` | Inclinação (subida/avanço) = 0 + `d` × 0,36. Na `rampa_inv` o sinal é negativo (plataforma embaixo) | `mjlab/terrains/heightfield_terrains.py:238-245` |
+| `rampa`, `rampa_inv` | Inclinação (subida/avanço) = 0 + `d` × 0,176 (derivado). Na `rampa_inv` o sinal é negativo (plataforma embaixo) | `mjlab/terrains/heightfield_terrains.py:238-245` |
 | `escada_aleatoria` | Cada degrau tem altura U(0; 0,20) m × (0,5 + 0,5·`d`), sorteada na geração do terreno | `mjlab/terrains/primitive_terrains.py:1061` |
 | `obstaculos` | A altura de referência `h` = 0 + `d` × 0,15 m (`obstacle_height_range` = (0; 0,15)). Cada obstáculo escolhe sua altura entre −`h`, −`h`/2, `h`/2 e `h` (`obstacle_height_mode` = "choice": mistura de buracos e degraus) | `mjlab/terrains/heightfield_terrains.py:684-686`, `:725-727`, `:752` |
 | `caixas` | Número de caixas = `int(80 × (0,5 + 0,5 × d))`, com `num_boxes` = 80 no preset; altura de cada uma = U(0; 0,15) m × (0,2 + 0,8 × `d`); rotação 0 (`box_yaw_range` = (0; 0)) | `mjlab/terrains/primitive_terrains.py:743`, `:796`, `mjlab/terrains/config.py:170-171`, `cena.py:272-273` |

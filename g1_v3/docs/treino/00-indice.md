@@ -1,6 +1,6 @@
 # Índice da documentação do treino da v3
 
-Código descrito: `g1_v3` no commit `943bad5`.
+Código descrito: `g1_v3` no commit `7c89fd6`.
 
 Fontes lidas:
 - `env_cfg.py`, `knobs.py`, `balanceador.py`, `observacoes.py`, `metricas.py` (inventário de termos, eventos, knobs, células, fatias).
