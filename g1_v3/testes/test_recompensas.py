@@ -55,6 +55,22 @@ class TestPasso(unittest.TestCase):
             self.assertEqual(self.n((True, True), fase=fase, on=False), [1.0, 1.0])
             self.assertEqual(self.n((True, False), fase=fase, on=False), [1.0, 0.0])
 
+    def test_passo_vale_a_fracao_da_sola_so_no_pe_em_contato(self):
+        # grade de 15 raios por pé: plano = 1; 6 raios 10 cm abaixo = 9/15; no ar = 1; raio sem acerto não conta nem entra no máximo
+        z = torch.zeros(1, 2, 15)
+        z[0, 0, :6] = -0.10
+        acerto = torch.ones(1, 2, 15, dtype=torch.bool)
+        f = lambda contato, z, acerto: recompensas.n_sola(torch.tensor([contato]), z, acerto, R.tol_sola)[0].tolist()
+        self.assertEqual(f((True, True), torch.zeros(1, 2, 15), acerto), [1.0, 1.0])
+        self.assertEqual(f((True, True), z, acerto), [9 / 15, 1.0])
+        self.assertEqual(f((False, True), z, acerto), [1.0, 1.0])
+        # 3 raios sem acerto (com z alto, que seria o máximo se entrasse): contam 0 e não puxam o limiar dos outros
+        z2 = torch.zeros(1, 2, 15)
+        z2[0, 0, :3] = 5.0
+        acerto2 = acerto.clone()
+        acerto2[0, 0, :3] = False
+        self.assertEqual(f((True, True), z2, acerto2), [12 / 15, 1.0])
+
 
 class TestVivo(unittest.TestCase):
     def test_zera_com_caixa_perdida(self):

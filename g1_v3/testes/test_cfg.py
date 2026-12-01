@@ -17,8 +17,8 @@ from g1_v3.knobs import ATIVO, JUNTAS, escala_por_junta
 # Os 11 sensores de contato do g1_limpo/cena.py (palmas 2, dorsos 2, prateleira 3, apoio, caixa, auto, pés).
 SENSORES_G1_LIMPO = ("palma_E", "palma_D", "dorso_E", "dorso_D", "corpo_prateleira", "palma_prateleira",
                      "dorso_prateleira", "apoio_caixa", "caixa_robo", "auto_colisao", "pes_chao")
-# Os 7 que a D1 acrescenta (altura, nao_pes_chao, caixa_faces, lidar só com Percepcao.ligada).
-SENSORES_NOVOS = ("altura_pes", "altura_pelve", "altura_joelhos", "altura_caixa", "nao_pes_chao",
+# Os 8 que a D1 acrescenta (altura, sola, nao_pes_chao, caixa_faces, lidar só com Percepcao.ligada).
+SENSORES_NOVOS = ("altura_pes", "altura_pelve", "altura_joelhos", "altura_caixa", "sola", "nao_pes_chao",
                   "caixa_faces", "lidar")
 
 NOMES_COLUNAS = ("plano", "escada", "escada_inv", "rampa", "rampa_inv", "escada_aleatoria",
@@ -91,13 +91,19 @@ def _na_ordem_da_spec(nomes_cfg, ordem_spec):
 
 class TestCena(unittest.TestCase):
     def test_nomes_dos_sensores(self):
-        # D1: os 11 do g1_limpo e mais 7; com Percepcao.ligada, o lidar entra (18 no total).
+        # D1: os 11 do g1_limpo e mais 8; com Percepcao.ligada, o lidar entra (19 no total).
         nomes = [s.name for s in cena.sensores(ATIVO)]
         self.assertEqual(sorted(nomes), sorted(SENSORES_G1_LIMPO + SENSORES_NOVOS))
 
     def test_lidar_so_com_percepcao_ligada(self):
         sem = dataclasses.replace(ATIVO, percepcao=dataclasses.replace(ATIVO.percepcao, ligada=False))
         self.assertNotIn("lidar", [s.name for s in cena.sensores(sem)])
+
+    def test_sola_tem_dois_frames_e_quinze_raios_por_frame(self):
+        sensor = next(s for s in cena.sensores(ATIVO) if s.name == "sola")
+        self.assertEqual([f.name for f in sensor.frame], ["left_foot", "right_foot"])
+        offsets, _ = sensor.pattern.generate_rays(None, "cpu")
+        self.assertEqual(offsets.shape[0], 15)
 
     def test_caixa_faces_guarda_as_doze_mais_fortes(self):
         # P12 (30/10): "none" corta os contatos acima das 12 fatias sem critério; "maxforce" guarda as mais fortes.

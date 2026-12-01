@@ -18,8 +18,8 @@ import torch
 from mjlab.actuator import BuiltinPositionActuatorCfg
 from mjlab.asset_zoo.robots.unitree_g1.g1_constants import G1_ARTICULATION, get_spec
 from mjlab.entity import EntityArticulationInfoCfg, EntityCfg
-from mjlab.sensor import (ContactMatch, ContactSensorCfg, ObjRef, RayCastSensorCfg, RingPatternCfg,
-                          TerrainHeightSensorCfg)
+from mjlab.sensor import (ContactMatch, ContactSensorCfg, GridPatternCfg, ObjRef, RayCastSensorCfg,
+                          RingPatternCfg, TerrainHeightSensorCfg)
 from mjlab.terrains import TerrainEntityCfg, TerrainGeneratorCfg
 from mjlab.terrains.config import (discrete_obstacles, flat, hf_pyramid_slope, hf_pyramid_slope_inv,
                                    pyramid_stairs, pyramid_stairs_inv, random_rough, random_spread_boxes,
@@ -327,22 +327,22 @@ class PadraoMid360Cfg:
         return offsets, torch.as_tensor(dirs, dtype=torch.float32, device=device)
 
 
-def _altura(nome: str, corpos: tuple[ObjRef, ...], raio: float, amostras: int,
-             grupos: tuple[int, ...] = (0,)) -> TerrainHeightSensorCfg:
-    """Altura sobre o TERRENO (grupo 0) de um anel de raios para baixo.
+def _altura(nome: str, corpos: tuple[ObjRef, ...], raio: float | None = None, amostras: int | None = None,
+             grupos: tuple[int, ...] = (0,), padrao=None) -> TerrainHeightSensorCfg:
+    """Altura sobre o TERRENO (grupo 0) de raios para baixo: um anel de `amostras` raios de raio `raio`, ou o `padrao` dado.
 
     ⚠ `ray_alignment="yaw"`: os raios descem na vertical mesmo com o corpo inclinado, e a altura é a
     da origem do frame (L7: o termo da Unitree é a origem do link). É o que o mjlab usa no
     `foot_height_scan` (`velocity_env_cfg.py`).
     """
     return TerrainHeightSensorCfg(name=nome, frame=corpos,
-                                  pattern=RingPatternCfg.single_ring(radius=raio, num_samples=amostras),
+                                  pattern=padrao or RingPatternCfg.single_ring(radius=raio, num_samples=amostras),
                                   ray_alignment="yaw", include_geom_groups=grupos)
 
 
 def sensores(k: Knobs = ATIVO) -> tuple:
-    """Os sensores da cena: os 11 do g1_limpo, os de altura, o de contato com o chão, a régua do aperto
-    por face e, com `Percepcao.ligada`, o lidar (18 no total)."""
+    """Os sensores da cena: os 11 do g1_limpo, os de altura, a grade da sola, o de contato com o chão, a régua do
+    aperto por face e, com `Percepcao.ligada`, o lidar (19 no total)."""
     c = k.cena
     robo = "robot"
     palmas = tuple(
@@ -395,6 +395,10 @@ def sensores(k: Knobs = ATIVO) -> tuple:
     altura_joelhos = _altura("altura_joelhos", tuple(ObjRef(type="body", name=n, entity=robo) for n in (
         "left_knee_link", "right_knee_link")), 0.03, 4)
     altura_caixa = _altura("altura_caixa", (ObjRef(type="body", name="box", entity="box"),), 0.05, 4)
+    # Sola: grade 5 × 3 (resolução 0,05 m) centrada no site do pé (centro da sola), nos dois pés; o `passo` lê o terreno
+    # sob cada raio (`hit_pos_w`). O `size` de 0,10 m em y dá 3 colunas (±0,05 m), um pouco além da meia largura da sola (0,037 m).
+    sola = _altura("sola", tuple(ObjRef(type="site", name=n, entity=robo) for n in ("left_foot", "right_foot")),
+                   padrao=GridPatternCfg(size=(0.20, 0.10), resolution=0.05))
 
     # Contato do robô com o chão, sem os pés: a mão, o joelho ou o tronco no chão (S §9.2).
     # Um primário por CORPO (D14 S1): o `exclude` filtra nomes primários, e com `subtree` o sensor pegaria
@@ -415,7 +419,7 @@ def sensores(k: Knobs = ATIVO) -> tuple:
     )
 
     fixos = palmas + dorsos + mesa + (apoio, caixa_robo, auto, pes)
-    alturas = (altura_pes, altura_pelve, altura_joelhos, altura_caixa, nao_pes_chao, caixa_faces)
+    alturas = (altura_pes, altura_pelve, altura_joelhos, altura_caixa, sola, nao_pes_chao, caixa_faces)
     if not k.percepcao.ligada:
         return fixos + alturas
     # Lidar: grupos 0 (terreno), 1 (mobília) e 3 (pads). `exclude_parent_body` deixa o sensor dentro da
