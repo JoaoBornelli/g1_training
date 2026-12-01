@@ -458,7 +458,7 @@ O mínimo de fechos para abrir é 101 (derivado): dois níveis de 50 fechos segu
 
 ### 5.6 Linha de terreno por coluna
 
-O ANDAR não tem uma linha de terreno só. O `Curriculo` guarda uma `linha` real por coluna (lista de 9 números, a posição 0 não é usada), mais as visitas e as travessias da iteração por coluna (`vis_ter`, `trav_ter`) (`balanceador.py:86-91`). As linhas das colunas 1 a 8 começam em `Terreno.linha_min` = 1,0 (`knobs.py:444`) e vão de `linha_min` a `_max_ter["ANDAR"]` = `Terreno.linhas − 1` = 12 (`balanceador.py:77`). O piso existe porque na linha 0 o mjlab monta a escada de blocos com degrau 0 (meia altura 1e-6 m) e o piso fica de folha: no `model_950`, o robô caiu em 15 de 25 episódios na `escada` e em 17 de 18 na `escada_inv` (T19 §13.11).
+O ANDAR não tem uma linha de terreno só. O `Curriculo` guarda uma `linha` real por coluna (lista de 9 números, a posição 0 não é usada), mais as visitas e as travessias da iteração por coluna (`vis_ter`, `trav_ter`) (`balanceador.py:86-91`). As linhas das colunas 1 a 8 começam em `Terreno.linha_min` = 1,0 (`knobs.py:444`) e vão de `linha_min` a `_max_ter["ANDAR"]` = `Terreno.linhas − 1` = 12 (`balanceador.py:77`). Na linha 0, o mjlab monta a escada de blocos com degrau 0 (meia altura 1e-6 m), e o piso fica de folha.
 
 No fecho de iteração, cada coluna de 1 a 8 com `vis_ter` ≥ `Balanceador.linha_n_min` = 50 faz (`balanceador.py:179-184`):
 
@@ -468,9 +468,9 @@ No fecho de iteração, cada coluna de 1 a 8 com `vis_ter` ≥ `Balanceador.linh
 
 O que conta visita e travessia está na seção 11.6. A linha da coluna não depende do nível de velocidade nem da nota da célula `terreno`. O nível do terreno do ANDAR, `nivel_terreno("ANDAR")`, é o piso da média das oito linhas: `floor(Σ linha[1:] / 8)` (`balanceador.py:331-335`). Esse nível entra na abertura do terreno do CARREGAR, na condição do refino (seção 5.8), no estado do checkpoint e no log. A linha sorteada do episódio é `floor(linha[coluna] + u)` (seção 1.4).
 
-O `estado()` grava a chave `terreno` (linha, visitas e travessias), e o `carrega()` a lê. Um checkpoint sem a chave volta com as colunas 1 a 8 em `linha_min` e sem visitas. Cada linha lida vale `max(linha lida, linha_min)`: um checkpoint com linhas abaixo de 1 sobe a 1. O `nivel_ter` antigo do ANDAR não volta (`balanceador.py:406`, `balanceador.py:419`, `balanceador.py:434-439`).
+O `estado()` grava a chave `terreno` (linha, visitas e travessias), e o `carrega()` a lê. Um checkpoint sem a chave volta com as colunas 1 a 8 em `linha_min` e sem visitas. Cada linha lida vale `max(linha lida, linha_min)`: um checkpoint com linhas abaixo de 1 sobe a 1. O `nivel_ter` do ANDAR salvo no checkpoint não volta (`balanceador.py:406`, `balanceador.py:419`, `balanceador.py:434-439`).
 
-A célula `terreno` do ANDAR não sobe mais de nível pelo portão: `_sobe` só move a linha do CARREGAR (`balanceador.py:252-280`).
+A célula `terreno` do ANDAR não sobe de nível pelo portão: `_sobe` só move a linha do CARREGAR (`balanceador.py:252-280`).
 
 ### 5.7 Zona adaptativa e subnível
 
@@ -584,7 +584,7 @@ Fatores comuns usados nas linhas da tabela:
 | `taxa_acao` | `Recompensa.taxa_acao` = −0,01 (`knobs.py:258`) | Σ (a − a_anterior)² da ação crua | nenhum | ação igual à anterior (`recompensas.py:687-690`) |
 | `energia` | `Recompensa.energia` = −2e-5 (`knobs.py:259`) | Σ \|τ·q̇\| com τ = `qfrc_actuator` | `estilo` | sem movimento ou sem torque (`recompensas.py:693-697`) |
 | `limite_junta` | `Recompensa.limite_junta` = −5,0 (`knobs.py:262`) | Σ_j relu(\|q − c\|/m − 0,95)/(1 − 0,95) | nenhum | todas as juntas abaixo de 95 % do curso (`recompensas.py:700-704`) |
-| `postura_bracos` | `Recompensa.postura_bracos` = +1,5 (`knobs.py:264`); `Recompensa.sigma_bracos` = 0,25 rad (`knobs.py:265`) | prêmio `exp(−média((q − q_de_pe)²) / σ²)` nas 14 juntas de braço, valor em [0, 1] | `estilo` | nunca por regra; vale 1 com os braços na pose de pé (`recompensas.py:707-713`) |
+| `postura_bracos` | `Recompensa.postura_bracos` = +1,5 (`knobs.py:264`); `Recompensa.sigma_bracos` = 0,25 rad (`knobs.py:265`) | prêmio `exp(−média((q − q_de_pe)²) / σ²)` nas 14 juntas de braço, valor em [0, 1] | `estilo`, perda | `v3_perdeu`; vale 1 com os braços na pose de pé (`recompensas.py:707-713`) |
 | `desvio_cintura` | `Recompensa.desvio_cintura` = −1,0 (`knobs.py:266`) | Σ \|q − q_de_pe\| nas 3 juntas da cintura | `estilo` | cintura na pose de pé (`recompensas.py:716-719`) |
 | `desvio_quadril` | `Recompensa.desvio_quadril` = −1,0 (`knobs.py:267`) | Σ \|q − q_de_pe\| em `hip_roll` e `hip_yaw` das duas pernas (4 juntas) | `estilo` | quadril na pose de pé (`recompensas.py:722-725`) |
 | `tronco_plano` | `Recompensa.tronco_plano` = −20,0 (`knobs.py:268`) | ‖g_xy‖² da gravidade projetada no frame da base | nenhum | base nivelada (`recompensas.py:728-730`) |
@@ -888,7 +888,7 @@ A geometria da escada que o código monta (`primitive_terrains.py:84-92`, `:115-
 - de 1,2 a 3,0 m, os 6 anéis de degraus. São 7 espelhos de altura `h`: o primeiro a 1,2 m do centro e o último a 3,0 m;
 - de 3,0 a 4,0 m, a borda plana. A célula vizinha começa a 4,0 m.
 
-O lance de degraus mede 1,8 m e não depende de `dist_travessia`. A travessia de 3,5 m fica no meio da borda plana, depois do último espelho (comentário de `knobs.py:443`). A altura do degrau é `h` = `linha / 12 · 0,20` m: 0 m na linha 0 (o ANDAR não usa mais essa linha), 0,10 m na linha 6 e 0,20 m na linha 12.
+O lance de degraus mede 1,8 m e não depende de `dist_travessia`. A travessia de 3,5 m fica no meio da borda plana, depois do último espelho (comentário de `knobs.py:443`). A altura do degrau é `h` = `linha / 12 · 0,20` m: 0 m na linha 0 (o ANDAR não usa essa linha), 0,10 m na linha 6 e 0,20 m na linha 12.
 
 A chance de pelo menos um empurrão no lance (derivado). Com o relógio que segue entre episódios, os instantes de empurrão formam uma renovação com intervalos U(3; 7) s, e a fase do relógio no reset não depende do episódio. A chance depende só da duração do lance, `T` = 1,8 / `v`. A conta é a mesma do arquivo `03-reset-terreno-e-perturbacoes.md`, seção 9.2: 200 000 janelas com `torch.Generator().manual_seed(0)`, cada uma com começo uniforme depois de 30 s, que descarta a fase do startup. Hipóteses: o robô anda à velocidade `v` constante, na direção de uma face, e o empurrão não o atrasa.
 

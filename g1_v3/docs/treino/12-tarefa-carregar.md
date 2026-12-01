@@ -176,7 +176,7 @@ Colocação (`eventos.py:362-370`):
 - Centro da caixa no frame da origem: `desloc` + `R(rumo)` · (`Cena.caixa_xy[0]` = 0,32 + `dx`; `Cena.caixa_xy[1]` = 0,00 + `dy`) (`knobs.py:96`). Soma-se a origem do env no mundo.
 - Centro da laje: `desloc` + `R(rumo)` · (`Cena.prateleira_xy` = (0,50; 0,00)) (`knobs.py:94`). A laje é um corpo mocap. A pose é o centro do corpo: `topo` − `Cena.prateleira_meia_z` = 0,02 m (`eventos.py:276-294`, `knobs.py:90`). O rumo da laje é o rumo da cena.
 - A caixa assenta no topo: z do centro = topo + `v3_meia`. O quaternion é a identidade, e a velocidade é zero (`eventos.py:297-307`).
-- `v3_topo`, `v3_massa`, `v3_ancora_xy` (a caixa sem o `dx`, T21) e `v3_rumo_cena` ficam gravados para os eventos seguintes (`eventos.py:349-350`, `:366-368`).
+- `v3_topo`, `v3_massa`, `v3_ancora_xy` (a caixa sem o `dx`) e `v3_rumo_cena` ficam gravados para os eventos seguintes (`eventos.py:349-350`, `:366-368`).
 
 A fatia `ANDAR` não passa por aqui para CARREGAR. Ela usa `estaciona_cena` e põe laje e caixa a `Cena.estaciona_z` = 20,0 m (`eventos.py:351-352`).
 
@@ -588,7 +588,7 @@ A odometria soma ruído normal a cada passo (`estimador.py:166-174`). O desvio d
 
 - Cada termo é `valor × peso × step_dt` (`mjlab/managers/reward_manager.py:127`). NaN e infinito viram 0 (`:129`).
 - O termo vale zero fora das suas tarefas por `torch.where(mascara, valor, 0)` (`recompensas.py:361-365`).
-- `paga=True` zera o termo depois que `v3_perdeu` vira verdadeiro (`recompensas.py:363-364`). Os termos `rastreio_linear`, `rastreio_angular`, `passo` e `altura_pe` usam `paga=True`. O `vivo` zera por conta própria (`n_vivo`, `recompensas.py:85-87`).
+- `paga=True` zera o termo depois que `v3_perdeu` vira verdadeiro (`recompensas.py:363-364`). Os termos `rastreio_linear`, `rastreio_angular`, `passo`, `altura_pe` e `postura_bracos` usam `paga=True`. O `vivo` zera por conta própria (`n_vivo`, `recompensas.py:85-87`).
 - O fator de estilo `por_restricao(estilo_inicio)` = `no_degrau(0,25; 1,0; restricao, 1)` = 0,25 + 0,75 · `restricao`, com `Recompensa.estilo_inicio` = 0,25 (`knobs.py:260`, `recompensas.py:453-459`). Ele vale em todos os envs nos termos 8, 9, 10 e 12 (`recompensas.py:674`, `:679`, `:684`, `:697`). Nos três termos de postura (`postura_bracos` e os dois desvios, 14 a 16) a chamada leva `so="CARREGAR"`: o fator vale só nos envs da tarefa CARREGAR, e nas outras tarefas vale 1 (`recompensas.py:457-458`, `:713`, `:719`, `:725`).
 - O fator das cercas é `por_restricao(0,0; so="ANDAR")` (`recompensas.py:750,761,767,775,791`). Em CARREGAR o fator vale 1, porque `so="ANDAR"` só vale nos envs ANDAR (`recompensas.py:457-458`).
 - As recompensas rodam antes de `command_manager.compute` no passo (`mjlab/envs/manager_based_rl_env.py:440,456`). Os termos de marcha (`fase`, `v_filt`, `g_marcha`) têm o valor do passo anterior.
@@ -614,7 +614,7 @@ O fator `dt` = 0,02 s multiplica todos. A coluna "Fatores" lista só os outros.
 | 11 | `taxa_acao` (TODAS) | `Recompensa.taxa_acao` = −0,01 (`knobs.py:258`) | `Σ (a − a_anterior)²` | nenhum | Nunca por regra |
 | 12 | `energia` (TODAS) | `Recompensa.energia` = −2e-5 (`knobs.py:259`) | `Σ \|τ · q̇\|`, com `τ` = `qfrc_actuator` | estilo | Nunca por regra |
 | 13 | `limite_junta` (TODAS) | `Recompensa.limite_junta` = −5,0 (`knobs.py:262`) | `Σ_j relu(\|q − c\| / m − 0,95) / 0,05` | nenhum | Junta abaixo de 95 % do curso |
-| 14 | `postura_bracos` (ANDAR, CARREGAR) | `Recompensa.postura_bracos` = +1,5 (`knobs.py:264`) | prêmio `exp(−média((q − q_com_caixa(v3_meia))²) / σ²)` nas 14 juntas dos braços, com `Recompensa.sigma_bracos` = 0,25 rad (`knobs.py:265`); valor em [0, 1] | estilo (só CARREGAR) | Tarefa fora do par |
+| 14 | `postura_bracos` (ANDAR, CARREGAR) | `Recompensa.postura_bracos` = +1,5 (`knobs.py:264`) | prêmio `exp(−média((q − q_com_caixa(v3_meia))²) / σ²)` nas 14 juntas dos braços, com `Recompensa.sigma_bracos` = 0,25 rad (`knobs.py:265`); valor em [0, 1] | estilo (só CARREGAR); `paga` | Tarefa fora do par; `v3_perdeu` |
 | 15 | `desvio_cintura` (ANDAR, CARREGAR) | `Recompensa.desvio_cintura` = −1,0 (`knobs.py:266`) | `Σ \|q − q_com_caixa(v3_meia)\|` nas 3 juntas da cintura | estilo (só CARREGAR) | Idem |
 | 16 | `desvio_quadril` (ANDAR, CARREGAR) | `Recompensa.desvio_quadril` = −1,0 (`knobs.py:267`) | `Σ \|q − q_com_caixa(v3_meia)\|` em `hip_roll` e `hip_yaw` das duas pernas (4 juntas) | estilo (só CARREGAR) | Idem |
 | 17 | `tronco_plano` (ANDAR, CARREGAR) | `Recompensa.tronco_plano` = −20,0 (`knobs.py:268`) | `‖g_xy‖²`, gravidade projetada no frame da base | nenhum | Tarefa fora do par |
@@ -817,9 +817,9 @@ O que acontece na perda em CARREGAR (`comando.py:411-420`):
 5. O segmento de comando do CARREGAR fecha como falha no mesmo passo (`falha = v3_perdeu & seg_carrega`, `comando.py:820`). A nota da célula vale 0 e ele registra mesmo antes da âncora (`comando.py:789-790`).
 
 Depois da perda, a tarefa é ANDAR e o env se comporta assim nas recompensas:
-- Os termos com `paga=True` (`rastreio_linear`, `rastreio_angular`, `passo`, `altura_pe`) e o `vivo` ficam em zero, porque `v3_perdeu` é verdadeiro (`recompensas.py:363-364`, `:85-87`).
+- Os termos com `paga=True` (`rastreio_linear`, `rastreio_angular`, `passo`, `altura_pe`, `postura_bracos`) e o `vivo` ficam em zero, porque `v3_perdeu` é verdadeiro (`recompensas.py:363-364`, `:85-87`).
 - Os termos só de `PEGAR_CARREGAR_BOTAR` (`cerca_recuo`, `freio`, `sacudida`, `aperto`) valem zero, porque a tarefa não está na tupla (`env_cfg.py:50`, `:51-52`).
-- Os termos das tuplas `ANDAR_CARREGAR` e `TODAS` sem `paga` continuam a valer, com a regra do ANDAR: por exemplo, a `postura_bracos` e os `desvio_*` passam a apontar para `q_de_pe` (`recompensas.py:412-416`) e a `cerca_pelve` para `pelve_de_pe` (`recompensas.py:786-787`).
+- Os termos das tuplas `ANDAR_CARREGAR` e `TODAS` sem `paga` continuam a valer, com a regra do ANDAR: por exemplo, os `desvio_*` passam a apontar para `q_de_pe` (`recompensas.py:412-416`) e a `cerca_pelve` para `pelve_de_pe` (`recompensas.py:786-787`).
 - O `progresso` vale `etapa` = 0 e Φ pago = 0, porque `sem_caixa` é verdadeiro (`recompensas.py:854`, `:856-857`).
 - A `perda_caixa` cobra o pulso, e a `terminacao` cobra a queda ou o batente que vierem depois.
 

@@ -113,7 +113,7 @@ A função é `sorteia_velocidade` (`comando.py:118`). No ANDAR (`comando.py:125
 2. No tipo `terreno`, frente e trás passam por `min(·, terreno_v_max)` (`comando.py:131-132`). Com os knobs atuais isso não muda nada, porque frente ≤ `frente_tetos[-1]` = 1,0 e `terreno_v_max` = 1,0 (`knobs.py:122`, `knobs.py:148`), e trás ≤ `tras_teto_max` = 0,5 (`knobs.py:123`).
 3. Linear. O raio é `r = √U1` e o ângulo é `ang = π·(U2 − 0,5)`, em [−π/2; π/2) (`comando.py:136`).
    - Tipo `andar`: ponto uniforme na meia elipse (`comando.py:140-142`). O semieixo em x vale `frente` com probabilidade `frente / (frente + tras)`, senão `−tras` (`U3·(frente + tras) < frente`). `vx = semi_x · r · cos(ang)` e `vy = lado · r · sin(ang)`.
-   - Tipo `terreno` (T19, 27/11): `vx = frente · r` e `vy = 0` (`comando.py:137-138`). Não há `trás`, nem `lado`, nem `cos`. O `ang` é sorteado e não é usado. Então `vx` vai de 0 a `frente`, com densidade crescente: `P(vx ≤ x) = (x / frente)²`.
+   - Tipo `terreno`: `vx = frente · r` e `vy = 0` (`comando.py:137-138`). Não há `trás`, nem `lado`, nem `cos`. O `ang` é sorteado e não é usado. Então `vx` vai de 0 a `frente`, com densidade crescente: `P(vx ≤ x) = (x / frente)²`.
 4. Giro. Tipo `andar`: `wz = giro · (2·U − 1)`, uniforme em (−giro; giro) (`comando.py:143`). Tipo `terreno`: `wz` fica 0 no sorteio. O `wz` vem do rumo, a cada passo (seção 4.5).
 5. Giro mínimo: se `|wz| < giro_min`, `wz` vira 0 (`comando.py:144`). No terreno, `wz` já é 0 e o passo não muda nada.
 6. Linear mínimo: se `‖(vx, vy)‖ < linear_min`, os dois vão a 0 (`comando.py:145`).
@@ -227,7 +227,7 @@ O `terreno` do CARREGAR só ocorre em episódio de terreno (`comando.py:914-916`
 
 ### 4.5 O rumo do ANDAR de terreno
 
-No ANDAR de terreno, o robô anda para a frente e segue um rumo alvo (T19, 27/11). O comando de terreno tem vx > 0, vy = 0 e `wz` do rumo (item 3 e item 4 da seção 4.3). O mjlab calcula o `wz` com o `_update_command` dele. A `TwistV3` liga o mecanismo e põe o alvo.
+No ANDAR de terreno, o robô anda para a frente e segue um rumo alvo. O comando de terreno tem vx > 0, vy = 0 e `wz` do rumo (item 3 e item 4 da seção 4.3). O mjlab calcula o `wz` com o `_update_command` dele. A `TwistV3` liga o mecanismo e põe o alvo.
 
 | Etapa | O que acontece | Referência |
 |---|---|---|
@@ -235,7 +235,7 @@ No ANDAR de terreno, o robô anda para a frente e segue um rumo alvo (T19, 27/11
 | O alvo | `heading_target` nasce quando `_agora` vale 0 (o segundo sorteio do reset, seção 3). É o múltiplo de π/2 mais próximo do rumo de partida: `round(atan2(f_y, f_x) / (π/2)) · π/2`, com `f` o vetor frontal do robô, lido do `qpos` (o `xquat` ainda é o do episódio anterior). O alvo vale para todo env de terreno e fica fixo no episódio. As reamostragens seguintes não o mudam. | `comando.py:933-937` |
 | O erro | `erro = wrap_to_pi(alvo − heading_w)` | `velocity_command.py:118` |
 | O `wz` do fabricante | `wz = clip(heading_control_stiffness · erro; −0,5; +0,5)`, com `heading_control_stiffness` = 1,0 e o teto igual à faixa de giro `ranges.ang_vel_z` = ±`giro_tetos[-1]` = ±0,5 rad/s. Só nos envs com `is_heading_env`. | `velocity_command.py:119-124`, `velocity_command.py:284`, `env_cfg.py:117`, `env_cfg.py:126` |
-| O corte | Se `|wz| < giro_min` (0,1), `wz` vira 0: zero ou ≥ `giro_min`, a regra da T15. Com ganho 1, o corte vale para `|erro| < 0,1 rad` = 5,7° (derivado: 0,1 · 180/π). | `comando.py:943-948` |
+| O corte | Se `|wz| < giro_min` (0,1), `wz` vira 0: zero ou ≥ `giro_min`. Com ganho 1, o corte vale para `|erro| < 0,1 rad` = 5,7° (derivado: 0,1 · 180/π). | `comando.py:943-948` |
 
 Com ganho 1, `wz` é o próprio erro entre 0,1 e 0,5 rad. Ele satura em 0,5 rad/s a partir de `|erro|` = 0,5 rad (28,6°). O `wz` salta de 0 para ±0,1 rad/s em `|erro|` = 0,1 rad.
 
@@ -458,7 +458,7 @@ Os três estados abaixo moram na `TwistV3` e zeram no reset do episódio (`coman
 
 Todos rodam em todo passo e em todo env, com ou sem comando.
 
-`v_filt` e `g_marcha` são lidos pela recompensa de rastreio: `v̄ = v_filt` na projeção da tenda dos canais com comando, e a tenda é multiplicada por `g_marcha` (`recompensas.py:399`, `recompensas.py:407-409`). Desde a T20 (27/11), a velocidade perpendicular ao comando linear sai da velocidade instantânea, e não da filtrada (`recompensas.py:403-404`). O canal de giro com comando usa só a projeção filtrada (`recompensas.py:406`). `g_marcha` também multiplica o sinal comandado de uma renda do progresso (`recompensas.py:866-868`). O segmento não usa `v_filt`: ele usa `seg_nota` (seção 8).
+`v_filt` e `g_marcha` são lidos pela recompensa de rastreio: `v̄ = v_filt` na projeção da tenda dos canais com comando, e a tenda é multiplicada por `g_marcha` (`recompensas.py:399`, `recompensas.py:407-409`). A velocidade perpendicular ao comando linear sai da velocidade instantânea, e não da filtrada (`recompensas.py:403-404`). O canal de giro com comando usa só a projeção filtrada (`recompensas.py:406`). `g_marcha` também multiplica o sinal comandado de uma renda do progresso (`recompensas.py:866-868`). O segmento não usa `v_filt`: ele usa `seg_nota` (seção 8).
 
 Acerto do relógio (`comando.py:863-871`):
 - `contato = scene["pes_chao"].data.found > 0`, um valor por pé (`comando.py:867`).
@@ -481,7 +481,7 @@ O relógio da marcha é uma fase em [0; 1) que avança só quando há comando (`
 - O comando lido é `vel_command_b` no começo de `_update_metrics`. A reamostra pelo temporizador do próprio `twist` acontece depois dessa leitura (`command_manager.py:110-114`), e o `on` correspondente aparece no passo seguinte.
 - O relógio roda depois das recompensas do passo. A recompensa `passo` do passo `t` lê a fase do passo `t − 1` (`recompensas.py:631-633`; `manager_based_rl_env.py:439-456`).
 - A fase chega ao ator como seno e cosseno de `2π · v3_fase_marcha` (`observacoes.py:313-315`).
-- A recompensa `passo` recalcula `on` com o comando do passo corrente e chama `n_passo` com `v3_fase_marcha`. O valor sai multiplicado por `_avanco` (T19). O `on` usa a norma dos três canais, então o `wz` de rumo conta (`recompensas.py:631-633`).
+- A recompensa `passo` recalcula `on` com o comando do passo corrente e chama `n_passo` com `v3_fase_marcha`. O valor sai multiplicado por `_avanco`. O `on` usa a norma dos três canais, então o `wz` de rumo conta (`recompensas.py:631-633`).
 
 ## 12. Métricas que a classe publica
 

@@ -201,12 +201,12 @@ Para fatia ANDAR, a laje e a caixa ficam estacionadas `Cena.estaciona_z` = 20,0 
 
 ### 2.5 Base do robô (`eventos.py:178-225`)
 
-A base é posta depois da caixa, em relação a ela.
+A base é posta depois da caixa, a `d` atrás da âncora (a caixa sem o `dx`).
 
 | Grandeza | Fórmula | Distribuição | Referência |
 |---|---|---|---|
-| Distância atrás da caixa `d` | `d = ref.recuo(topo, a) + (2·u₀ − 1)·Alvos.faixa_recuo·jitter` | `u₀` uniforme. `Alvos.faixa_recuo` = 0,08 m (`knobs.py:227`). `jitter` = `Niveis.subnivel_jitter[subnível PEGAR]` = (0,0; 1,0) (`knobs.py:425`). No subnível 0 não há jitter. `ref.recuo` é a grade de referência (seção "Não determinado"). | `eventos.py:192-194` |
-| Posição xy | `ancora_xy_mundo − R(rumo)·(d; 0)`, com `ancora_xy` = `desloc + R(rumo)·(Cena.caixa_xy[0]; Cena.caixa_xy[1] + dy)`: a caixa sem o `dx` (T21; `eventos.py:366-367`) | Determinístico. | `eventos.py:201-202` |
+| Distância atrás da âncora `d` | `d = ref.recuo(topo, a) + (2·u₀ − 1)·Alvos.faixa_recuo·jitter` | `u₀` uniforme. `Alvos.faixa_recuo` = 0,08 m (`knobs.py:227`). `jitter` = `Niveis.subnivel_jitter[subnível PEGAR]` = (0,0; 1,0) (`knobs.py:425`). No subnível 0 não há jitter. `ref.recuo` é a grade de referência (seção "Não determinado"). | `eventos.py:192-194` |
+| Posição xy | `ancora_xy_mundo − R(rumo)·(d; 0)`, com `ancora_xy` = `desloc + R(rumo)·(Cena.caixa_xy[0]; Cena.caixa_xy[1] + dy)`: a caixa sem o `dx`. A distância da base até a caixa é `d + dx` (`eventos.py:366-367`) | Determinístico. | `eventos.py:201-202` |
 | Rumo (yaw) | `rumo_da_cena + yaw` | `yaw` uniforme em `Cena.reset_base_manipula` yaw = (−0,2; 0,2) rad (`knobs.py:101`). | `eventos.py:195-198` |
 | Altura z | `z_origem + z_padrão + dz` | `dz` uniforme em `Cena.reset_base_manipula` z = (0,01; 0,05) m (`knobs.py:101`). `z_padrão` = `pelve_de_pe + 0,01` literal (`cena.py:223`). | `eventos.py:196-200`, `eventos.py:204` |
 | Roll e pitch | 0 (o quaternion é o padrão vezes um giro só em z) | Determinístico. | `eventos.py:205` |

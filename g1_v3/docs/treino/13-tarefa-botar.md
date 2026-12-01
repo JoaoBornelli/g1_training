@@ -139,8 +139,8 @@ A base nasce atrás da âncora `v3_ancora_xy` (a caixa sem o dx), no mesmo y da 
 
 | Item | Valor | Distribuição e momento | Knob e ref. |
 |---|---|---|---|
-| Distância da base à caixa (x) | `d = recuo(topo, a) + (2·u₀ − 1)·faixa_recuo·jitter` | Reset, u₀ uniforme | `Alvos.faixa_recuo` 0,08 m (`knobs.py:227`); `jitter` = `Niveis.subnivel_jitter[subnível do PEGAR]` (0,0; 1,0) (`knobs.py:425`); `recuo(topo, a)` vem de `Referencias` (`eventos.py:192-194`) |
-| Posição xy | caixa − R(rumo)·(d, 0): x = x da caixa − d; y = y da caixa | Reset | `eventos.py:201-202` |
+| Distância da base à âncora (x) | `d = recuo(topo, a) + (2·u₀ − 1)·faixa_recuo·jitter` | Reset, u₀ uniforme | `Alvos.faixa_recuo` 0,08 m (`knobs.py:227`); `jitter` = `Niveis.subnivel_jitter[subnível do PEGAR]` (0,0; 1,0) (`knobs.py:425`); `recuo(topo, a)` vem de `Referencias` (`eventos.py:192-194`) |
+| Posição xy | âncora − R(rumo)·(d, 0): a base fica a `d` atrás da âncora (a caixa sem o dx), e a distância até a caixa é `d + dx`; y = y da caixa | Reset | `eventos.py:201-202` |
 | Yaw | `rumo_cena + U(−0,2; 0,2)` rad | Reset | `Cena.reset_base_manipula` yaw (−0,2; 0,2) (`knobs.py:101`). `eventos.py:195,198` |
 | z | origem z + z padrão do robô + `U(0,01; 0,05)` m | Reset | `Cena.reset_base_manipula` z (0,01; 0,05) (`knobs.py:101`). `eventos.py:196,199,204` |
 | Velocidade da base | A do estado padrão | Reset | `eventos.py:208` |

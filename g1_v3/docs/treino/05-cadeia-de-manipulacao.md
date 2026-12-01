@@ -143,7 +143,7 @@ Os eventos de reset rodam na ordem do dicionário `events` (`env_cfg.py:153-184`
 | `v3_massa` | (E,) float | Massa da caixa (kg). | `posiciona_cena` (`eventos.py:350`). A massa simulada é escrita por `carga` (`eventos.py:446-464`). | `recompensas`, observações, `carga`. |
 | `v3_topo` | (E,) float | Topo da laje de pega sobre o chão local. | `posiciona_cena` (`eventos.py:349`). | `_alvos` (`comando.py:473`), `_base_da_pega`, `recompensas._topo_do`. |
 | `v3_topo_destino` | (E,) float | Topo da laje de destino sobre o chão local. | `posiciona_destino` (`eventos.py:414`). | `recompensas._topo_do`, `_phi_env` (`recompensas.py:548`). |
-| `v3_ancora_xy` | (E,2) float | xy da âncora da base de B e C relativo à origem do env: a caixa sem o dx (T21). | `posiciona_cena` (`eventos.py:367`). | `_base_da_pega` (`eventos.py:201`). |
+| `v3_ancora_xy` | (E,2) float | xy da âncora da base de B e C relativo à origem do env: a caixa sem o dx. | `posiciona_cena` (`eventos.py:367`). | `_base_da_pega` (`eventos.py:201`). |
 | `v3_rumo_cena` | (E,) float | Rumo da cena (rad). | `posiciona_cena` (`eventos.py:368`). | `_base_da_pega` (`eventos.py:197`). |
 | `v3_t_empurrao` | (E,) float | Instante do último empurrão (s desde o início do episódio). | `eventos.empurrao` (`eventos.py:269`); volta a −∞ em `sorteia_fatia` (`eventos.py:163`). | `TwistV3._update_metrics` (âncora). |
 
@@ -707,7 +707,7 @@ Os termos mascaram por `v3_tarefa` com `torch.where` (`curriculo.py:93-100`).
 | `aperto` | PEGAR, CARREGAR, BOTAR | `v3_alvo_idx` em (P3, B1), `v3_degrau` | `min(F_esq; F_dir)/F_ref` das faces ±y da caixa, vezes `d/5`. `Recompensa.aperto` = −0,05 (`knobs.py:356`); `F_ref` = 49,0 N (`knobs.py:360`) (`potencial.py:55-62`; `recompensas.py:951-960`). |
 | `perda_caixa` | todas | `v3_perdeu_agora` | Seção 11.2. |
 | `vivo` | ANDAR e CARREGAR | `v3_perdeu` | `1 − v3_perdeu` (`recompensas.py:85-87`). |
-| `altura_pe`, `passo`, `rastreio_linear`, `rastreio_angular` | ANDAR e CARREGAR | `v3_perdeu`; `v3_alvos`, `v3_celula`, `v3_alvo_idx` na qualidade do rastreio | Zeram depois da perda (`_fim(..., paga=True)`). No CARREGAR o rastreio multiplica só a parte positiva pela qualidade `q = exp(−(d/tol_transporte_p3)²) · rampa(incl; incl_lim; delta_incl_graus) · contatos/2`, com `tol_transporte_p3` efetivo da zona (`recompensas.py:299-308,572-594`; `potencial.py:15-20`). |
+| `altura_pe`, `passo`, `rastreio_linear`, `rastreio_angular`, `postura_bracos` | ANDAR e CARREGAR | `v3_perdeu`; `v3_alvos`, `v3_celula`, `v3_alvo_idx` na qualidade do rastreio | Zeram depois da perda (`_fim(..., paga=True)`). No CARREGAR o rastreio multiplica só a parte positiva pela qualidade `q = exp(−(d/tol_transporte_p3)²) · rampa(incl; incl_lim; delta_incl_graus) · contatos/2`, com `tol_transporte_p3` efetivo da zona (`recompensas.py:299-308,572-594`; `potencial.py:15-20`). |
 
 ### 14.3 Observações
 
