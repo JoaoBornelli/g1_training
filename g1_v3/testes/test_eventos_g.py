@@ -64,7 +64,7 @@ def env_falso(fatias, colunas=None, recuo=0.6, origens=None):
     return SimpleNamespace(
         device="cpu", scene=cena, v3_cur=cur, v3_gerador=torch.Generator().manual_seed(0),
         v3_fatia=torch.tensor(fatias), v3_topo=torch.zeros(n), v3_massa=torch.zeros(n),
-        v3_meia=torch.full((n,), 0.1), v3_caixa_xy=torch.zeros(n, 2), v3_rumo_cena=torch.zeros(n),
+        v3_meia=torch.full((n,), 0.1), v3_ancora_xy=torch.zeros(n, 2), v3_rumo_cena=torch.zeros(n),
         v3_ref=SimpleNamespace(recuo=lambda topo, meia: torch.as_tensor(recuo, dtype=torch.float64)
                                .expand(topo.shape[0]).clone()),
     )
@@ -124,7 +124,7 @@ class PosicionaCenaNoTerreno(unittest.TestCase):
 
     def test_sem_terreno_a_laje_e_a_caixa_ficam_como_hoje(self):
         # Regressão (passa hoje): sem coluna de terreno, a laje fica em origem + prateleira_xy, a caixa em origem +
-        # v3_caixa_xy (o jitter de hoje, de um lado em x e entre ±0,18 em y), e o rumo fica 0.
+        # v3_ancora_xy + (dx, 0) (T21: o dx de um lado em x, só na caixa; o dy entre ±0,18 em y na âncora e na caixa), e o rumo fica 0.
         origens = torch.tensor([[3.0, -2.0, 0.1]]).repeat(8, 1)
         env = env_falso([eventos.B, eventos.C] * 4, origens=origens)
         eventos.posiciona_cena(env, torch.arange(8))
@@ -132,13 +132,14 @@ class PosicionaCenaNoTerreno(unittest.TestCase):
         caixa = env.scene["box"].pose
         prat = torch.tensor(ATIVO.cena.prateleira_xy)
         self.assertTrue(torch.allclose(laje[:, :2], origens[:, :2] + prat, atol=TOL))
-        self.assertTrue(torch.allclose(caixa[:, :2], origens[:, :2] + env.v3_caixa_xy, atol=TOL))
+        dx = caixa[:, 0] - origens[:, 0] - env.v3_ancora_xy[:, 0]
+        self.assertTrue(torch.allclose(caixa[:, 1], origens[:, 1] + env.v3_ancora_xy[:, 1], atol=TOL))
+        self.assertTrue(((dx >= -TOL) & (dx <= ATIVO.cena.jitter_x_max[0] + TOL)).all())
+        self.assertTrue(torch.allclose(env.v3_ancora_xy[:, 0], torch.full((8,), ATIVO.cena.caixa_xy[0]), atol=TOL))
         self.assertTrue(torch.allclose(laje[:, 2], origens[:, 2] + env.v3_topo - ATIVO.cena.prateleira_meia_z, atol=TOL))
         self.assertTrue(torch.allclose(caixa[:, 2], origens[:, 2] + env.v3_topo + env.v3_meia, atol=TOL))
         self.assertTrue((env.v3_rumo_cena == 0).all())
-        dx = env.v3_caixa_xy[:, 0] - ATIVO.cena.caixa_xy[0]
-        dy = env.v3_caixa_xy[:, 1] - ATIVO.cena.caixa_xy[1]
-        self.assertTrue(((dx >= -TOL) & (dx <= ATIVO.cena.jitter_x_max[0] + TOL)).all())
+        dy = env.v3_ancora_xy[:, 1] - ATIVO.cena.caixa_xy[1]
         self.assertTrue(((dy >= ATIVO.cena.caixa_jitter_y[0] - TOL) & (dy <= ATIVO.cena.caixa_jitter_y[1] + TOL)).all())
 
     def test_terreno_b_gira_a_laje_e_a_caixa_vai_sobre_ela(self):
@@ -180,7 +181,7 @@ class BasePegaComRumo(unittest.TestCase):
         # e o yaw é π/2 ± o jitter da faixa (S4).
         env = env_falso([eventos.B], recuo=0.6)
         env.v3_rumo_cena[:] = PI2
-        env.v3_caixa_xy[:] = torch.tensor([0.0, 0.6])
+        env.v3_ancora_xy[:] = torch.tensor([0.0, 0.6])
         eventos._base_da_pega(env, torch.tensor([0]), self.FAIXA)
         robo = env.scene["robot"].pose
         self.assertAlmostEqual(robo[0, 0].item(), 0.0, delta=TOL)  # sem deslocamento em x
@@ -192,7 +193,7 @@ class BasePegaComRumo(unittest.TestCase):
     def test_rumo_zero_e_igual_a_hoje(self):
         # Regressão (passa hoje): rumo 0 põe o robô em caixa − (d, 0), com yaw só o jitter.
         env = env_falso([eventos.B], recuo=0.6)
-        env.v3_caixa_xy[:] = torch.tensor([0.57, 0.0])
+        env.v3_ancora_xy[:] = torch.tensor([0.57, 0.0])
         eventos._base_da_pega(env, torch.tensor([0]), self.FAIXA)
         robo = env.scene["robot"].pose
         d = 0.57 - robo[0, 0].item()
@@ -201,12 +202,26 @@ class BasePegaComRumo(unittest.TestCase):
         yaw = estimador.yaw(robo[:, 3:7].double())[0].item()
         self.assertLessEqual(abs(yaw), 0.2 + TOL)
 
+    def test_base_de_b_e_c_nao_segue_o_dx_da_caixa(self):
+        # T21: a base nasce em caixa_xy[0] − recuo, qualquer que seja o dx da caixa (0..jitter_x_max, 0,20 m no nível 0). Com a
+        # âncora igual à caixa a base seguia o dx e o quadril entrava na laje. Subnível 0: o recuo é exato, sem a faixa_recuo.
+        n = 400
+        env = env_falso([eventos.B, eventos.C] * (n // 2), recuo=0.6)
+        env.v3_cur.subnivel = lambda tarefa: 0
+        ids = torch.arange(n)
+        eventos.posiciona_cena(env, ids)
+        eventos._base_da_pega(env, ids, self.FAIXA)
+        dx = env.scene["box"].pose[:, 0] - ATIVO.cena.caixa_xy[0]
+        self.assertGreater(dx.max().item(), 0.9 * ATIVO.cena.jitter_x_max[0])  # o sorteio cobre a faixa: o teste vê o dx
+        base_x = env.scene["robot"].pose[:, 0]
+        self.assertLessEqual((base_x - (ATIVO.cena.caixa_xy[0] - 0.6)).abs().max().item(), TOL)
+
     def test_subnivel_0_do_pegar_tira_o_jitter_do_recuo(self):
         # 13/11, M3: com a laje de 0,65 m (subnível 0; 16/11: sai a de 0,75 m) o recuo é exato, sem a faixa_recuo
         n = 200
         env = env_falso([eventos.B] * n, recuo=0.6)
         env.v3_cur.subnivel = lambda tarefa: 0
-        env.v3_caixa_xy[:] = torch.tensor([0.57, 0.0])
+        env.v3_ancora_xy[:] = torch.tensor([0.57, 0.0])
         eventos._base_da_pega(env, torch.arange(n), self.FAIXA)
         d = 0.57 - env.scene["robot"].pose[:, 0]
         self.assertLessEqual((d - 0.6).abs().max().item(), TOL)

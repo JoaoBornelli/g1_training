@@ -178,8 +178,8 @@ def sorteia_fatia(env, env_ids, k_ter):
 def _base_da_pega(env, ids, faixa: dict):
     """Base das fatias B e C na partida do PEGAR (E11 S4, 29/10; E §4.3: o controlador já leva o robô à pega).
 
-    A base fica atrás da caixa, a `ref.recuo(topo, a)` ± `Alvos.faixa_recuo` (sorteio no `v3_gerador`), no frame do
-    rumo da cena (`v3_rumo_cena`, G1: 0 no plano). O rumo do robô é esse rumo + a faixa `yaw` (de frente para a caixa
+    A base fica atrás da âncora (`v3_ancora_xy`: a caixa sem o jitter em x, T21), a `ref.recuo(topo, a)` ± `Alvos.faixa_recuo`
+    (sorteio no `v3_gerador`), no frame do rumo da cena (`v3_rumo_cena`, G1: 0 no plano). O rumo do robô é esse rumo + a faixa `yaw` (de frente para a caixa
     ± o jitter). z pela faixa `z`. O x e o y da faixa não entram mais.
     ⚠ Reimplementa só a escrita de `reset_root_state_uniform` (mjlab events.py:156-175), porque a distância depende
     do topo e da caixa de cada episódio: as mesmas contas (origem do env, pose default, quat_mul com o yaw).
@@ -198,8 +198,8 @@ def _base_da_pega(env, ids, faixa: dict):
     yaw = rumo + lo_yaw + (hi_yaw - lo_yaw) * u[1]
     dz = lo_z + (hi_z - lo_z) * u[2]
     origem = env.scene.env_origins[ids].to(torch.float64)
-    caixa = origem[:, :2] + env.v3_caixa_xy[ids].to(torch.float64)
-    xy = alvos.base_para_mundo(caixa, rumo, torch.stack([-d, torch.zeros_like(d)], -1))  # caixa − R(rumo)·(d, 0)
+    ancora = origem[:, :2] + env.v3_ancora_xy[ids].to(torch.float64)
+    xy = alvos.base_para_mundo(ancora, rumo, torch.stack([-d, torch.zeros_like(d)], -1))  # âncora − R(rumo)·(d, 0)
     root = robo.data.default_root_state[ids].clone()
     z = origem[:, 2] + root[:, 2].to(torch.float64) + dz
     quat = quat_mul(root[:, 3:7], quat_from_euler_xyz(torch.zeros_like(yaw), torch.zeros_like(yaw), yaw).to(root.dtype))
@@ -333,7 +333,9 @@ def posiciona_cena(env, env_ids):
     """Reset `cena`: sorteia topo e massa pelo núcleo e põe a laje e a caixa. A fatia ANDAR vai a `estaciona_cena`.
 
     Publica `v3_topo` (sobre o chão local) e `v3_massa`; o `carga` lê a massa daqui, por isso roda depois.
-    E11 S4: publica também o xy da caixa de B e C (`v3_caixa_xy`), que a `base` lê, por isso roda antes dela.
+    E11 S4: publica também a âncora da base de B e C (`v3_ancora_xy`), que a `base` lê, por isso roda antes dela.
+    T21: a âncora é a caixa SEM o jitter em x (o dx vai só na caixa): com o dx a base seguia a caixa até a face da laje e o
+    quadril nascia dentro dela (7,6–8,4 % dos resets de B e C). O y da âncora tem o dy.
     G1: a fatia B sobre coluna de terreno pega a caixa na plataforma: `cena_na_plataforma` dá o rumo (publicado em
     `v3_rumo_cena`) e o desloc da origem; a laje e a caixa giram com o rumo. Sem terreno, rumo 0 e desloc 0.
     ⚠ O nível vem do `v3_cur` pelo nome do contrato: `nivel("PEGAR")` e `nivel_passou("PEGAR")` (E6).
@@ -361,7 +363,8 @@ def posiciona_cena(env, env_ids):
     caixa_rel = alvos.base_para_mundo(desloc, rumo, torch.stack([k.caixa_xy[0] + dx, k.caixa_xy[1] + dy], -1))
     laje_rel = alvos.base_para_mundo(desloc, rumo, torch.tensor(k.prateleira_xy, dtype=f64, device=dev).expand(len(ids), 2))
     origem = env.scene.env_origins[ids, :2].to(f64)
-    env.v3_caixa_xy[ids] = caixa_rel.to(env.v3_caixa_xy.dtype)  # a `base` põe o robô em relação a ela
+    ancora_rel = alvos.base_para_mundo(desloc, rumo, torch.stack([torch.full_like(dx, k.caixa_xy[0]), k.caixa_xy[1] + dy], -1))
+    env.v3_ancora_xy[ids] = ancora_rel.to(env.v3_ancora_xy.dtype)  # a `base` põe o robô em relação a ela
     env.v3_rumo_cena[ids] = rumo.to(env.v3_rumo_cena.dtype)
     _laje(env, ids, tw, xy=origem + laje_rel, yaw=rumo)
     _caixa(env, ids, tw, origem + caixa_rel)
