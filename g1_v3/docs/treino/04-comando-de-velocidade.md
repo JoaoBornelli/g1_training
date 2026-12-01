@@ -481,7 +481,7 @@ O relógio da marcha é uma fase em [0; 1) que avança só quando há comando (`
 - O comando lido é `vel_command_b` no começo de `_update_metrics`. A reamostra pelo temporizador do próprio `twist` acontece depois dessa leitura (`command_manager.py:110-114`), e o `on` correspondente aparece no passo seguinte.
 - O relógio roda depois das recompensas do passo. A recompensa `passo` do passo `t` lê a fase do passo `t − 1` (`recompensas.py:640-644`; `manager_based_rl_env.py:439-456`).
 - A fase chega ao ator como seno e cosseno de `2π · v3_fase_marcha` (`observacoes.py:313-315`).
-- A recompensa `passo` recalcula `on` com o comando do passo corrente e chama `n_passo` com `v3_fase_marcha`. O valor sai multiplicado por `_avanco`. O `on` usa a norma dos três canais, então o `wz` de rumo conta (`recompensas.py:640-644`).
+- A recompensa `passo` recalcula `on` com o comando do passo corrente e chama `n_passo` com `v3_fase_marcha`. Cada pé em contato vale × `n_sola`, a fração da sola apoiada, e o total sai multiplicado por `_avanco`. O `on` usa a norma dos três canais, então o `wz` de rumo conta (`recompensas.py:640-644`).
 
 ## 12. Métricas que a classe publica
 
