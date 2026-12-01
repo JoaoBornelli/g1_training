@@ -260,7 +260,8 @@ class RestricaoPeloProgresso(unittest.TestCase):
         n = 3
         data = types.SimpleNamespace(joint_pos=torch.ones(n, len(JUNTAS)))
         env = types.SimpleNamespace(num_envs=n, device="cpu", v3_tarefa=torch.tensor([self.ANDAR, TAREFAS.index("CARREGAR"), self.PEGAR]),
-                                    v3_meia=torch.zeros(n), v3_cur=types.SimpleNamespace(restricao=lambda: 0.0),
+                                    v3_meia=torch.zeros(n), v3_perdeu=torch.zeros(n, dtype=torch.bool),
+                                    v3_cur=types.SimpleNamespace(restricao=lambda: 0.0),
                                     v3_ref=types.SimpleNamespace(q_de_pe=torch.zeros(len(JUNTAS)),
                                                                  q_com_caixa=lambda meia: torch.zeros(n, len(JUNTAS))),
                                     scene={"robot": types.SimpleNamespace(data=data)})
@@ -287,6 +288,12 @@ class RestricaoPeloProgresso(unittest.TestCase):
             data.joint_pos[:, list(recompensas._BRACOS)] = 0.0
             out = recompensas.postura_bracos(env, tarefas)
             self.assertTrue(torch.allclose(out, torch.tensor([1.0, ini, 0.0])))
+        with self.subTest(postura="caixa perdida zera"):
+            # termo positivo: zera com `v3_perdeu` (S §10), senão o ANDAR depois da perda paga o peso cheio
+            data.joint_pos = torch.zeros(n, len(JUNTAS))
+            env.v3_perdeu = torch.tensor([True, False, False])
+            out = recompensas.postura_bracos(env, tarefas)
+            self.assertTrue(torch.allclose(out, torch.tensor([0.0, ini, 0.0])))
 
     def test_vel_junta_com_restricao_zero_e_o_fator_do_inicio(self):
         qd = torch.full((2, len(JUNTAS)), 0.5)

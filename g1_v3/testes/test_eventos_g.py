@@ -163,6 +163,19 @@ class PosicionaCenaNoTerreno(unittest.TestCase):
         self.assertTrue(((xl >= k_cx - ATIVO.cena.prateleira_xy[0] - TOL)
                          & (xl <= k_cx + ATIVO.cena.jitter_x_max[0] - ATIVO.cena.prateleira_xy[0] + TOL)).all())
         self.assertTrue(((yl.abs() <= ATIVO.cena.caixa_jitter_y[1] + TOL)).all())
+        # âncora da base: desloc + R(rumo)·(caixa_xy[0], caixa_xy[1] + dy); a caixa: âncora + R(rumo)·(dx, 0)
+        px, py = ATIVO.cena.prateleira_xy
+        plx, ply = gira(rumo, torch.full_like(rumo, px), torch.full_like(rumo, py))
+        desloc = laje - torch.stack([plx, ply], -1)
+        self.assertTrue((desloc.abs() > TOL).any(-1).all(), "desloc zero: o teste não vê a translação")
+        ancora = env.v3_ancora_xy.double()
+        ax, ay = gira(-rumo, ancora[:, 0] - desloc[:, 0], ancora[:, 1] - desloc[:, 1])
+        self.assertTrue(torch.allclose(ax, torch.full_like(ax, k_cx), atol=TOL))
+        dy = ay - ATIVO.cena.caixa_xy[1]
+        self.assertTrue(((dy >= ATIVO.cena.caixa_jitter_y[0] - TOL) & (dy <= ATIVO.cena.caixa_jitter_y[1] + TOL)).all())
+        cx, cy = gira(-rumo, caixa[:, 0] - ancora[:, 0], caixa[:, 1] - ancora[:, 1])
+        self.assertTrue(torch.allclose(cy, torch.zeros_like(cy), atol=TOL))
+        self.assertTrue(((cx >= -TOL) & (cx <= ATIVO.cena.jitter_x_max[0] + TOL)).all())
 
     def test_so_a_fatia_b_no_terreno_ganha_a_plataforma(self):
         # Teste (G1): a fatia C fica no plano mesmo com coluna de terreno (S §12: a C fica toda no plano).

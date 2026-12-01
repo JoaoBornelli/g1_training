@@ -10,7 +10,7 @@ freio, a perda da caixa, e o contato com a caixa fora da janela da pega. A sacud
 custos, sem `paga`, com o fator d/5 do degrau da tarefa no próprio termo.
 ⚠ Todo termo recebe `tarefas` e vale zero fora delas com `torch.where` (§6.6). Nunca multiplicar pela
 máscara: NaN × 0 = NaN, e o NaN de um env fora da tarefa chega à recompensa e ao ator.
-⚠ Os termos que pagam positivo (`vivo`, `altura_pe`, `passo`, rastreios) zeram depois da caixa perdida
+⚠ Os termos que pagam positivo (`vivo`, `altura_pe`, `passo`, rastreios, `postura_bracos`) zeram depois da caixa perdida
 (`v3_perdeu`, S §10). Os pesos moram no `knobs` (no `RewardTermCfg`): o termo devolve a grandeza, sem sinal.
 Unidades: ângulos em graus nas cercas (a cerca de giro recebe rad, §6.3), comprimentos em metros, torque
 em fração de τ_max ou de `tau_par` (§6.3).
@@ -710,7 +710,7 @@ def postura_bracos(env, tarefas):
     (Σ|e| de 2,81 rad andando); o prêmio puxa com 0,19/rad por junta no ponto de operação, 1,9× a multa."""
     q = env.scene["robot"].data.joint_pos
     e2 = (q[:, list(_BRACOS)] - _q_alvo(env, q)[:, list(_BRACOS)]).pow(2).mean(-1)
-    return _fim(env, tarefas, torch.exp(-e2 / R.sigma_bracos ** 2)) * por_restricao(env, R.estilo_inicio, so="CARREGAR")
+    return _fim(env, tarefas, torch.exp(-e2 / R.sigma_bracos ** 2), paga=True) * por_restricao(env, R.estilo_inicio, so="CARREGAR")
 
 
 def desvio_cintura(env, tarefas):
