@@ -43,7 +43,7 @@ _RECOMPENSAS = (
     ("rastreio_linear", ANDAR_CARREGAR), ("rastreio_angular", ANDAR_CARREGAR), ("passo", ANDAR_CARREGAR),
     ("vivo", ANDAR_CARREGAR), ("altura_pe", ANDAR_CARREGAR), ("escorrego", TODAS), ("vz", TODAS),
     ("giro_xy", TODAS), ("vel_junta", TODAS), ("acel_junta", TODAS), ("taxa_acao", TODAS),
-    ("energia", TODAS), ("limite_junta", TODAS), ("desvio_bracos", ANDAR_CARREGAR),
+    ("energia", TODAS), ("limite_junta", TODAS), ("postura_bracos", ANDAR_CARREGAR),
     ("desvio_cintura", ANDAR_CARREGAR), ("desvio_quadril", ANDAR_CARREGAR),
     ("tronco_plano", ANDAR_CARREGAR), ("altura_base", ANDAR_CARREGAR), ("cerca_sola", PEGAR_BOTAR),
     ("cerca_giro", TODAS), ("cerca_tronco", TODAS), ("cerca_com", TODAS), ("cerca_torque", TODAS),

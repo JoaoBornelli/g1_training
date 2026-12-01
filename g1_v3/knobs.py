@@ -261,7 +261,8 @@ class Recompensa:  # S §9.1–9.4, §10, §11.4, §19; PD-45, PD-49
     # ⚠ limite mole 95% pelo dono (08/10); a receita da Unitree usa 90%; a IK fica a 90%
     limite_junta: float = -5.0  # S §9.2: peso do limite de junta
     limite_mole: float = 0.95  # S §9.2, §6.5: fração do curso onde a rampa começa
-    desvio_bracos: float = -0.1  # S §9.2: peso do desvio dos braços
+    postura_bracos: float = 1.5  # T21: peso do prêmio da postura dos braços (positivo); troca a multa L1 `desvio_bracos` de −0,1
+    sigma_bracos: float = 0.25  # T21: σ do prêmio em rad, igual nas 14 juntas; com o braço a ~0,2 rad por junta o σ 0,15 do fabricante dava valor 0,09 e derivada 0,04/rad
     desvio_cintura: float = -1.0  # S §9.2: peso do desvio da cintura
     desvio_quadril: float = -1.0  # S §9.2: peso do desvio de hip_roll e hip_yaw
     tronco_plano: float = -20.0  # S §9.2: peso do tronco plano. 25/11, T18: era −5; com o pé pago pela T17, o model_2950 ergueu o pé inclinando mais o tronco para o lado (roll 14° → 18°, joelho igual), porque ±9° de roll custavam 0,07/s contra +0,4/s do pé. Com −20 custam ~0,27/s; a inclinação do model_14000 (~6°) custa ~0,06/s

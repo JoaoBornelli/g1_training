@@ -39,7 +39,7 @@ ATOR = ("giro_base", "gravidade", "comando", "fase", "juntas", "vel_juntas", "ac
 CRITICO = ATOR + ("vel_lin_base", "caixa_verdade", "alvo_verdade", "alvo_macro", "referencia", "niveis",
                   "degrau", "massa", "forca_caixa", "privilegiados", "tarefa_critico")
 RECOMPENSAS = ("rastreio_linear", "rastreio_angular", "passo", "vivo", "altura_pe", "escorrego", "vz",
-               "giro_xy", "vel_junta", "acel_junta", "taxa_acao", "energia", "limite_junta", "desvio_bracos",
+               "giro_xy", "vel_junta", "acel_junta", "taxa_acao", "energia", "limite_junta", "postura_bracos",
                "desvio_cintura", "desvio_quadril", "tronco_plano", "altura_base", "cerca_sola", "cerca_giro",
                "cerca_tronco", "cerca_com", "cerca_torque", "cerca_pelve", "cerca_recuo", "contato_fora",
                "contato_laje", "freio", "progresso", "sacudida", "aperto", "perda_caixa", "terminacao")
@@ -65,7 +65,7 @@ TAREFAS_D5 = {
     "rastreio_linear": ANDAR_CARREGAR, "rastreio_angular": ANDAR_CARREGAR, "passo": ANDAR_CARREGAR, "vivo": ANDAR_CARREGAR,
     "altura_pe": ANDAR_CARREGAR, "escorrego": TODAS, "vz": TODAS, "giro_xy": TODAS, "vel_junta": TODAS,
     "acel_junta": TODAS, "taxa_acao": TODAS, "energia": TODAS, "limite_junta": TODAS,
-    "desvio_bracos": ANDAR_CARREGAR, "desvio_cintura": ANDAR_CARREGAR, "desvio_quadril": ANDAR_CARREGAR,
+    "postura_bracos": ANDAR_CARREGAR, "desvio_cintura": ANDAR_CARREGAR, "desvio_quadril": ANDAR_CARREGAR,
     "tronco_plano": ANDAR_CARREGAR, "altura_base": ANDAR_CARREGAR, "cerca_sola": ("PEGAR", "BOTAR"),
     "cerca_giro": TODAS, "cerca_tronco": TODAS, "cerca_com": TODAS, "cerca_torque": TODAS,
     "cerca_pelve": TODAS, "cerca_recuo": ("PEGAR", "CARREGAR", "BOTAR"), "contato_fora": TODAS,

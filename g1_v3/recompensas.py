@@ -139,7 +139,7 @@ def n_limite_junta(q, lo, hi, mole) -> torch.Tensor:
 
 
 def n_desvio(q, alvo, idx) -> torch.Tensor:
-    """Σ |q − alvo| nas juntas `idx` (braços, cintura ou quadril, S §9.2). q e alvo (E,29)."""
+    """Σ |q − alvo| nas juntas `idx` (cintura ou quadril, S §9.2). q e alvo (E,29)."""
     return (q[:, list(idx)] - alvo[:, list(idx)]).abs().sum(-1)
 
 
@@ -704,10 +704,13 @@ def limite_junta(env, tarefas):
     return _fim(env, tarefas, n_limite_junta(robo.data.joint_pos, lim[..., 0], lim[..., 1], R.limite_mole))
 
 
-def desvio_bracos(env, tarefas):
-    """Desvio dos 14 braços de `q_de_pe` (ANDAR) ou de `q_com_caixa` (CARREGAR)."""
+def postura_bracos(env, tarefas):
+    """Prêmio da postura dos 14 braços: exp(−média(q − alvo)² / σ²), σ = `sigma_bracos`; vale 1 com os braços no alvo.
+    Alvo: `q_de_pe` (ANDAR) ou `q_com_caixa` (CARREGAR). T21: troca a multa L1 `desvio_bracos`, que o robô aceitava pagar
+    (Σ|e| de 2,81 rad andando); o prêmio puxa com 0,19/rad por junta no ponto de operação, 1,9× a multa."""
     q = env.scene["robot"].data.joint_pos
-    return _fim(env, tarefas, n_desvio(q, _q_alvo(env, q), _BRACOS)) * por_restricao(env, R.estilo_inicio, so="CARREGAR")
+    e2 = (q[:, list(_BRACOS)] - _q_alvo(env, q)[:, list(_BRACOS)]).pow(2).mean(-1)
+    return _fim(env, tarefas, torch.exp(-e2 / R.sigma_bracos ** 2)) * por_restricao(env, R.estilo_inicio, so="CARREGAR")
 
 
 def desvio_cintura(env, tarefas):

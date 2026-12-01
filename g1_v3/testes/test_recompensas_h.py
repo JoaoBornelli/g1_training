@@ -4,6 +4,7 @@
 Núcleos com tensores sintéticos; invólucros com env falso (`types.SimpleNamespace`), como os vizinhos.
 Convenções: E = 1 salvo onde a conta pede outro; `DT` = 0,02 s (`env.step_dt`).
 """
+import math
 import types
 import unittest
 from unittest import mock
@@ -253,23 +254,39 @@ class RestricaoPeloProgresso(unittest.TestCase):
         f = recompensas.por_restricao(env, 0.25, so="CARREGAR")
         self.assertTrue(torch.allclose(f, torch.tensor([1.0, 0.25])))
 
-    def test_desvios_do_andar_pagam_o_peso_cheio_desde_a_restricao_zero(self):
-        # T20: braços, cintura e quadril valem 1 no ANDAR com restricao 0; no CARREGAR seguem estilo_inicio
-        n = 2
-        env = types.SimpleNamespace(num_envs=n, device="cpu", v3_tarefa=torch.tensor([self.ANDAR, TAREFAS.index("CARREGAR")]),
+    def test_desvios_e_postura_do_andar_pagam_o_peso_cheio_desde_a_restricao_zero(self):
+        # T20: cintura e quadril valem 1 no ANDAR com restricao 0; no CARREGAR seguem estilo_inicio; no PEGAR valem 0.
+        # T21: a postura dos braços (prêmio exp(−média(e²)/σ²), σ = 0,25 rad) segue a mesma regra de fator e de tarefa.
+        n = 3
+        data = types.SimpleNamespace(joint_pos=torch.ones(n, len(JUNTAS)))
+        env = types.SimpleNamespace(num_envs=n, device="cpu", v3_tarefa=torch.tensor([self.ANDAR, TAREFAS.index("CARREGAR"), self.PEGAR]),
                                     v3_meia=torch.zeros(n), v3_cur=types.SimpleNamespace(restricao=lambda: 0.0),
                                     v3_ref=types.SimpleNamespace(q_de_pe=torch.zeros(len(JUNTAS)),
                                                                  q_com_caixa=lambda meia: torch.zeros(n, len(JUNTAS))),
-                                    scene={"robot": types.SimpleNamespace(data=types.SimpleNamespace(
-                                        joint_pos=torch.ones(n, len(JUNTAS))))})
+                                    scene={"robot": types.SimpleNamespace(data=data)})
         ini = ATIVO.recompensa.estilo_inicio
-        for funcao, idx in ((recompensas.desvio_bracos, recompensas._BRACOS),
-                            (recompensas.desvio_cintura, recompensas._CINTURA),
+        for funcao, idx in ((recompensas.desvio_cintura, recompensas._CINTURA),
                             (recompensas.desvio_quadril, recompensas._QUADRIL)):
             with self.subTest(funcao=funcao.__name__):
                 out = funcao(env, ("ANDAR", "CARREGAR"))
                 bruto = float(len(idx))  # |1 − 0| em cada junta do grupo
-                self.assertTrue(torch.allclose(out, torch.tensor([bruto, bruto * ini])))
+                self.assertTrue(torch.allclose(out, torch.tensor([bruto, bruto * ini, 0.0])))
+        tarefas = ("ANDAR", "CARREGAR")
+        self.assertGreater(ATIVO.recompensa.postura_bracos, 0)  # prêmio: o peso é positivo
+        with self.subTest(postura="no alvo"):
+            data.joint_pos = torch.zeros(n, len(JUNTAS))
+            out = recompensas.postura_bracos(env, tarefas)
+            self.assertTrue(torch.allclose(out, torch.tensor([1.0, ini, 0.0])))
+        with self.subTest(postura="erro de σ nos 14 braços"):
+            data.joint_pos = torch.zeros(n, len(JUNTAS))
+            data.joint_pos[:, list(recompensas._BRACOS)] = 0.25  # σ de 0,25 rad, literal: o teste cai se o knob mudar
+            out = recompensas.postura_bracos(env, tarefas)
+            self.assertTrue(torch.allclose(out, torch.tensor([math.exp(-1.0), math.exp(-1.0) * ini, 0.0])))
+        with self.subTest(postura="só os braços contam"):
+            data.joint_pos = torch.ones(n, len(JUNTAS))
+            data.joint_pos[:, list(recompensas._BRACOS)] = 0.0
+            out = recompensas.postura_bracos(env, tarefas)
+            self.assertTrue(torch.allclose(out, torch.tensor([1.0, ini, 0.0])))
 
     def test_vel_junta_com_restricao_zero_e_o_fator_do_inicio(self):
         qd = torch.full((2, len(JUNTAS)), 0.5)
