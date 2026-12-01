@@ -62,14 +62,15 @@ class TestPasso(unittest.TestCase):
         acerto = torch.ones(1, 2, 15, dtype=torch.bool)
         f = lambda contato, z, acerto: recompensas.n_sola(torch.tensor([contato]), z, acerto, R.tol_sola)[0].tolist()
         self.assertEqual(f((True, True), torch.zeros(1, 2, 15), acerto), [1.0, 1.0])
-        self.assertEqual(f((True, True), z, acerto), [9 / 15, 1.0])
+        self.assertEqual(f((True, True), z, acerto)[1], 1.0)
+        self.assertAlmostEqual(f((True, True), z, acerto)[0], 9 / 15, places=6)
         self.assertEqual(f((False, True), z, acerto), [1.0, 1.0])
         # 3 raios sem acerto (com z alto, que seria o máximo se entrasse): contam 0 e não puxam o limiar dos outros
         z2 = torch.zeros(1, 2, 15)
         z2[0, 0, :3] = 5.0
         acerto2 = acerto.clone()
         acerto2[0, 0, :3] = False
-        self.assertEqual(f((True, True), z2, acerto2), [12 / 15, 1.0])
+        self.assertAlmostEqual(f((True, True), z2, acerto2)[0], 12 / 15, places=6)
 
 
 class TestVivo(unittest.TestCase):

@@ -26,6 +26,8 @@ def _env_passo(cmd, fase=0.2, contato=(True, False), perdeu=False, nivel=0, v_me
         v3_fase_marcha=torch.tensor([fase]), v3_acerto_marcha=torch.zeros(1),
         v3_cur=types.SimpleNamespace(nivel=lambda t: nivel, max_nivel={"ANDAR": 7}, restricao=lambda: 1.0),
         scene={"pes_chao": types.SimpleNamespace(data=types.SimpleNamespace(found=torch.tensor([[int(c) for c in contato]]))),
+               # sola no plano: 2 pés × 15 raios, todos com acerto na mesma altura (o fator da sola vale 1)
+               "sola": types.SimpleNamespace(data=types.SimpleNamespace(distances=torch.ones(1, 30), hit_pos_w=torch.zeros(1, 30, 3))),
                "robot": types.SimpleNamespace(data=types.SimpleNamespace(
                    root_link_lin_vel_b=torch.zeros(1, 3), root_link_ang_vel_b=torch.zeros(1, 3)))},
         command_manager=types.SimpleNamespace(get_command=lambda _: torch.tensor([cmd], dtype=torch.float32),
