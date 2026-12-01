@@ -373,6 +373,10 @@ def main() -> None:
     if not args.sem_viewer:
         from mujoco import viewer as mj_viewer
         viewer = mj_viewer.launch_passive(m, d, key_callback=lambda k: None)
+        # A câmera segue a pelve; Ctrl + duplo clique direito troca o corpo, Esc solta.
+        viewer.cam.type = mujoco.mjtCamera.mjCAMERA_TRACKING
+        viewer.cam.trackbodyid = id_base
+        viewer.cam.distance = 3.0
 
     passo = 0
     relogio0 = time.perf_counter()
