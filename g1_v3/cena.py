@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import math
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import mujoco
 import numpy as np
@@ -327,16 +327,34 @@ class PadraoMid360Cfg:
         return offsets, torch.as_tensor(dirs, dtype=torch.float32, device=device)
 
 
-def _altura(nome: str, corpos: tuple[ObjRef, ...], raio: float | None = None, amostras: int | None = None,
-             grupos: tuple[int, ...] = (0,), padrao=None) -> TerrainHeightSensorCfg:
-    """Altura sobre o TERRENO (grupo 0) de raios para baixo: um anel de `amostras` raios de raio `raio`, ou o `padrao` dado.
+@dataclass
+class PadraoSolaCfg(GridPatternCfg):
+    """Grade 7 × 3 de raios dentro da sola, com a origem `alto` acima da face de baixo da sola e a direção −z do frame.
+
+    O frame é o site do pé, no centro da sola e 2 mm abaixo da face de baixo (no `ankle_roll_link` o site fica em
+    z = −0,037 e as cápsulas de raio 0,01 em z = −0,025). Com o sensor em `ray_alignment="base"`, os raios seguem a
+    orientação da sola, e a distância de um raio menos `alto` é a folga da sola ao terreno, na direção da sola.
+    """
+    size: tuple[float, float] = (0.19, 0.19 / 3)  # x de −0,095 a +0,095 (sola de −0,104 a +0,102); y de −0,032 a +0,032 (meia largura 0,037)
+    resolution: float = 0.095 / 3
+    alto: float = field(kw_only=True)
+
+    def generate_rays(self, mj_model, device: str) -> tuple[torch.Tensor, torch.Tensor]:
+        offsets, dirs = super().generate_rays(mj_model, device)
+        offsets[:, 2] = 0.002 + self.alto
+        return offsets, dirs
+
+
+def _altura(nome: str, corpos: tuple[ObjRef, ...], raio: float, amostras: int,
+             grupos: tuple[int, ...] = (0,)) -> TerrainHeightSensorCfg:
+    """Altura sobre o TERRENO (grupo 0) de um anel de raios para baixo.
 
     ⚠ `ray_alignment="yaw"`: os raios descem na vertical mesmo com o corpo inclinado, e a altura é a
     da origem do frame (L7: o termo da Unitree é a origem do link). É o que o mjlab usa no
     `foot_height_scan` (`velocity_env_cfg.py`).
     """
     return TerrainHeightSensorCfg(name=nome, frame=corpos,
-                                  pattern=padrao or RingPatternCfg.single_ring(radius=raio, num_samples=amostras),
+                                  pattern=RingPatternCfg.single_ring(radius=raio, num_samples=amostras),
                                   ray_alignment="yaw", include_geom_groups=grupos)
 
 
@@ -395,10 +413,11 @@ def sensores(k: Knobs = ATIVO) -> tuple:
     altura_joelhos = _altura("altura_joelhos", tuple(ObjRef(type="body", name=n, entity=robo) for n in (
         "left_knee_link", "right_knee_link")), 0.03, 4)
     altura_caixa = _altura("altura_caixa", (ObjRef(type="body", name="box", entity="box"),), 0.05, 4)
-    # Sola: grade 5 × 3 (resolução 0,05 m) centrada no site do pé (centro da sola), nos dois pés; o `passo` lê o terreno
-    # sob cada raio (`hit_pos_w`). O `size` de 0,10 m em y dá 3 colunas (±0,05 m), um pouco além da meia largura da sola (0,037 m).
-    sola = _altura("sola", tuple(ObjRef(type="site", name=n, entity=robo) for n in ("left_foot", "right_foot")),
-                   padrao=GridPatternCfg(size=(0.20, 0.10), resolution=0.05))
+    # Sola: 21 raios por pé, do site do pé, na direção da sola (`base`); o `passo` lê a folga de cada raio (`distances`).
+    # As cápsulas do pé são do grupo 3: o grupo 0 vê só o terreno.
+    sola = TerrainHeightSensorCfg(name="sola", frame=tuple(ObjRef(type="site", name=n, entity=robo) for n in (
+        "left_foot", "right_foot")), pattern=PadraoSolaCfg(alto=k.recompensa.alto_sola), ray_alignment="base",
+        include_geom_groups=(0,))
 
     # Contato do robô com o chão, sem os pés: a mão, o joelho ou o tronco no chão (S §9.2).
     # Um primário por CORPO (D14 S1): o `exclude` filtra nomes primários, e com `subtree` o sensor pegaria

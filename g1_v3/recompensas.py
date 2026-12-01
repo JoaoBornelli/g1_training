@@ -82,12 +82,11 @@ def n_passo(contato, fase, fase_apoio, on) -> torch.Tensor:
     return (contato == apoio).float()
 
 
-def n_sola(contato, hit_z, acerto, tol) -> torch.Tensor:
-    """(E,2) fração da sola apoiada. `hit_z` e `acerto` (E,2,R): altura do terreno sob cada raio da grade da sola e se o
-    raio acertou. Um raio com acerto conta como apoiado se o terreno dele fica a menos de `tol` da superfície mais alta sob
-    a sola; raio sem acerto não conta e não entra no máximo. Pé sem contato vale 1 (o balanço não muda)."""
-    topo = torch.where(acerto, hit_z, torch.full_like(hit_z, -torch.inf)).amax(-1, keepdim=True)
-    fracao = (acerto & (hit_z >= topo - tol)).float().mean(-1)
+def n_sola(contato, dist, acerto, alto, tol) -> torch.Tensor:
+    """(E,2) fração da sola apoiada. `dist` e `acerto` (E,2,R): a distância de cada raio do sensor `sola` e se o raio
+    acertou. O raio parte `alto` acima da face de baixo da sola, na direção dela, e a folga é `dist − alto`; o raio conta
+    como apoiado se acertou e a folga fica abaixo de `tol`. Pé sem contato vale 1 (o balanço não muda)."""
+    fracao = (acerto & (dist - alto < tol)).float().mean(-1)
     return torch.where(contato, fracao, torch.ones_like(fracao))
 
 
@@ -636,13 +635,12 @@ def passo(env, tarefas):
     O acerto, o filtro dele e o g moram no `TwistV3._update_metrics` (o mjlab pula um termo de peso 0); aqui só o valor
     do passo corrente, que chega antes do `command_manager.compute`.
     27/11, T19: o valor vale × `_avanco`: marchar no lugar com comando paga o piso (25 % no nível máximo do ANDAR).
-    O pé em contato vale × a fração da sola apoiada (`n_sola`, grade de 15 raios do sensor `sola`): 1 no plano e no pé no ar.
+    O pé em contato vale × a fração da sola apoiada (`n_sola`, 21 raios do sensor `sola`): 1 no plano, na rampa e no pé no ar.
     """
     on = env.command_manager.get_command("twist").norm(dim=-1) > C.limiar_marcha
     contato = env.scene["pes_chao"].data.found > 0  # (E,2)
-    sola = env.scene["sola"].data
-    acerto = (sola.distances >= 0).reshape(contato.shape[0], 2, -1)  # sem acerto o mjlab devolve -1; `hit_pos_w` seria a origem
-    f_sola = n_sola(contato, sola.hit_pos_w[..., 2].reshape(acerto.shape), acerto, R.tol_sola)
+    dist = env.scene["sola"].data.distances.reshape(contato.shape[0], 2, -1)  # (E, pé, raio): o mjlab junta os raios por frame
+    f_sola = n_sola(contato, dist, dist >= 0, R.alto_sola, R.tol_sola)  # sem acerto o mjlab devolve −1
     return _fim(env, tarefas, (n_passo(contato, env.v3_fase_marcha, C.fase_apoio, on) * f_sola).sum(-1) * _avanco(env), paga=True)
 
 

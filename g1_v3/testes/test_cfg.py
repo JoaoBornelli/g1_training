@@ -9,6 +9,7 @@ import re
 import unittest
 
 import numpy as np
+import torch
 from mjlab.tasks.registry import list_tasks, load_env_cfg, load_rl_cfg
 
 from g1_v3 import algoritmo, cena, env_cfg, tarefa
@@ -99,11 +100,19 @@ class TestCena(unittest.TestCase):
         sem = dataclasses.replace(ATIVO, percepcao=dataclasses.replace(ATIVO.percepcao, ligada=False))
         self.assertNotIn("lidar", [s.name for s in cena.sensores(sem)])
 
-    def test_sola_tem_dois_frames_e_quinze_raios_por_frame(self):
+    def test_sola_tem_21_raios_por_pe_acima_da_face_e_dentro_da_sola(self):
+        # No frame do site do pé: a face de baixo da sola fica em z = +0,002, o contorno em x de −0,104 a +0,102 e
+        # |y| ≤ 0,037. As origens ficam alto_sola acima da face; os raios descem na direção da sola (`base`)
         sensor = next(s for s in cena.sensores(ATIVO) if s.name == "sola")
         self.assertEqual([f.name for f in sensor.frame], ["left_foot", "right_foot"])
-        offsets, _ = sensor.pattern.generate_rays(None, "cpu")
-        self.assertEqual(offsets.shape[0], 15)
+        self.assertEqual(sensor.ray_alignment, "base")
+        self.assertEqual(sensor.include_geom_groups, (0,))
+        offsets, dirs = sensor.pattern.generate_rays(None, "cpu")
+        self.assertEqual(offsets.shape[0], 21)
+        self.assertTrue((offsets[:, 2] > 0.002).all())
+        self.assertTrue(torch.allclose(offsets[:, 2], torch.full((21,), 0.002 + ATIVO.recompensa.alto_sola)))
+        self.assertTrue(((offsets[:, 0] > -0.104) & (offsets[:, 0] < 0.102) & (offsets[:, 1].abs() < 0.037)).all())
+        self.assertTrue(torch.allclose(dirs, torch.tensor([0.0, 0.0, -1.0]).expand(21, 3)))
 
     def test_caixa_faces_guarda_as_doze_mais_fortes(self):
         # P12 (30/10): "none" corta os contatos acima das 12 fatias sem critério; "maxforce" guarda as mais fortes.

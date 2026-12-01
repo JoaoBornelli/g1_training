@@ -56,21 +56,29 @@ class TestPasso(unittest.TestCase):
             self.assertEqual(self.n((True, False), fase=fase, on=False), [1.0, 0.0])
 
     def test_passo_vale_a_fracao_da_sola_so_no_pe_em_contato(self):
-        # grade de 15 raios por pé: plano = 1; 6 raios 10 cm abaixo = 9/15; no ar = 1; raio sem acerto não conta nem entra no máximo
-        z = torch.zeros(1, 2, 15)
-        z[0, 0, :6] = -0.10
-        acerto = torch.ones(1, 2, 15, dtype=torch.bool)
-        f = lambda contato, z, acerto: recompensas.n_sola(torch.tensor([contato]), z, acerto, R.tol_sola)[0].tolist()
-        self.assertEqual(f((True, True), torch.zeros(1, 2, 15), acerto), [1.0, 1.0])
-        self.assertEqual(f((True, True), z, acerto)[1], 1.0)
-        self.assertAlmostEqual(f((True, True), z, acerto)[0], 9 / 15, places=6)
-        self.assertEqual(f((False, True), z, acerto), [1.0, 1.0])
-        # 3 raios sem acerto (com z alto, que seria o máximo se entrasse): contam 0 e não puxam o limiar dos outros
-        z2 = torch.zeros(1, 2, 15)
-        z2[0, 0, :3] = 5.0
-        acerto2 = acerto.clone()
-        acerto2[0, 0, :3] = False
-        self.assertAlmostEqual(f((True, True), z2, acerto2)[0], 12 / 15, places=6)
+        # 21 raios por pé; a folga de cada raio é dist − alto_sola. Plano e rampa com o pé chapado (folga 0) = 1;
+        # 6 raios com folga 0,08 (no vão) = 15/21; pé no ar = 1; raio sem acerto não conta
+        alto, tol = R.alto_sola, R.tol_sola
+        f = lambda contato, dist, acerto: recompensas.n_sola(torch.tensor([contato]), dist, acerto, alto, tol)[0].tolist()
+        chapado = torch.full((1, 2, 21), alto)
+        acerto = torch.ones(1, 2, 21, dtype=torch.bool)
+        self.assertEqual(f((True, True), chapado, acerto), [1.0, 1.0])
+        vao = chapado.clone()
+        vao[0, 0, :6] = alto + 0.08
+        self.assertAlmostEqual(f((True, True), vao, acerto)[0], 15 / 21, places=6)
+        self.assertEqual(f((True, True), vao, acerto)[1], 1.0)
+        self.assertEqual(f((False, True), vao, acerto), [1.0, 1.0])
+        # sem acerto o mjlab devolve −1, que daria folga negativa: o raio não conta mesmo assim
+        sem = chapado.clone()
+        sem[0, 0, :3] = -1.0
+        sem_acerto = acerto.clone()
+        sem_acerto[0, 0, :3] = False
+        self.assertAlmostEqual(f((True, True), sem, sem_acerto)[0], 18 / 21, places=6)
+        # a tolerância: folga logo abaixo de tol conta, logo acima não
+        borda = chapado.clone()
+        borda[0, 0, 0] = alto + tol * 0.9
+        borda[0, 0, 1] = alto + tol * 1.1
+        self.assertAlmostEqual(f((True, True), borda, acerto)[0], 20 / 21, places=6)
 
 
 class TestVivo(unittest.TestCase):

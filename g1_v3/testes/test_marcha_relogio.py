@@ -16,7 +16,7 @@ C = ATIVO.comando
 DT = 0.02
 
 
-def _env_passo(cmd, fase=0.2, contato=(True, False), perdeu=False, nivel=0, v_med=(0.0, 0.0, 0.0), g=0.0):
+def _env_passo(cmd, fase=0.2, contato=(True, False), perdeu=False, nivel=0, v_med=(0.0, 0.0, 0.0), g=0.0, dist_sola=None):
     # fase 0,2: o pé E está em apoio (0,2 < 0,55) e o D em balanço (0,7); contato (E no chão, D no ar) acerta os dois.
     # 27/11, T19: o termo × `_avanco`, que lê o `_rastreio` (a velocidade filtrada `v_med` e o `g` do twist) e o nível do ANDAR.
     # Nível 0 (padrão): piso 1, sem corte; o `v_med` e o `g` zero dão avanço 0
@@ -26,8 +26,10 @@ def _env_passo(cmd, fase=0.2, contato=(True, False), perdeu=False, nivel=0, v_me
         v3_fase_marcha=torch.tensor([fase]), v3_acerto_marcha=torch.zeros(1),
         v3_cur=types.SimpleNamespace(nivel=lambda t: nivel, max_nivel={"ANDAR": 7}, restricao=lambda: 1.0),
         scene={"pes_chao": types.SimpleNamespace(data=types.SimpleNamespace(found=torch.tensor([[int(c) for c in contato]]))),
-               # sola no plano: 2 pés × 15 raios, todos com acerto na mesma altura (o fator da sola vale 1)
-               "sola": types.SimpleNamespace(data=types.SimpleNamespace(distances=torch.ones(1, 30), hit_pos_w=torch.zeros(1, 30, 3))),
+               # sola: (1, 42), os 21 raios do pé E e depois os 21 do D, como o mjlab junta. Padrão: as duas solas chapadas
+               # (distância = alto_sola, folga 0), e o fator da sola vale 1
+               "sola": types.SimpleNamespace(data=types.SimpleNamespace(
+                   distances=torch.full((1, 42), ATIVO.recompensa.alto_sola) if dist_sola is None else dist_sola)),
                "robot": types.SimpleNamespace(data=types.SimpleNamespace(
                    root_link_lin_vel_b=torch.zeros(1, 3), root_link_ang_vel_b=torch.zeros(1, 3)))},
         command_manager=types.SimpleNamespace(get_command=lambda _: torch.tensor([cmd], dtype=torch.float32),
@@ -85,6 +87,17 @@ class TermoPasso(unittest.TestCase):
         self.assertAlmostEqual(_passo(_env_passo((0.0, 0.0, 0.5), nivel=7, v_med=(0.0, 0.0, 0.5), g=1.0)), 2.0, places=5)
         # comando zero: os pés fixos pagam como hoje, no nível máximo também
         self.assertAlmostEqual(_passo(_env_passo((0.0, 0.0, 0.0), contato=(True, True), nivel=7)), 2.0, places=5)
+
+    def test_pe_com_parte_da_sola_no_vao_paga_a_fracao_apoiada(self):
+        # comando zero, só o pé E no chão: o `passo` vale 1. Com 6 dos 21 raios do pé E no vão (folga 0,08) vale 15/21.
+        # Os raios do vão são os 6 primeiros da linha: um reshape que trocasse pés e raios poria 3 deles em cada pé (18/21)
+        dist = torch.full((1, 42), ATIVO.recompensa.alto_sola)
+        dist[0, :6] += 0.08
+        self.assertAlmostEqual(_passo(_env_passo((0.0, 0.0, 0.0), dist_sola=dist)), 15 / 21, places=5)
+        # o pé D no ar: os raios dele no vão não mudam o valor
+        dist_d = torch.full((1, 42), ATIVO.recompensa.alto_sola)
+        dist_d[0, 21:27] += 0.08
+        self.assertAlmostEqual(_passo(_env_passo((0.0, 0.0, 0.0), dist_sola=dist_d)), 1.0, places=5)
 
     def test_zera_com_a_caixa_perdida_e_nao_grava_o_acerto(self):
         # o acerto que o g lê mora no `TwistV3._update_metrics`: o termo não o grava (o mjlab pula um termo de peso 0)
