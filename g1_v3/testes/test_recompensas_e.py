@@ -54,7 +54,7 @@ class _Caminho:
     def distancia(self):
         return recompensas.distancia_do_alvo(self.idx, T(self.palmas_c), T(self.caixa), T(self.caixa_alvo),
                                              T(self.dpelve), T(self.dtronco), torch.zeros(self.n, dtype=torch.float64),
-                                             torch.zeros(self.n, dtype=torch.float64), self.a, K)
+                                             torch.zeros(self.n, dtype=torch.float64), torch.zeros(self.n, dtype=torch.float64), self.a, K)
 
     def phi(self):
         z = self.caixa[:, 2]
@@ -113,7 +113,7 @@ class TestDistancia(unittest.TestCase):
         d = recompensas.distancia_do_alvo(torch.tensor([0]), palmas, torch.zeros(1, 3, dtype=torch.float64),
                                           torch.zeros(1, 3, dtype=torch.float64), torch.zeros(1, dtype=torch.float64),
                                           torch.zeros(1, dtype=torch.float64), torch.zeros(1, dtype=torch.float64),
-                                          torch.zeros(1, dtype=torch.float64), a, K)
+                                          torch.zeros(1, dtype=torch.float64), torch.zeros(1, dtype=torch.float64), a, K)
         self.assertAlmostEqual(float(d[0]), 0.0, places=6)
 
     def test_p3_mede_a_caixa_ao_alvo(self):
@@ -122,7 +122,7 @@ class TestDistancia(unittest.TestCase):
         d = recompensas.distancia_do_alvo(torch.tensor([3]), torch.zeros(1, 2, 3, dtype=torch.float64),
                                           torch.tensor([[0.30, 0.0, 0.0]], dtype=torch.float64),
                                           torch.zeros(1, 3, dtype=torch.float64), z, z, z, z,
-                                          torch.tensor([A], dtype=torch.float64), K)
+                                          torch.zeros(1, dtype=torch.float64), torch.tensor([A], dtype=torch.float64), K)
         self.assertAlmostEqual(float(d[0]), 0.30, places=6)
 
     def test_b3_normaliza_pelve_e_tronco(self):
@@ -131,17 +131,17 @@ class TestDistancia(unittest.TestCase):
         d = recompensas.distancia_do_alvo(torch.tensor([6]), torch.zeros(1, 2, 3, dtype=torch.float64),
                                           torch.zeros(1, 3, dtype=torch.float64), torch.zeros(1, 3, dtype=torch.float64),
                                           torch.tensor([0.03], dtype=torch.float64), z, z, z,
-                                          torch.tensor([A], dtype=torch.float64), K)
+                                          torch.zeros(1, dtype=torch.float64), torch.tensor([A], dtype=torch.float64), K)
         self.assertAlmostEqual(float(d[0]), 1.0, places=6)
 
-    def _d_b(self, indice, dpalmas=0.0, deficit=0.0, caixa_x=0.0):
+    def _d_b(self, indice, dpalmas=0.0, deficit=0.0, caixa_x=0.0, excesso=0.0):
         # `distancia_do_alvo` no índice dado, com a caixa em (caixa_x, 0, 0), o alvo na origem e pelve e tronco no alvo
         z = torch.zeros(1, dtype=torch.float64)
         return float(recompensas.distancia_do_alvo(
             torch.tensor([indice]), torch.zeros(1, 2, 3, dtype=torch.float64),
             torch.tensor([[caixa_x, 0.0, 0.0]], dtype=torch.float64), torch.zeros(1, 3, dtype=torch.float64), z, z,
             torch.tensor([dpalmas], dtype=torch.float64), torch.tensor([deficit], dtype=torch.float64),
-            torch.tensor([A], dtype=torch.float64), K)[0])
+            torch.tensor([excesso], dtype=torch.float64), torch.tensor([A], dtype=torch.float64), K)[0])
 
     def test_b3_cresce_com_as_palmas_longe_do_tronco(self):
         # 13/11, A9: com pelve e tronco no alvo, d = dpalmas/tol_palmas_b3 (0,05 m → 1; 0,10 m → 2), e cresce com dpalmas
@@ -155,6 +155,17 @@ class TestDistancia(unittest.TestCase):
         self.assertAlmostEqual(self._d_b(4, deficit=1.0, caixa_x=0.05), math.hypot(0.05, K.escala_apoio_b1), places=6)
         self.assertAlmostEqual(self._d_b(4, deficit=1.0, caixa_x=0.0), K.escala_apoio_b1, places=6)
 
+    def test_b1_soma_o_excesso_de_velocidade(self):
+        # 01/12, T24: excesso 0,1 m/s com o resto 0 dá escala_v_b1 · 0,1 (= 0,03 com escala 0,3)
+        self.assertAlmostEqual(self._d_b(4, excesso=0.1), 0.1 * K.escala_v_b1, places=6)
+        self.assertAlmostEqual(self._d_b(4, excesso=0.1), 0.03, places=6)
+
+    def test_excesso_de_velocidade_so_vale_no_b1(self):
+        # 01/12, T24: P0, P3 e B3 ignoram o excesso de velocidade da caixa
+        self.assertEqual(self._d_b(0, excesso=0.1), self._d_b(0))
+        self.assertEqual(self._d_b(3, caixa_x=0.30, excesso=0.1), self._d_b(3, caixa_x=0.30))
+        self.assertEqual(self._d_b(6, dpalmas=0.05, excesso=0.1), self._d_b(6, dpalmas=0.05))
+
     def test_deficit_e_dpalmas_so_valem_no_b1_e_no_b3(self):
         # 13/11, A3/A9: no P3 (3) a distância segue a da caixa (a pelve está no alvo), com déficit 1 e dpalmas altos
         self.assertAlmostEqual(self._d_b(3, dpalmas=1.0, deficit=1.0, caixa_x=0.30), 0.30, places=6)
@@ -165,7 +176,7 @@ class TestDistancia(unittest.TestCase):
         d = recompensas.distancia_do_alvo(torch.tensor([-1]), torch.zeros(1, 2, 3, dtype=torch.float64),
                                           torch.full((1, 3), 0.5, dtype=torch.float64),
                                           torch.zeros(1, 3, dtype=torch.float64), z, z, z, z,
-                                          torch.tensor([A], dtype=torch.float64), K)
+                                          torch.zeros(1, dtype=torch.float64), torch.tensor([A], dtype=torch.float64), K)
         self.assertEqual(float(d[0]), 0.0)
 
 
@@ -633,7 +644,7 @@ class TestDistanciaDoP3(unittest.TestCase):
         z = torch.zeros(1, dtype=torch.float64)
         d = recompensas.distancia_do_alvo(torch.tensor([3]), torch.zeros(1, 2, 3, dtype=torch.float64), z.repeat(3).reshape(1, 3),
                                           z.repeat(3).reshape(1, 3), torch.tensor([0.03], dtype=torch.float64), z, z, z,
-                                          torch.tensor([A], dtype=torch.float64), K)
+                                          torch.zeros(1, dtype=torch.float64), torch.tensor([A], dtype=torch.float64), K)
         self.assertAlmostEqual(float(d[0]), 0.05, places=6)
         self.assertAlmostEqual(float(d[0]), K.tol_transporte_p3 * 0.03 / K.tol_pelve_p3, places=6)
 
@@ -643,7 +654,7 @@ class TestDistanciaDoP3(unittest.TestCase):
         d = recompensas.distancia_do_alvo(torch.tensor([3]), torch.zeros(1, 2, 3, dtype=torch.float64),
                                           torch.tensor([[0.30, 0.0, 0.0]], dtype=torch.float64),
                                           torch.zeros(1, 3, dtype=torch.float64), z, z, z, z,
-                                          torch.tensor([A], dtype=torch.float64), K)
+                                          torch.zeros(1, dtype=torch.float64), torch.tensor([A], dtype=torch.float64), K)
         self.assertAlmostEqual(float(d[0]), 0.30, places=6)
 
     def test_b1_nao_soma_a_pelve(self):
@@ -653,7 +664,7 @@ class TestDistanciaDoP3(unittest.TestCase):
                                           torch.tensor([[0.30, 0.0, 0.0]], dtype=torch.float64),
                                           torch.zeros(1, 3, dtype=torch.float64),
                                           torch.tensor([0.10], dtype=torch.float64), z, z, z,
-                                          torch.tensor([A], dtype=torch.float64), K)
+                                          torch.zeros(1, dtype=torch.float64), torch.tensor([A], dtype=torch.float64), K)
         self.assertAlmostEqual(float(d[0]), 0.30, places=6)
 
 

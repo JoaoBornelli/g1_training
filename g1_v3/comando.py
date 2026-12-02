@@ -353,8 +353,9 @@ class CadeiaCmd(CommandTerm):
         dpelve = m["h"] - env.v3_ref.pelve_de_pe
         alvo = recompensas.alvo_da_caixa_w(env, indice)
         deficit = torch.relu(1.0 - m["apoio_N"] / (A.apoio_b1_mg * m["peso_N"]))  # 13/11, A3: o do `_phi_env`
+        excesso = torch.relu(m["v_caixa"].norm(dim=-1) - A.v_parada)  # 01/12, T24: o do `_phi_env`
         return recompensas.distancia_do_alvo(indice, m["palmas_c"], m["caixa_p"], alvo, dpelve, m["tronco_graus"],
-                                             m["dpalmas"], deficit, env.v3_meia, A)
+                                             m["dpalmas"], deficit, excesso, env.v3_meia, A)
 
     def _sigma(self, m, indice) -> torch.Tensor:
         # 20/11, T13: piso por etapa (`sigma_min_etapa`); o B3 é adimensional e o piso dele é 0 (M12).

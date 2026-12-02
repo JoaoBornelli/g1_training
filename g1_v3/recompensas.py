@@ -229,16 +229,18 @@ def _em(indice, grupo):
     return torch.isin(indice, torch.tensor(grupo, device=indice.device))
 
 
-def distancia_do_alvo(indice, palmas_c, caixa_w, caixa_alvo_w, dpelve, dtronco_graus, dpalmas_b4, deficit_apoio, a,
-                      k) -> torch.Tensor:
+def distancia_do_alvo(indice, palmas_c, caixa_w, caixa_alvo_w, dpelve, dtronco_graus, dpalmas_b4, deficit_apoio, excesso_v,
+                      a, k) -> torch.Tensor:
     """d do alvo corrente, na medida de §6.3 (E4). P0–P2 e B2: média das duas palmas no frame da caixa; P3 (11/11, §6.4;
     23/11, T14): hypot(‖caixa − alvo‖, Δpelve·tol_transporte_p3/tol_pelve_p3), a caixa e a pelve;
-    B1 (13/11, A3): hypot(‖caixa − alvo‖, escala_apoio_b1 · deficit_apoio), o apoio que falta entra na distância;
+    B1 (13/11, A3; 01/12, T24): hypot(‖caixa − alvo‖, escala_apoio_b1 · deficit_apoio, escala_v_b1 · excesso_v), o apoio
+    que falta e a velocidade da caixa acima de v_parada entram na distância;
     B3: √((Δpelve/tol)² + (Δtronco/tol)² + (dpalmas_b4/tol_palmas_b3)²) (adimensional; 13/11, A9: as mãos ao lado do
     tronco); −1: 0 (nunca NaN, §6.6).
 
     palmas_c (E,2,3) no frame da caixa (PD-29); dpelve e dtronco_graus (E,); dpalmas_b4 (E,): a maior das duas
-    distâncias palma–`palmas_de_pe_b` no frame da base; deficit_apoio (E,) em [0, 1] = relu(1 − apoio/(apoio_b1_mg·peso)).
+    distâncias palma–`palmas_de_pe_b` no frame da base; deficit_apoio (E,) em [0, 1] = relu(1 − apoio/(apoio_b1_mg·peso));
+    excesso_v (E,) em m/s = relu(‖v_caixa‖ − v_parada), a velocidade linear da caixa no mundo. Só o B1 lê os dois últimos.
     Mesma conta de `parte0/item1_phi` quando os dois últimos valem 0.
     """
     d_palma = (palmas_c - alvos.palmas_alvo_caixa(indice, a, k)).norm(dim=-1).mean(-1)
@@ -246,7 +248,7 @@ def distancia_do_alvo(indice, palmas_c, caixa_w, caixa_alvo_w, dpelve, dtronco_g
     d_pose = torch.hypot(torch.hypot(dpelve / k.tol_pelve_b3, dtronco_graus / k.tol_tronco_b3_graus),
                          dpalmas_b4 / k.tol_palmas_b3)
     d_p3 = torch.hypot(d_caixa, dpelve * (k.tol_transporte_p3 / k.tol_pelve_p3))
-    d_b1 = torch.hypot(d_caixa, k.escala_apoio_b1 * deficit_apoio)
+    d_b1 = torch.hypot(torch.hypot(d_caixa, k.escala_apoio_b1 * deficit_apoio), k.escala_v_b1 * excesso_v)
     d = torch.where(_em(indice, _PALMA_ALVO), d_palma,
                     torch.where(indice == _P3, d_p3, torch.where(indice == _B1, d_b1, d_pose)))
     return torch.where(indice >= 0, d, torch.zeros_like(d))
@@ -550,8 +552,9 @@ def _phi_env(env, indice, sigma):
     apoio_N = env.scene["apoio_caixa"].data.force[..., 2].abs().sum(-1)
     peso_N = env.v3_massa * float(-env.sim.mj_model.opt.gravity[2])
     deficit = torch.relu(1.0 - apoio_N / (K.apoio_b1_mg * peso_N))
+    excesso = torch.relu(caixa.data.root_link_lin_vel_w.norm(dim=-1) - K.v_parada)  # 01/12, T24: o mesmo de `_dist`
     d = distancia_do_alvo(indice, palmas_c, caixa_w, alvo_da_caixa_w(env, indice), dpelve,
-                          incl_torso(env) - torch.rad2deg(ref_do[:, 7]), dpalmas, deficit, a, K)
+                          incl_torso(env) - torch.rad2deg(ref_do[:, 7]), dpalmas, deficit, excesso, a, K)
     # fator de pouso: B1, com o fundo da caixa sobre a laje de destino (D3 da Parte 0)
     fundo = caixa_w[:, 2] - a - (env.scene.env_origins[:, 2] + env.v3_topo_destino)
     pouso = potencial.fator_pouso(caixa.data.root_link_lin_vel_w[:, 2], fundo, por_degrau(env, *R.sigma_pouso),

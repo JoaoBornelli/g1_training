@@ -191,6 +191,7 @@ class Alvos:  # S §8.2; PD-23
     raio_b1: float = 0.10  # S §8.2: raio da caixa ao ponto de soltura (m)
     apoio_b1_mg: float = 0.8  # S §8.2: fração do peso no apoio do B1
     escala_apoio_b1: float = 0.10  # 13/11, A3: o déficit de apoio vira distância no Φ do B1, da ordem do raio_b1 (m)
+    escala_v_b1: float = 0.3  # 01/12, T24: m de distância por m/s acima de v_parada; a caixa parada no B1 era 5,9 % na sorteada (s)
     tempo_b1: float = 0.3  # S §8.2: tempo de permanência no B1 (s)
     v_parada: float = 0.05  # PD-39: caixa parada no B1, ‖v_caixa‖ abaixo disto (m/s)
     b2_afasta: float = 0.05  # S §8.2: afastamento das palmas no B2 (m)
