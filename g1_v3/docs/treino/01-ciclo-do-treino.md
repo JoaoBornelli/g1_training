@@ -413,7 +413,7 @@ A recompensa do passo é a soma dos termos. O PPO recebe esse total (`manager_ba
 
 O `make_env_cfg` monta um `RewardTermCfg` por termo, com `func = recompensas.<nome>`, `weight` = campo de mesmo nome em `Recompensa` e `params = {"tarefas": ...}` (`env_cfg.py:131-134`). Duas exceções: `progresso` tem peso 1,0 e `perda_caixa` tem peso −1,0, fixos no cfg (`env_cfg.py:57`).
 
-Os termos que usam `_fim` valem 0 fora das suas tarefas. `_fim` aplica `torch.where(mascara, valor, 0)` (`recompensas.py:371-375`), com a máscara de `curriculo.mascara(env, tarefas)`: True onde `v3_tarefa` está em `tarefas` (`curriculo.py:93-100`). Com `paga=True`, `_fim` também zera o valor nos envs com `v3_perdeu` True (`recompensas.py:373-374`). Os termos `perda_caixa` e `terminacao` chamam `_fim` sem `paga` (`recompensas.py:979,974`).
+Os termos que usam `_fim` valem 0 fora das suas tarefas. `_fim` aplica `torch.where(mascara, valor, 0)` (`recompensas.py:371-375`), com a máscara de `curriculo.mascara(env, tarefas)`: True onde `v3_tarefa` está em `tarefas` (`curriculo.py:93-100`). Com `paga=True`, `_fim` também zera o valor nos envs com `v3_perdeu` True (`recompensas.py:373-374`). Os termos `perda_caixa` e `terminacao` chamam `_fim` sem `paga` (`recompensas.py:986,974`).
 
 ⚠ Divergência: o docstring de `n_terminacao` diz peso −200 no knob; o código lê `Recompensa.terminacao` = −300,0 (`recompensas.py:223`, `knobs.py:370`).
 

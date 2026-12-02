@@ -424,7 +424,7 @@ O `eventos.sorteia_fatia` conta, no reset, o episódio de `ANDAR` em terreno que
 | `restricao()` | Ver seção 9 | `dr()`; `comando.py:774`; `recompensas.py:404`, `recompensas.py:466`; `v3` | Conforme o chamador |
 | `dr()` | O dict da seção 10 | `curriculo.v3` e os eventos de DR | Reset; passo (`forca_caixa`, `rfi`) |
 | `z`, `vis_acum`, `fech_acum` | As listas de zona | `comando.py:428-491`, `comando.py:535`, `comando.py:538`, `comando.py:650`; `observacoes.py:317` (o canal `z` do termo `privilegiados` vale `z[v3_alvo_idx]`, e 0 sem etapa; o termo entra só no grupo `critic`, `observacoes.py:416`) | Passo; reset |
-| `celulas[i].s`, `.aberta`, `.tipo` | Os campos da célula | `recompensas.py:933`; `comando.py:924` | Passo; troca de segmento |
+| `celulas[i].s`, `.aberta`, `.tipo` | Os campos da célula | `recompensas.py:940`; `comando.py:924` | Passo; troca de segmento |
 | `it` | Contagem de fechos | `comando.py:429` | Passo |
 | `max_nivel[t]` | O máximo da tarefa | `observacoes.py:333` (o termo `niveis` devolve `nivel(t) / max_nivel[t]` das 4 tarefas de `balanceador.TAREFAS`, importada como `CADEIA` em `observacoes.py:33`; o termo `niveis` e o termo `degrau` entram só no grupo `critic`, `observacoes.py:412-413`) | Passo de observação |
 
@@ -508,9 +508,9 @@ Pesos das colunas do `ANDAR` (derivado: fórmula acima; a coluna "freq." vem de 
 
 `_publica` escreve, por env e por trecho, `v3_freio` = `niveis_abertos(tarefa)` e `v3_degrau` = `degrau(tarefa)`. Para tarefas fora das quatro primeiras, ambos valem 0 (`comando.py:509-520`). Os valores ficam no env até o trecho seguinte.
 
-Consumidores de `v3_degrau`: `por_degrau` (`recompensas.py:460`), `observacoes.degrau` (valor ÷ 5, `observacoes.py:340`) e `terminacoes.batente` (liga quando `v3_degrau` ≥ `Refino.degrau_batente` = 1, `knobs.py:552`, `terminacoes.py:164`, `terminacoes.py:177-181`). Consumidor de `v3_freio`: `recompensas.freio` (`recompensas.py:936`).
+Consumidores de `v3_degrau`: `por_degrau` (`recompensas.py:460`), `observacoes.degrau` (valor ÷ 5, `observacoes.py:340`) e `terminacoes.batente` (liga quando `v3_degrau` ≥ `Refino.degrau_batente` = 1, `knobs.py:552`, `terminacoes.py:164`, `terminacoes.py:177-181`). Consumidor de `v3_freio`: `recompensas.freio` (`recompensas.py:943`).
 
-A recompensa `freio` usa também a nota das células: `rampa` = min(1, média de `s` das células abertas da tarefa ÷ `Balanceador.portao`), com 0 para tarefa sem célula aberta (`recompensas.py:933-935`).
+A recompensa `freio` usa também a nota das células: `rampa` = min(1, média de `s` das células abertas da tarefa ÷ `Balanceador.portao`), com 0 para tarefa sem célula aberta (`recompensas.py:940-942`).
 
 ## 8. A função `no_degrau`
 
@@ -534,9 +534,9 @@ Todas as chamadas no código lido:
 | `por_degrau` | `ini` → `fim` | `v3_degrau` por env | 5 | `recompensas.py:460` |
 | Magnitudes do estimador | Os pares de `Estimador` (ver baixo) | degrau global | 5 | `observacoes.py:84-90`, `observacoes.py:189` |
 
-Chamadores de `por_restricao` (`recompensas.py:463-468`): o parâmetro `so` (nome de uma tarefa; `None` vale para todas) limita o fator aos envs dessa tarefa, e nos outros envs o fator vale 1. Os termos de estilo `giro_xy`, `vel_junta`, `acel_junta` e `energia` não usam `so`, com `ini` = `Recompensa.estilo_inicio` = 0,25 (`knobs.py:263`, `recompensas.py:686-711`). Os termos `postura_bracos`, `desvio_cintura` e `desvio_quadril` usam `so="CARREGAR"` (`recompensas.py:721-739`): no `ANDAR` o fator vale 1 e o peso é cheio desde a iteração 0. As cercas (`cerca_giro`, `cerca_tronco`, `cerca_com`, `cerca_torque`, `cerca_pelve`) usam `ini` = 0,0 e `so="ANDAR"` (`recompensas.py:761-805`): nas outras tarefas o fator vale 1.
+Chamadores de `por_restricao` (`recompensas.py:463-468`): o parâmetro `so` (nome de uma tarefa; `None` vale para todas) limita o fator aos envs dessa tarefa, e nos outros envs o fator vale 1. Os termos de estilo `giro_xy`, `vel_junta`, `acel_junta` e `energia` não usam `so`, com `ini` = `Recompensa.estilo_inicio` = 0,25 (`knobs.py:263`, `recompensas.py:686-714`). Os termos `postura_bracos`, `desvio_cintura` e `desvio_quadril` usam `so="CARREGAR"` (`recompensas.py:724-742`): no `ANDAR` o fator vale 1 e o peso é cheio desde a iteração 0. As cercas (`cerca_giro`, `cerca_tronco`, `cerca_com`, `cerca_torque`, `cerca_pelve`) usam `ini` = 0,0 e `so="ANDAR"` (`recompensas.py:768-812`): nas outras tarefas o fator vale 1.
 
-Chamadores de `por_degrau`: `incl_lim` com `Alvos.incl_inicio_graus` = 30,0 → `incl_fim_graus` = 15,0 (`recompensas.py:474`, `knobs.py:204-205`); o fator de pouso com `Recompensa.sigma_pouso` = (1,0; 0,35) (`recompensas.py:560`, `knobs.py:372`); `contato_laje` com `Recompensa.laje_joelho_N` = (50,0; 10,0) (`recompensas.py:907`, `knobs.py:306`); `sacudida` e `aperto` com 0,0 → 1,0 (`recompensas.py:961`, `recompensas.py:972`); `terminacoes.chegada` com `Terminacao.chegada` = (1,0; 0,25) (`terminacoes.py:149`, `knobs.py:385`).
+Chamadores de `por_degrau`: `incl_lim` com `Alvos.incl_inicio_graus` = 30,0 → `incl_fim_graus` = 15,0 (`recompensas.py:474`, `knobs.py:204-205`); o fator de pouso com `Recompensa.sigma_pouso` = (1,0; 0,35) (`recompensas.py:560`, `knobs.py:372`); `contato_laje` com `Recompensa.laje_joelho_N` = (50,0; 10,0) (`recompensas.py:914`, `knobs.py:306`); `sacudida` e `aperto` com 0,0 → 1,0 (`recompensas.py:968`, `recompensas.py:979`); `terminacoes.chegada` com `Terminacao.chegada` = (1,0; 0,25) (`terminacoes.py:149`, `knobs.py:385`).
 
 Magnitudes do estimador (`observacoes.py:84-90`): `sigma_pos` (`Estimador.sigma_pos[0]` → 0,0), `sigma_pos_rel` (0,0 → `sigma_pos[1]`), `ori_mediana_graus` e `ori_p90_graus` (os dois pares de `Estimador.ori_graus`), `ori_leitura_graus`, `perda`, `vies_meia`, `vies_pos` e `rajada_taxa`, cada um com o par de `Estimador` de mesmo nome (`knobs.py:464-481`).
 
@@ -662,7 +662,7 @@ O estado não leva `taxa`, `_portao`, `max_nivel`, `_max_ter`, `v3_iter`, `it_zo
 | `piso_tarefa` | 0,20 | Nenhum arquivo lido o usa | — |
 | `piso_sub` | 0,10 | Piso da fração de cada célula aberta (7.2) | `balanceador.py:301` |
 | `eps` | 0,02 | Soma ao déficit na fração da célula (7.2) | `balanceador.py:301` |
-| `portao` | 0,75 | Portão das células fora de `ANDAR`; teto da rampa do `freio` | `balanceador.py:100`, `recompensas.py:935` |
+| `portao` | 0,75 | Portão das células fora de `ANDAR`; teto da rampa do `freio` | `balanceador.py:100`, `recompensas.py:942` |
 | `portao_andar` | 0,75 | Portão da célula `(ANDAR, andar)`; liga a trava `vies` | `balanceador.py:99-100` |
 | `portao_andar_terreno` | 0,50 | Portão da célula `(ANDAR, terreno)`. Ele entra no refino (`_passa_media`); não abre a célula e não move a linha | `balanceador.py:99` |
 | `alfa` | 0,05 | Taxa da média móvel da nota | `balanceador.py:168` |

@@ -458,7 +458,7 @@ Os três estados abaixo moram na `TwistV3` e zeram no reset do episódio (`coman
 
 Todos rodam em todo passo e em todo env, com ou sem comando.
 
-`v_filt` e `g_marcha` são lidos pela recompensa de rastreio: `v̄ = v_filt` na projeção da tenda dos canais com comando, e a tenda é multiplicada por `g_marcha` (`recompensas.py:409`, `recompensas.py:417-419`). A velocidade perpendicular ao comando linear sai da velocidade instantânea, e não da filtrada (`recompensas.py:413-414`). O canal de giro com comando usa só a projeção filtrada (`recompensas.py:416`). `g_marcha` também multiplica o sinal comandado de uma renda do progresso (`recompensas.py:880-882`). O segmento não usa `v_filt`: ele usa `seg_nota` (seção 8).
+`v_filt` e `g_marcha` são lidos pela recompensa de rastreio: `v̄ = v_filt` na projeção da tenda dos canais com comando, e a tenda é multiplicada por `g_marcha` (`recompensas.py:409`, `recompensas.py:417-419`). A velocidade perpendicular ao comando linear sai da velocidade instantânea, e não da filtrada (`recompensas.py:413-414`). O canal de giro com comando usa só a projeção filtrada (`recompensas.py:416`). `g_marcha` também multiplica o sinal comandado de uma renda do progresso (`recompensas.py:887-889`). O segmento não usa `v_filt`: ele usa `seg_nota` (seção 8).
 
 Acerto do relógio (`comando.py:864-872`):
 - `contato = scene["pes_chao"].data.found > 0`, um valor por pé (`comando.py:868`).

@@ -137,7 +137,7 @@ Notação: `02 §5.8` = documento 02, seção 5.8.
 | fração entregue | A velocidade filtrada da base sobre o comando, com constante `Comando.tau_fracao`. | `comando.py:855-859`; `knobs.py:136` |
 | relógio de marcha | A fase de 0,8 s que só anda com comando acima de `Comando.limiar_marcha`. | `comando.py:870-874`; `knobs.py:139-141` |
 | `g_marcha` | O acerto filtrado do relógio de marcha, em [0, 1]. Ele multiplica o rastreio. | `comando.py:870-872` |
-| regime (do freio) | Parado, andando ou correndo, pelo total do comando. Cada regime tem um teto de velocidade de junta. | `recompensas.py:917-929`; `knobs.py:309-329` |
+| regime (do freio) | Parado, andando ou correndo, pelo total do comando. Cada regime tem um teto de velocidade de junta. | `recompensas.py:924-936`; `knobs.py:309-329` |
 | cerca | Um termo de custo que vale 0 dentro de um limite de postura e cresce fora dele. | `recompensas.py:164-206` |
 | máscara | A seleção das tarefas em que um termo vale; fora delas o valor é 0. | `curriculo.py:93-100`; `recompensas.py:371-375` |
 | buffer `v3_*` | Um tensor por env que o env guarda (tarefa, fatia, alvo, pulsos, relógios). | `curriculo.py:39-91` |
