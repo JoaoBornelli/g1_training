@@ -706,10 +706,27 @@ class TestConjuntosDeAlvo(unittest.TestCase):
         env = types.SimpleNamespace(
             device="cpu", v3_tarefa=tarefa, v3_alvo_idx=self.ALVOS,
             scene={"nao_pes_chao": types.SimpleNamespace(data=types.SimpleNamespace(force=torch.zeros(n, 1, 3))),
+                   "pes_chao": types.SimpleNamespace(data=types.SimpleNamespace(force=torch.zeros(n, 2, 3))),
                    "auto_colisao": types.SimpleNamespace(data=types.SimpleNamespace(found=torch.zeros(n, 1))),
                    "caixa_robo": types.SimpleNamespace(data=types.SimpleNamespace(force=caixa))})
         r = recompensas.contato_fora(env, TODAS_TAREFAS)
         self.assertEqual(r.tolist(), [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0])
+
+    def test_o_pe_que_tropeca_soma_1_ao_contato_fora(self):
+        # T26: o pé esquerdo do env 0 bate (F = (5; 0; 0,5), horizontal > 4 × a vertical); o env 1 tem o pé apoiado com força
+        # lateral (F = (5; 0; 100)). Sem chão fora dos pés, sem autocolisão e sem a caixa
+        n = 2
+        pes = torch.zeros(n, 2, 3)
+        pes[0, 0] = torch.tensor([5.0, 0.0, 0.5])
+        pes[1, 0] = torch.tensor([5.0, 0.0, 100.0])
+        env = types.SimpleNamespace(
+            device="cpu", v3_tarefa=torch.full((n,), TAREFAS.index("PEGAR")), v3_alvo_idx=torch.zeros(n, dtype=torch.long),
+            scene={"nao_pes_chao": types.SimpleNamespace(data=types.SimpleNamespace(force=torch.zeros(n, 1, 3))),
+                   "pes_chao": types.SimpleNamespace(data=types.SimpleNamespace(force=pes)),
+                   "auto_colisao": types.SimpleNamespace(data=types.SimpleNamespace(found=torch.zeros(n, 1))),
+                   "caixa_robo": types.SimpleNamespace(data=types.SimpleNamespace(force=torch.zeros(n, 12, 3)))})
+        r = recompensas.contato_fora(env, TODAS_TAREFAS)
+        self.assertEqual(r.tolist(), [1.0, 0.0])
 
 
 if __name__ == "__main__":

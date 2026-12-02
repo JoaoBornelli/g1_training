@@ -211,12 +211,15 @@ def n_cerca_recuo(recuo, recuo_ik, lim) -> torch.Tensor:
     return torch.relu((recuo - recuo_ik).abs() - lim)
 
 
-def n_contato_fora(forca_N, colisoes, limiar_N) -> torch.Tensor:
-    """Contatos do robô fora dos pés com força > limiar, mais os corpos em autocolisão (S §9.2).
+def n_contato_fora(forca_N, colisoes, limiar_N, forca_pes, razao) -> torch.Tensor:
+    """Contatos do robô fora dos pés com força > limiar, os corpos em autocolisão (S §9.2) e os pés que tropeçam (T26).
 
-    forca_N (E,S): norma da força de cada contato com o chão; colisoes (E,): corpos em autocolisão.
+    forca_N (E,S): norma da força de cada contato com o chão; colisoes (E,): corpos em autocolisão; forca_pes (E,2,3) N:
+    a força líquida de cada pé no mundo. O pé tropeça com ‖F_xy‖ > razao·|F_z| e ‖F‖ > limiar: a ponta que bate no
+    espelho do degrau no balanço. Com a sola apoiada a força vertical domina e o pé não conta.
     """
-    return (forca_N > limiar_N).float().sum(-1) + colisoes.float()
+    tropeca = (forca_pes[..., :2].norm(dim=-1) > razao * forca_pes[..., 2].abs()) & (forca_pes.norm(dim=-1) > limiar_N)
+    return (forca_N > limiar_N).float().sum(-1) + colisoes.float() + tropeca.float().sum(-1)
 
 
 def n_terminacao(terminado, tempo_esgotado) -> torch.Tensor:
@@ -654,6 +657,8 @@ def vivo(env, tarefas):
 
 def altura_pe(env, tarefas):
     """Altura do pé sobre o terreno (PD-21) e a velocidade horizontal dos tornozelos. ANDAR e CARREGAR.
+    A altura é a folga do tornozelo sobre o terreno mais alto sob a sola e até `adiante_pe` à frente da ponta (T26): diante
+    de um degrau de subida o alvo vale sobre o degrau de cima, e a folga fica negativa com o tornozelo abaixo dele.
     F9 P4: zero com o comando do twist zero (o ANDAR parado final pagava 1,0/s com os pés parados).
     """
     robo = env.scene["robot"]
@@ -827,11 +832,11 @@ def cerca_recuo(env, tarefas):
 
 
 def contato_fora(env, tarefas):
-    """Contatos do robô com o chão fora dos pés (> 1 N), corpos em autocolisão (S §9.2) e, fora da janela da pega
+    """Contatos do robô com o chão fora dos pés (> 1 N), corpos em autocolisão (S §9.2), pés que tropeçam (T26) e, fora da janela da pega
     (P1 a B2 e o CARREGAR), contatos do robô com a caixa (E4). Todas as tarefas."""
     forca = env.scene["nao_pes_chao"].data.force.norm(dim=-1)  # (E,1)
     colisoes = (env.scene["auto_colisao"].data.found > 0).sum(-1)
-    base = n_contato_fora(forca, colisoes, R.contato_fora_N)
+    base = n_contato_fora(forca, colisoes, R.contato_fora_N, env.scene["pes_chao"].data.force, R.tropeco_razao)  # (E,2,3) no mundo
     caixa = (env.scene["caixa_robo"].data.force.norm(dim=-1) > R.contato_fora_N).float().sum(-1)  # (E,12) slots
     janela = _em(env.v3_alvo_idx, _JANELA_PEGA) | (env.v3_tarefa == TAREFAS.index("CARREGAR"))
     return _fim(env, tarefas, base + torch.where(janela, torch.zeros_like(caixa), caixa))

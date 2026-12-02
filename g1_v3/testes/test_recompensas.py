@@ -81,6 +81,32 @@ class TestPasso(unittest.TestCase):
         self.assertAlmostEqual(f((True, True), borda, acerto)[0], 20 / 21, places=6)
 
 
+class TestContatoForaTropeco(unittest.TestCase):
+    """T26: o pé que tropeça (‖F_xy‖ > razão·|F_z| e ‖F‖ > limiar) soma 1 ao `contato_fora`."""
+
+    def conta(self, f_e, f_d, forca_N=None, colisoes=None):
+        forca_N = torch.zeros(1, 1) if forca_N is None else forca_N
+        colisoes = torch.zeros(1) if colisoes is None else colisoes
+        pes = torch.tensor([[f_e, f_d]], dtype=F)
+        return recompensas.n_contato_fora(forca_N, colisoes, R.contato_fora_N, pes, R.tropeco_razao).tolist()
+
+    def test_pe_no_ar_batendo_conta_1(self):
+        self.assertEqual(self.conta((5.0, 0.0, 0.5), (0.0, 0.0, 0.0)), [1.0])
+
+    def test_pe_apoiado_com_forca_lateral_nao_conta(self):
+        self.assertEqual(self.conta((5.0, 0.0, 100.0), (0.0, 0.0, 0.0)), [0.0])
+
+    def test_forca_abaixo_do_limiar_nao_conta(self):
+        self.assertEqual(self.conta((0.5, 0.0, 0.0), (0.0, 0.0, 0.0)), [0.0])
+
+    def test_os_dois_pes_tropecando_contam_2(self):
+        self.assertEqual(self.conta((5.0, 0.0, 0.5), (0.0, 6.0, 0.5)), [2.0])
+
+    def test_soma_ao_valor_de_hoje(self):
+        r = self.conta((5.0, 0.0, 0.5), (0.0, 0.0, 0.0), forca_N=torch.tensor([[3.0]]), colisoes=torch.tensor([2]))
+        self.assertEqual(r, [4.0])
+
+
 class TestVivo(unittest.TestCase):
     def test_zera_com_caixa_perdida(self):
         self.assertEqual(recompensas.n_vivo(torch.tensor([True, False])).tolist(), [0.0, 1.0])

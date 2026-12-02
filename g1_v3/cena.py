@@ -329,18 +329,28 @@ class PadraoMid360Cfg:
 
 @dataclass
 class PadraoSolaCfg(GridPatternCfg):
-    """Grade 7 × 3 de raios dentro da sola, com a origem `alto` acima da face de baixo da sola e a direção −z do frame.
+    """Grade de raios de um pé, com a origem `alto` acima do plano do frame e a direção −z do frame. Serve a duas grades.
 
-    O frame é o site do pé, no centro da sola e 2 mm abaixo da face de baixo (no `ankle_roll_link` o site fica em
-    z = −0,037 e as cápsulas de raio 0,01 em z = −0,025). Com o sensor em `ray_alignment="base"`, os raios seguem a
-    orientação da sola, e a distância de um raio menos `alto` é a folga da sola ao terreno, na direção da sola.
+    `sola` (21 raios, 7 × 3): o frame é o site do pé, no centro da sola e 2 mm abaixo da face de baixo (no
+    `ankle_roll_link` o site fica em z = −0,037 e as cápsulas de raio 0,01 em z = −0,025). `alto` é a altura da origem
+    acima da face de baixo; com o sensor em `ray_alignment="base"`, os raios seguem a orientação da sola, e a distância
+    de um raio menos `alto` é a folga da sola ao terreno, na direção da sola. `adiante` = 0.
+
+    `altura_pes`: o frame é o `ankle_roll_link`; a grade cobre a sola e `adiante_pe` à frente da ponta (T26), e o `heights`
+    é a folga do tornozelo sobre o terreno mais alto da grade. `alto` é a altura da origem acima do tornozelo (acima de
+    qualquer degrau). `adiante` desloca a grade em x: a sola vai de −0,064 a +0,142 no frame do tornozelo e a grade, que
+    nasce centrada, sobe para cobri-la mais a frente.
+
+    `adiante` (m) soma ao x de todas as origens; com 0 a grade é a de sempre. Os pontos em z saem 0,002 + `alto`.
     """
     size: tuple[float, float] = (0.19, 0.19 / 3)  # x de −0,095 a +0,095 (sola de −0,104 a +0,102); y de −0,032 a +0,032 (meia largura 0,037)
     resolution: float = 0.095 / 3
     alto: float = field(kw_only=True)
+    adiante: float = 0.0
 
     def generate_rays(self, mj_model, device: str) -> tuple[torch.Tensor, torch.Tensor]:
         offsets, dirs = super().generate_rays(mj_model, device)
+        offsets[:, 0] += self.adiante
         offsets[:, 2] = 0.002 + self.alto
         return offsets, dirs
 
@@ -407,8 +417,15 @@ def sensores(k: Knobs = ATIVO) -> tuple:
                            track_air_time=True)
 
     # Alturas (PD-21, S §8.2): o pé pela origem do link (L7); a pelve, os joelhos e a caixa.
-    altura_pes = _altura("altura_pes", tuple(ObjRef(type="body", name=n, entity=robo) for n in (
-        "left_ankle_roll_link", "right_ankle_roll_link")), 0.03, 6)
+    # T26: o pé olha a sola (x de −0,064 a +0,142 no frame do tornozelo, `cantos_sola` de dados/referencias.npz) e
+    # `adiante_pe` à frente da ponta; |y| ≤ 0,03, grade de 3 cm. Origem 0,502 m acima do tornozelo (teto do degrau: 0,20 m).
+    # O tamanho em x é o trecho; `adiante` leva o centro dele de 0 para o meio do trecho.
+    x_ini, x_fim = -0.064, 0.142 + k.recompensa.adiante_pe
+    altura_pes = TerrainHeightSensorCfg(
+        name="altura_pes", frame=tuple(ObjRef(type="body", name=n, entity=robo) for n in (
+            "left_ankle_roll_link", "right_ankle_roll_link")),
+        pattern=PadraoSolaCfg(size=(x_fim - x_ini, 0.06), resolution=0.03, alto=0.5, adiante=(x_ini + x_fim) / 2),
+        ray_alignment="yaw", include_geom_groups=(0,))
     altura_pelve = _altura("altura_pelve", (ObjRef(type="body", name="pelvis", entity=robo),), 0.05, 4)
     altura_joelhos = _altura("altura_joelhos", tuple(ObjRef(type="body", name=n, entity=robo) for n in (
         "left_knee_link", "right_knee_link")), 0.03, 4)

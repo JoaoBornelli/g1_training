@@ -114,6 +114,34 @@ class TestCena(unittest.TestCase):
         self.assertTrue(((offsets[:, 0] > -0.104) & (offsets[:, 0] < 0.102) & (offsets[:, 1].abs() < 0.037)).all())
         self.assertTrue(torch.allclose(dirs, torch.tensor([0.0, 0.0, -1.0]).expand(21, 3)))
 
+    def test_padrao_sola_soma_adiante_ao_x_e_deixa_o_resto(self):
+        # T26: com adiante = 0 os offsets são os do `sola`; com adiante = d só o x soma d
+        base, _ = cena.PadraoSolaCfg(alto=0.05).generate_rays(None, "cpu")
+        com, _ = cena.PadraoSolaCfg(alto=0.05, adiante=0.1).generate_rays(None, "cpu")
+        self.assertTrue(torch.allclose(com[:, 0], base[:, 0] + 0.1))
+        self.assertTrue(torch.equal(com[:, 1:], base[:, 1:]))
+        self.assertEqual(base.shape[0], 21)
+        self.assertAlmostEqual(float(base[:, 0].min()), -0.095, places=5)
+
+    def test_altura_pes_cobre_a_sola_e_adiante_pe_a_frente_da_ponta(self):
+        # T26: os dois tornozelos, raios só no terreno, em x de −0,064 (calcanhar) a 0,142 + adiante_pe (ponta + adiante),
+        # |y| ≤ 0,03, a resolução de 3 cm, origem 0,502 m acima do tornozelo
+        sensor = next(s for s in cena.sensores(ATIVO) if s.name == "altura_pes")
+        self.assertEqual([f.name for f in sensor.frame], ["left_ankle_roll_link", "right_ankle_roll_link"])
+        self.assertEqual(sensor.ray_alignment, "yaw")
+        self.assertEqual(sensor.include_geom_groups, (0,))
+        self.assertEqual(sensor.reduction, "min")
+        offsets, dirs = sensor.pattern.generate_rays(None, "cpu")
+        ponta = 0.142 + ATIVO.recompensa.adiante_pe
+        self.assertAlmostEqual(float(offsets[:, 0].min()), -0.064, delta=0.03)
+        self.assertAlmostEqual(float(offsets[:, 0].max()), ponta, delta=0.03)
+        self.assertAlmostEqual(float(offsets[:, 1].min()), -0.03, delta=0.005)
+        self.assertAlmostEqual(float(offsets[:, 1].max()), 0.03, delta=0.005)
+        self.assertTrue(torch.allclose(offsets[:, 2], torch.full_like(offsets[:, 2], 0.502)))
+        self.assertTrue(torch.allclose(dirs, torch.tensor([0.0, 0.0, -1.0]).expand_as(dirs)))
+        grade = torch.unique(offsets[:, 0]).diff()
+        self.assertTrue((grade <= 0.03 + 1e-4).all())
+
     def test_caixa_faces_guarda_as_doze_mais_fortes(self):
         # P12 (30/10): "none" corta os contatos acima das 12 fatias sem critério; "maxforce" guarda as mais fortes.
         sensor = next(s for s in cena.sensores(ATIVO) if s.name == "caixa_faces")

@@ -251,6 +251,7 @@ class Recompensa:  # S §9.1–9.4, §10, §11.4, §19; PD-45, PD-49
     vivo: float = 1.0  # S §9.2: peso do "vivo" (zero depois da caixa perdida); 11/11: era 0,15, a recompensa do início paga ficar de pé (§1)
     altura_pe: float = 1.0  # S §9.2: peso da altura do pé; foot_clearance_reward (unitree_rl_lab)
     alvo_pe: float = 0.12  # S §9.2: altura alvo do pé (m); foot_clearance_reward. 27/11, T20 §11.2: 0,10 → 0,12; o sensor mede o tornozelo, a 3,5 cm do chão no apoio
+    adiante_pe: float = 0.10  # 02/12, T26: m; o sensor `altura_pes` olha isto à frente da ponta do pé, para o alvo valer sobre o degrau de cima (sem isso a ponta bate no espelho e o termo paga ~6 % com a sola a 17 cm)
     std_pe: float = 0.0025  # S §9.2: divide o erro AO QUADRADO, então é σ² (m²): σ = 5 cm. 25/11, T17: era 0,05 (σ ≈ 22 cm), e o pé a 5 cm pagava 0,96 contra 1,0 a 10 cm; a política tirava o pé do chão jogando o tronco para o lado, de perna reta (model_1900: roll 14° contra 6°, joelho no balanço 19–25° contra 71–74° do model_14000)
     tanh_pe: float = 2.0  # S §9.2: escala tanh da altura do pé; foot_clearance_reward
     escorrego: float = -0.2  # S §9.2: peso do escorregão do pé (receita da Unitree)
@@ -302,6 +303,7 @@ class Recompensa:  # S §9.1–9.4, §10, §11.4, §19; PD-45, PD-49
     tau_par: float = 50.0  # PD-45: limite do torque somado dos pares
     contato_fora: float = -1.0  # S §9.2: peso do contato fora dos pés
     contato_fora_N: float = 1.0  # S §9.2: força do contato fora dos pés (N)
+    tropeco_razao: float = 4.0  # 02/12, T26: o pé tropeça com a força horizontal acima disto × a vertical (critério do `feet_stumble` do Isaac Lab); conta no `contato_fora`
     contato_laje: float = -2.0  # S §9.2: peso do contato com a laje; g1_limpo/knobs.py Contato
     laje_joelho_N: tuple = (50.0, 10.0)  # S §9.2, §6.9: força (N) abaixo da qual a multa é zero; (início; refino); g1_limpo/knobs.py Contato
     laje_saturacao_N: float = 100.0  # S §9.2: força em que a multa satura; g1_limpo/knobs.py Contato

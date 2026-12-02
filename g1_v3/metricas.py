@@ -102,7 +102,8 @@ def tempo_de_voo(env, sensor_name: str = PES_CHAO) -> torch.Tensor:
 
 
 class pico_de_altura:
-    """Altura de pico do pé no balanço, medida NO POUSO.
+    """Altura de pico do pé no balanço, medida NO POUSO. A altura é a do sensor `altura_pes`: a folga do tornozelo sobre o
+    terreno mais alto sob a sola e até `adiante_pe` à frente da ponta (T26); com um degrau à frente ela fica negativa.
 
     ⚠ Buffer PRÓPRIO, independente do da recompensa: se lesse o buffer do termo de recompensa,
     desligar o peso dele congelaria a métrica.
