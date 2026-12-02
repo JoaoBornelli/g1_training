@@ -11,7 +11,7 @@ import unittest
 import torch
 
 from g1_v3 import potencial, recompensas
-from g1_v3.knobs import ATIVO, JUNTAS, caminho
+from g1_v3.knobs import ATIVO, JUNTAS, TAREFAS, caminho
 
 R = ATIVO.recompensa
 DEV = "cpu"
@@ -285,6 +285,58 @@ class TestRastreioUnitree(unittest.TestCase):
         env = self._env((0.5, 0.0, 0.0), (0.2, 0.0), 0.0, v_filt=(0.5, 0.0, 0.0))
         esperado = (math.exp(-0.09 / 0.25) - math.exp(-1)) / (1 - math.exp(-1))
         self.assertAlmostEqual(float(recompensas._rastreio(env, True, normalizado=True)[0]), esperado, places=5)
+
+
+class TestTroncoEGiroDoTronco(unittest.TestCase):
+    """`tronco_plano` e `giro_xy` somam a parcela do `torso_link` à da pelve. Env falso com o corpo do tronco na posição 0."""
+    ANDAR_CARREGAR = ("ANDAR", "CARREGAR")
+    TODAS = ("ANDAR", "PEGAR", "CARREGAR", "BOTAR")
+
+    def _env(self, g_pelve, quat_tronco, ang_tronco_w, ang_pelve_b=(0.0, 0.0, 0.0)):
+        robo = types.SimpleNamespace(
+            data=types.SimpleNamespace(projected_gravity_b=t(*g_pelve).reshape(1, 3),
+                                       body_link_quat_w=t(*quat_tronco).reshape(1, 1, 4),
+                                       body_link_ang_vel_w=t(*ang_tronco_w).reshape(1, 1, 3),
+                                       root_link_ang_vel_b=t(*ang_pelve_b).reshape(1, 3)),
+            find_bodies=lambda nomes, preserve_order=False: ([0], None))
+        return types.SimpleNamespace(device="cpu", num_envs=1, v3_tarefa=torch.tensor([TAREFAS.index("ANDAR")]),
+                                     v3_cur=types.SimpleNamespace(restricao=lambda: 1.0), scene={"robot": robo})
+
+    @staticmethod
+    def _roll(graus):
+        a = math.radians(graus) / 2
+        return (math.cos(a), math.sin(a), 0.0, 0.0)
+
+    @staticmethod
+    def _pitch(graus):
+        a = math.radians(graus) / 2
+        return (math.cos(a), 0.0, math.sin(a), 0.0)
+
+    def test_tronco_plano_com_tronco_10_graus_e_pelve_nivelada_vale_sin2_10(self):
+        env = self._env((0.0, 0.0, -1.0), self._roll(10.0), (0.0, 0.0, 0.0))
+        out = recompensas.tronco_plano(env, self.ANDAR_CARREGAR)
+        self.assertAlmostEqual(float(out[0]), math.sin(math.radians(10.0)) ** 2, places=5)
+
+    def test_tronco_plano_soma_pelve_e_tronco(self):
+        g_pelve = (0.0, math.sin(math.radians(5.0)), -math.cos(math.radians(5.0)))
+        env = self._env(g_pelve, self._roll(10.0), (0.0, 0.0, 0.0))
+        out = recompensas.tronco_plano(env, self.ANDAR_CARREGAR)
+        self.assertAlmostEqual(float(out[0]), math.sin(math.radians(5.0)) ** 2 + math.sin(math.radians(10.0)) ** 2, places=5)
+
+    def test_giro_xy_tronco_girando_em_x_vale_1(self):
+        env = self._env((0.0, 0.0, -1.0), self._roll(0.0), (1.0, 0.0, 0.0))
+        self.assertAlmostEqual(float(recompensas.giro_xy(env, self.TODAS)[0]), 1.0, places=5)
+
+    def test_giro_xy_tronco_girando_em_z_vale_0(self):
+        env = self._env((0.0, 0.0, -1.0), self._roll(0.0), (0.0, 0.0, 1.0))
+        self.assertAlmostEqual(float(recompensas.giro_xy(env, self.TODAS)[0]), 0.0, places=5)
+
+    def test_giro_xy_do_tronco_vai_para_o_frame_dele(self):
+        # Tronco deitado de lado (pitch 90°): o giro de z do mundo é o x do tronco; o giro de x do mundo é o z do tronco.
+        env = self._env((0.0, 0.0, -1.0), self._pitch(90.0), (0.0, 0.0, 1.0))
+        self.assertAlmostEqual(float(recompensas.giro_xy(env, self.TODAS)[0]), 1.0, places=5)
+        env = self._env((0.0, 0.0, -1.0), self._pitch(90.0), (1.0, 0.0, 0.0))
+        self.assertAlmostEqual(float(recompensas.giro_xy(env, self.TODAS)[0]), 0.0, places=5)
 
 
 if __name__ == "__main__":

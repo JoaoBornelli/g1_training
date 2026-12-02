@@ -684,8 +684,11 @@ def vz(env, tarefas):
 
 
 def giro_xy(env, tarefas):
-    """ω_x² + ω_y² da base, no frame da base. Todas as tarefas."""
-    return _fim(env, tarefas, n_giro_xy(env.scene["robot"].data.root_link_ang_vel_b[:, :2])) * por_restricao(env, R.estilo_inicio)
+    """ω_x² + ω_y² da base, no frame da base, mais o do `torso_link`, no frame dele (a cintura também gira). Todas as tarefas."""
+    robo = env.scene["robot"]
+    q = robo.data.body_link_quat_w[:, robo.find_bodies(("torso_link",))[0]][:, 0]
+    w_tronco = quat_apply_inverse(q, robo.data.body_link_ang_vel_w[:, robo.find_bodies(("torso_link",))[0]][:, 0])
+    return _fim(env, tarefas, n_giro_xy(robo.data.root_link_ang_vel_b[:, :2]) + n_giro_xy(w_tronco[:, :2])) * por_restricao(env, R.estilo_inicio)
 
 
 def vel_junta(env, tarefas):
@@ -740,8 +743,12 @@ def desvio_quadril(env, tarefas):
 
 
 def tronco_plano(env, tarefas):
-    """Tronco plano: gravidade projetada no plano da base (mjlab `flat_orientation_l2`). ANDAR e CARREGAR."""
-    return _fim(env, tarefas, n_tronco_plano(env.scene["robot"].data.projected_gravity_b[:, :2]))
+    """Tronco plano: gravidade projetada no plano da base mais a do `torso_link`, com o mesmo peso (mjlab
+    `flat_orientation_l2`; a cintura também conta). ANDAR e CARREGAR."""
+    robo = env.scene["robot"]
+    q = robo.data.body_link_quat_w[:, robo.find_bodies(("torso_link",))[0]][:, 0]
+    g_tronco = quat_apply_inverse(q, torch.tensor([0.0, 0.0, -1.0], device=q.device).expand(q.shape[0], 3))
+    return _fim(env, tarefas, n_tronco_plano(robo.data.projected_gravity_b[:, :2]) + n_tronco_plano(g_tronco[:, :2]))
 
 
 def altura_base(env, tarefas):
