@@ -92,7 +92,7 @@ class PhiDoB1(unittest.TestCase):
 class F9PortaoDoTronco(unittest.TestCase):
     """F9 P2 / R1: o desvio do tronco que entra no portão é de um lado só, relu(incl − IK) (S §8.2); no B3 vale 1."""
 
-    def _portoes(self, indice, tronco_graus, ik_graus, forca_N=0.0, massa=1.0, apoio_N=0.0, vel_caixa=0.0):
+    def _portoes(self, indice, tronco_graus, ik_graus, forca_N=0.0, massa=1.0, apoio_N=0.0, vel_caixa=0.0, quat_caixa=None):
         """Portões que `_phi_env` monta, com o tronco e a referência do tronco dados; o resto do env em repouso.
         `forca_N`: força normal de cada palma nas faces ±y da caixa (sensor `caixa_faces`, 12 fatias). `vel_caixa`: a caixa
         anda a essa velocidade em x (m/s); a chave `excesso_v` devolve o `excesso_v` que `_phi_env` passou à distância."""
@@ -105,7 +105,8 @@ class F9PortaoDoTronco(unittest.TestCase):
                                        site_pos_w=torch.zeros(1, 2, 3)),
             find_sites=lambda nomes: ([0, 1], None))
         caixa = types.SimpleNamespace(data=types.SimpleNamespace(
-            root_link_pos_w=torch.zeros(1, 3), root_link_quat_w=quat, root_link_lin_vel_w=torch.tensor([[vel_caixa, 0.0, 0.0]])))
+            root_link_pos_w=torch.zeros(1, 3), root_link_quat_w=quat if quat_caixa is None else quat_caixa,
+            root_link_lin_vel_w=torch.tensor([[vel_caixa, 0.0, 0.0]])))
         normal, achado = torch.zeros(1, 12, 3), torch.zeros(1, 12)
         normal[0, 0, 1], normal[0, 1, 1], achado[0, :2] = 1.0, -1.0, 1.0  # fatia 0: face +y; fatia 1: face −y
         cena = Cena(robot=robo, box=caixa, altura_pelve=types.SimpleNamespace(
@@ -116,6 +117,7 @@ class F9PortaoDoTronco(unittest.TestCase):
             device="cpu", scene=cena, v3_meia=t(0.1), v3_topo_destino=t(0.0), v3_degrau=t(0, torch.long),
             v3_caixa_pega_w=torch.zeros(1, 3), v3_perdeu=torch.zeros(1, dtype=torch.bool),
             v3_ponto_apoio=torch.zeros(1, 3), v3_alvo_idx=t(indice, torch.long), v3_sigma=t(0.3),
+            v3_cima_caixa_b=torch.tensor([[0.0, 0.0, 1.0]]),
             v3_ref=types.SimpleNamespace(palmas_de_pe_b=torch.zeros(2, 3)), v3_massa=t(massa), sim=types.SimpleNamespace(mj_model=types.SimpleNamespace(
                 opt=types.SimpleNamespace(gravity=(0.0, 0.0, -9.81)))))
         ref_do = torch.zeros(1, 8)
@@ -138,6 +140,14 @@ class F9PortaoDoTronco(unittest.TestCase):
             _, conquistas = recompensas._phi_env(env, env.v3_alvo_idx, env.v3_sigma)
         return {**espiado["g"], "pega": conquistas[:, 1], "palmas": conquistas[:, 0], "peso": conquistas[:, 2],
                 "excesso_v": dist.call_args.args[8]}  # posição 8: depois de `deficit_apoio`
+
+    def test_caixa_tombada_90_com_cima_z_zera_o_portao_de_inclinacao(self):
+        # T27: no P3 a caixa tombada 90° em x (face de cima capturada = z da caixa) zera o portão; de pé vale 1. Falha se
+        # `_phi_env` não passa o `v3_cima_caixa_b`: a conta antiga dava 0° para o cubo tombado e o portão 1
+        meio = math.sqrt(0.5)
+        tombada = torch.tensor([[meio, meio, 0.0, 0.0]])
+        self.assertEqual(self._portoes(P3, 0.0, 0.0, quat_caixa=tombada)["incl"].item(), 0.0)
+        self.assertEqual(self._portoes(P3, 0.0, 0.0)["incl"].item(), 1.0)
 
     def test_phi_passa_o_excesso_de_velocidade_da_caixa_a_distancia(self):
         # 02/12, T24: excesso_v = relu(‖v_caixa‖ − v_parada). Com a caixa a v_parada + 0,10 m/s o excesso é 0,10; abaixo de

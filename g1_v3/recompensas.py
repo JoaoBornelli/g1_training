@@ -581,7 +581,7 @@ def _phi_env(env, indice, sigma):
     conquistas = torch.stack([1 - torch.tanh(d_faces / (K.largura_tanh * R.sigma_palmas)), maos, peso_nas_maos * maos], dim=-1)
     portoes = portoes_do_alvo(
         indice, (xy - env.v3_caixa_pega_w[:, :2]).norm(dim=-1), desloc_apoio,
-        torch.rad2deg(alvos.inclinacao_da_caixa(quat)), incl_lim(env), torch.ones_like(maos),
+        torch.rad2deg(alvos.inclinacao_da_caixa(quat, env.v3_cima_caixa_b)), incl_lim(env), torch.ones_like(maos),
         torch.relu(incl_torso(env) - torch.rad2deg(ref_do[:, 7])), (rec - _recuo_ref(env, indice)).abs(),
         torch.relu(K.faixa_com - margem_com(com, cantos)), dois, a, K)
     return phi_do_alvo(indice, d, sigma, fator, portoes), conquistas
@@ -600,7 +600,7 @@ def _qualidade(env):
     terreno = env.v3_celula == env.v3_cur.id_celula("CARREGAR", "terreno")
     alvo = torch.where(terreno[:, None], pelve_tb, alvo_da_caixa_w(env, torch.full_like(env.v3_alvo_idx, _P3)))
     d = (caixa.data.root_link_pos_w - alvo).norm(dim=-1)
-    incl = torch.rad2deg(alvos.inclinacao_da_caixa(caixa.data.root_link_quat_w))
+    incl = torch.rad2deg(alvos.inclinacao_da_caixa(caixa.data.root_link_quat_w, env.v3_cima_caixa_b))
     # 20/11, T13: a qualidade lê o `tol_transporte_p3` efetivo da zona (`env.v3_alvos`): "a caixa no lugar de transporte" é uma medida só
     return n_qualidade(d, incl, incl_lim(env), _contato_palmas(env), env.v3_alvos), d
 

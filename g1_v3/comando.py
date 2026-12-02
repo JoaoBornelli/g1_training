@@ -328,7 +328,7 @@ class CadeiaCmd(CommandTerm):
             h=h, pelve=d.root_link_pos_w[:, 2] - z_pe_min(self.robot, env.v3_ref),
             base_p=d.root_link_pos_w, base_q=d.root_link_quat_w, caixa_p=caixa_p, palmas_w=palmas_w,
             palmas_c=torch.einsum("eji,ekj->eki", R, palmas_w - caixa_p[:, None]),
-            incl_graus=torch.rad2deg(alvos.inclinacao_da_caixa(caixa_q)),
+            incl_graus=torch.rad2deg(alvos.inclinacao_da_caixa(caixa_q, env.v3_cima_caixa_b)),
             contatos=torch.cat([env.scene["palma_E"].data.found, env.scene["palma_D"].data.found], -1) > 0,
             apoio=env.scene["apoio_caixa"].data.found.amax(-1) > 0,
             sobre=(quat_apply_inverse(laje.root_link_quat_w, caixa_p - laje.root_link_pos_w)[:, :2].abs()
@@ -389,6 +389,8 @@ class CadeiaCmd(CommandTerm):
         env.v3_h[ids], env.v3_phi_melhor[ids] = 1.0, 0.0  # 13/11, M5: a renda da etapa recomeça
         env.v3_relogio_alvo[ids] = 0.0
         env.v3_caixa_pega_w[ids] = pos
+        # a face de cima da caixa agora, no frame da caixa (quatérnio verdadeiro); vale até o fim do episódio
+        env.v3_cima_caixa_b[ids] = alvos._matriz_do_quat(env.scene["box"].data.root_link_quat_w[ids])[:, 2, :]
         env.v3_alvo_w[ids] = pos
         env.v3_sigma[ids] = self._sigma(m, torch.full_like(env.v3_alvo_idx, P0))[ids]
 
@@ -657,6 +659,7 @@ class CadeiaCmd(CommandTerm):
         env.v3_phi[env_ids] = -1.0  # sem alvo no início do episódio: sentinela das métricas `phi_<alvo>`
         env.v3_h[env_ids], env.v3_phi_melhor[env_ids] = 1.0, 0.0  # 13/11, M5
         env.v3_v_chegada[env_ids] = -1.0
+        env.v3_cima_caixa_b[env_ids] = env.v3_cima_caixa_b.new_tensor([0.0, 0.0, 1.0])  # sem PEGAR: o z da caixa
         fat = env.v3_fatia[env_ids]
         self._abre_trecho(env_ids, self.tab.inicio.to(fat.device)[fat])  # o reset não mede: o BOTAR nunca abre aqui (M6)
 
@@ -754,7 +757,7 @@ class TwistV3(UniformVelocityCommand):
     def _mede_incl(self) -> None:
         # G3 (§6.3 "Fase G"): a inclinação máxima da caixa no segmento corrente, em graus. Mesma conta da cadeia (`_mede`).
         env = self._env
-        graus = torch.rad2deg(alvos.inclinacao_da_caixa(env.scene["box"].data.root_link_quat_w))
+        graus = torch.rad2deg(alvos.inclinacao_da_caixa(env.scene["box"].data.root_link_quat_w, env.v3_cima_caixa_b))
         env.v3_incl_max_seg[:] = torch.maximum(env.v3_incl_max_seg, graus)
 
     def _fecha(self, ids, falha) -> None:

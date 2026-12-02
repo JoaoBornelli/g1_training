@@ -31,7 +31,7 @@ Um evento é uma função que o gerente de eventos do mjlab chama num momento fi
 
 Ordem completa do `_reset_idx` (`mjlab/envs/manager_based_rl_env.py:553-591`):
 
-1. `curriculum_manager.compute` (aqui roda o termo `v3`, `curriculo.py:103`).
+1. `curriculum_manager.compute` (aqui roda o termo `v3`, `curriculo.py:106`).
 2. `sim.reset` e `scene.reset`.
 3. Eventos de `reset`, na ordem do cfg.
 4. Reset dos gerentes de observação, ação, recompensa, métrica, currículo, **comando**, evento e terminação.
@@ -112,7 +112,7 @@ Cada peça abaixo é usada pelo nome nas seções seguintes.
 | Restrição | O menor valor de `nível / nível máximo` entre as quatro tarefas. | `balanceador.py:347-350` |
 | Trava | Um booleano do `dr()` que só liga e nunca desliga. Três travas: `portao0`, `vies`, `subida` (Seção 11.1). | `balanceador.py:103-105`, `:199-204` |
 | `dr()` | O dicionário que o `Curriculo` devolve com o estado atual da randomização. Os eventos de reset e de passo o leem a cada chamada. | `balanceador.py:360-391` |
-| Iteração | Uma iteração são `Balanceador.passos_por_iteracao` = 24 passos de env (`knobs.py:408`; `tarefa.py:49`). O termo `v3` fecha a iteração do balanceador quando `common_step_counter // 24` muda. | `curriculo.py:119-122`; `balanceador.py:155-197` |
+| Iteração | Uma iteração são `Balanceador.passos_por_iteracao` = 24 passos de env (`knobs.py:408`; `tarefa.py:49`). O termo `v3` fecha a iteração do balanceador quando `common_step_counter // 24` muda. | `curriculo.py:122-125`; `balanceador.py:155-197` |
 | Fecho da iteração | Atualiza as notas, as zonas, o refino, as aberturas de célula e de fatia, a rampa da fatia, os níveis e as travas, nessa ordem. | `balanceador.py:155-197` |
 
 O termo `v3` roda no começo de cada `_reset_idx`, portanto antes dos eventos de reset. Todo sorteio de reset lê o `dr()` do fecho mais recente.
@@ -135,9 +135,9 @@ Passo a passo:
 | 3 | `terreno_ep` (episódio de terreno, sim ou não) | Bernoulli: `u < p`, com `u` uniforme em [0; 1) e `p` descrito na Seção 4.3. | `eventos.py:165-167` |
 | 4 | `terrain_levels`, `terrain_types`, `scene.env_origins` | Coluna e linha da Seção 4.4. | `eventos.py:168-175` |
 
-O evento não escreve `v3_celula` (`eventos.py:136`). O escritor de `v3_celula` é o comando (`comando.py:898-926`, Seção 4.5).
+O evento não escreve `v3_celula` (`eventos.py:136`). O escritor de `v3_celula` é o comando (`comando.py:901-929`, Seção 4.5).
 
-O passo 2 zera a marca do último empurrão. O comando usa essa marca como âncora de tempo (`comando.py:221`, `:835`).
+O passo 2 zera a marca do último empurrão. O comando usa essa marca como âncora de tempo (`comando.py:221`, `:838`).
 
 ### 4.2 Pesos das fatias (`Curriculo.fracoes_fatias`, `balanceador.py:284-295`)
 
@@ -223,9 +223,9 @@ No começo da vida do env (construção), a entidade de terreno já atribui a ca
 
 ### 4.5 Como o comando usa o resultado
 
-- O comando lê `terrain_types[ids] != 0` como "episódio de terreno" e põe a célula `terreno` da tarefa em `v3_celula` (`comando.py:911-916`).
-- Fora do episódio de terreno, o comando sorteia a célula entre as abertas, sem a `terreno` (`sem_tipo="terreno"`, `comando.py:918-919`; `balanceador.py:308-318`).
-- O comando só sorteia velocidade para ANDAR na fatia ANDAR e CARREGAR na fatia B (`comando.py:906`).
+- O comando lê `terrain_types[ids] != 0` como "episódio de terreno" e põe a célula `terreno` da tarefa em `v3_celula` (`comando.py:914-919`).
+- Fora do episódio de terreno, o comando sorteia a célula entre as abertas, sem a `terreno` (`sem_tipo="terreno"`, `comando.py:921-922`; `balanceador.py:308-318`).
+- O comando só sorteia velocidade para ANDAR na fatia ANDAR e CARREGAR na fatia B (`comando.py:909`).
 
 ---
 
@@ -235,7 +235,7 @@ O `sorteia_fatia` registra o episódio de ANDAR em terreno que acabou. Os dois v
 
 **O que conta** (`eventos.py:143-160`). O registro roda antes de a fatia e o terreno novos sobrescreverem os do env. Para cada env que reseta:
 - `d` = distância xy entre `twist.pose_ult` e `scene.env_origins`, a origem da célula do episódio que acabou (`eventos.py:153-154`).
-- `pedido` = `soma_cmd_marcha` × `step_dt`. A soma acumula `‖cmd_xy‖` nos passos com comando linear ativo (`comando.py:848`; `eventos.py:155`). É a distância que o comando pediu no episódio.
+- `pedido` = `soma_cmd_marcha` × `step_dt`. A soma acumula `‖cmd_xy‖` nos passos com comando linear ativo (`comando.py:851`; `eventos.py:155`). É a distância que o comando pediu no episódio.
 - Visita: três condições juntas. A fatia anterior é ANDAR e a coluna anterior é ≠ 0 (não é o plano); o episódio teve passos (`episode_length_buf` > 0); e `pedido` ≥ `Terreno.dist_travessia` = 3,5 m, ou `terminated`, ou `d` > 3,5 m (`eventos.py:156-157`; `knobs.py:448`).
 - Travessia: visita com `d` > 3,5 m (`eventos.py:158`).
 - `terminated` não inclui o `time_out`. Um episódio que acaba por tempo, sem passar de 3,5 m e sem pedir 3,5 m, não é visita.
@@ -260,12 +260,12 @@ O env 0 mostra o caso do deslocamento de partida: o pedido fica abaixo de 3,5 m,
 **A ordem de leitura da posição.** O término e o registro leem o mesmo buffer, o `twist.pose_ult`. Ordem dentro de um passo do env (`mjlab/envs/manager_based_rl_env.py:430-456`):
 1. Física, depois `episode_length_buf` += 1.
 2. Terminações: `fim_da_cadeia` lê `pose_ult` e `env_origins`. O `pose_ult` ainda é o gravado no `compute` do passo anterior, a pose do fim do passo N − 1 (`terminacoes.py:69-72`; `mjlab/envs/manager_based_rl_env.py:436`). A guarda `episode_length_buf` > 2 vale só para a travessia (`terminacoes.py:71`).
-3. Reset dos envs terminados: o evento `fatia` lê o mesmo `pose_ult`, a mesma origem, `soma_cmd_marcha`, `terminated` e `episode_length_buf`, que vale ≥ 1 depois do passo 1. O reset do `twist` zera `soma_cmd_marcha` depois (`comando.py:891`; `mjlab/envs/manager_based_rl_env.py:447`).
-4. `command_manager.compute`: `_update_metrics` grava `pose_ult` com a pose de agora. Nos envs que acabaram de resetar, é a pose nova, depois do evento `base` (`comando.py:814-816`; `mjlab/envs/manager_based_rl_env.py:456`).
+3. Reset dos envs terminados: o evento `fatia` lê o mesmo `pose_ult`, a mesma origem, `soma_cmd_marcha`, `terminated` e `episode_length_buf`, que vale ≥ 1 depois do passo 1. O reset do `twist` zera `soma_cmd_marcha` depois (`comando.py:894`; `mjlab/envs/manager_based_rl_env.py:447`).
+4. `command_manager.compute`: `_update_metrics` grava `pose_ult` com a pose de agora. Nos envs que acabaram de resetar, é a pose nova, depois do evento `base` (`comando.py:817-819`; `mjlab/envs/manager_based_rl_env.py:456`).
 
 Consequência: a travessia que acaba o episódio no passo N conta também no registro do mesmo reset. O término sai um passo depois de a base passar de 3,5 m, porque a leitura de `pose_ult` tem um passo de atraso (comentário de `fim_da_cadeia`, `terminacoes.py:61-67`).
 
-**O primeiro reset.** O primeiro reset é o `reset` do env, que chama `_reset_idx` com todos os envs (`mjlab/envs/manager_based_rl_env.py:356-369`). Antes dele, a entidade de terreno já deu a cada env uma coluna e uma origem na construção (`mjlab/terrains/terrain_entity.py:203-205`, `:325-365`), o `v3_fatia` nasce 0, que é ANDAR (`curriculo.py:24`), e o `pose_ult` nasce 0 (`comando.py:707`, `comando.py:733`). Sem outra guarda, o `d` seria a distância da origem da célula ao ponto (0; 0) do mundo, maior que 3,5 m para quase toda célula.
+**O primeiro reset.** O primeiro reset é o `reset` do env, que chama `_reset_idx` com todos os envs (`mjlab/envs/manager_based_rl_env.py:356-369`). Antes dele, a entidade de terreno já deu a cada env uma coluna e uma origem na construção (`mjlab/terrains/terrain_entity.py:203-205`, `:325-365`), o `v3_fatia` nasce 0, que é ANDAR (`curriculo.py:24`), e o `pose_ult` nasce 0 (`comando.py:710`, `comando.py:736`). Sem outra guarda, o `d` seria a distância da origem da célula ao ponto (0; 0) do mundo, maior que 3,5 m para quase toda célula.
 
 A guarda `episode_length_buf` > 0 exclui esse reset (`eventos.py:148-150`, `:156`). O `episode_length_buf` nasce 0 na construção, e o `_reset_idx` só o zera no fim, depois dos eventos de reset (`mjlab/envs/manager_based_rl_env.py:232-234`, `:560-562`, `:590`). No primeiro reset ele vale 0, e nenhum env conta visita nem travessia. Num reset do passo, o `episode_length_buf` já recebeu += 1 antes do reset (passo 1 acima), e a condição `episode_length_buf` > 0 é verdadeira em todo env.
 
@@ -313,7 +313,7 @@ O evento chama a função com `terreno_b` = (fatia == B) e `terrain_types` > 0 (
 
 - Se nenhum env tem `terreno_b`, devolve rumo 0 e deslocamento 0, sem tirar nada do gerador (`eventos.py:123-124`).
 - Senão, sorteia um uniforme por env (de todos os envs B e C do lote), `k = ⌊u · 4⌋` limitado a 3, e o rumo é `k · π/2` rad (0, 90, 180 ou 270 graus) nos envs `terreno_b`; 0 nos demais (`eventos.py:125-126`).
-- O deslocamento é `R(rumo) · (d, 0)`, com `d` = `Terreno.laje_do_centro` − `Cena.prateleira_xy[0]` = 0,75 − 0,50 = 0,25 m, só nos envs `terreno_b` (`knobs.py:451`, `:94`; `eventos.py:127-129`). `R(rumo)` gira o vetor pelo ângulo `rumo` (`alvos.py:157-160`).
+- O deslocamento é `R(rumo) · (d, 0)`, com `d` = `Terreno.laje_do_centro` − `Cena.prateleira_xy[0]` = 0,75 − 0,50 = 0,25 m, só nos envs `terreno_b` (`knobs.py:451`, `:94`; `eventos.py:127-129`). `R(rumo)` gira o vetor pelo ângulo `rumo` (`alvos.py:161-164`).
 - Efeito: o centro da laje fica a 0,75 m do centro da plataforma, na direção do rumo.
 
 #### 5.1.4 B e C: posição da caixa e da laje (`eventos.py:356-370`)
@@ -392,14 +392,14 @@ Quando: no reset, depois de `base`. Reinicia o estado de estimação do episódi
 
 Dois eventos de cena não são termos do cfg. O comando os chama:
 
-- `laje_fora` (`eventos.py:322-329`): tira a laje do caminho. Move só a laje para `estaciona_z` = 20,0 m acima da origem, em (`origem_xy` + `prateleira_xy`). O comando chama no `_abre_trecho` quando o trecho é CARREGAR, a fatia é B e o comando de velocidade tem norma L1 maior que 0 (`comando.py:593-595`).
-- `posiciona_destino` (Seção 6), chamado em `_abre_botar` (`comando.py:543-549`).
+- `laje_fora` (`eventos.py:322-329`): tira a laje do caminho. Move só a laje para `estaciona_z` = 20,0 m acima da origem, em (`origem_xy` + `prateleira_xy`). O comando chama no `_abre_trecho` quando o trecho é CARREGAR, a fatia é B e o comando de velocidade tem norma L1 maior que 0 (`comando.py:595-597`).
+- `posiciona_destino` (Seção 6), chamado em `_abre_botar` (`comando.py:545-551`).
 
 ---
 
 ## 6. A laje de destino do BOTAR (`posiciona_destino`, `eventos.py:396-416`)
 
-Quando: na abertura do trecho BOTAR, não no reset (`comando.py:543-549`).
+Quando: na abertura do trecho BOTAR, não no reset (`comando.py:545-551`).
 
 Sorteio (`sorteia_destino`, `eventos.py:376-393`): quatro uniformes por env no `v3_gerador` (`eventos.py:384`).
 
@@ -415,11 +415,11 @@ Com o subnível do BOTAR abaixo do último (subnível 0): `longe` = `u₂ · Niv
 Posicionamento (`eventos.py:404-416`):
 
 1. `recuo` = `Referencias.recuo(topo, v3_meia)` + `longe` (`eventos.py:408`).
-2. `laje_destino(recuo, theta, y, Cena.prateleira_meia_xy, Cena.destino_borda)` devolve o alvo e o centro da laje no frame da base. `e(θ)` = `borda · cos θ + meia_xy · sen|θ| − borda`; alvo = (`recuo` + `e(θ)`, `y`); centro = alvo + (`meia_xy` − `borda`) · (cos θ, sen θ). `Cena.prateleira_meia_xy` = 0,30 m e `Cena.destino_borda` = 0,15 m (`alvos.py:182-192`; `knobs.py:89`, `:85`).
+2. `laje_destino(recuo, theta, y, Cena.prateleira_meia_xy, Cena.destino_borda)` devolve o alvo e o centro da laje no frame da base. `e(θ)` = `borda · cos θ + meia_xy · sen|θ| − borda`; alvo = (`recuo` + `e(θ)`, `y`); centro = alvo + (`meia_xy` − `borda`) · (cos θ, sen θ). `Cena.prateleira_meia_xy` = 0,30 m e `Cena.destino_borda` = 0,15 m (`alvos.py:186-196`; `knobs.py:89`, `:85`).
 3. A laje (mocap) vai para a posição `base + R(rumo_da_base) · centro`, com yaw = `rumo_da_base + theta` e topo em `env_origins_z + topo` (`eventos.py:410-413`).
 4. O evento grava `v3_topo_destino` = `topo` e devolve o ponto de soltura no mundo (alvo em xy, `topo_w` em z) (`eventos.py:414-416`).
 
-O comando soma ao ponto de soltura `v3_meia` em z e um viés do alvo do BOTAR (`comando.py:550-558`).
+O comando soma ao ponto de soltura `v3_meia` em z e um viés do alvo do BOTAR (`comando.py:552-560`).
 
 ---
 
@@ -580,7 +580,7 @@ O molde do mjlab (sensores `terrain_scan`, `foot_height_scan`, `feet_ground_cont
 | Quem recebe | Todo env que dispara, em qualquer tarefa e em qualquer fatia. A função não tem máscara nem trava de currículo. | `eventos.py:261-269` |
 | Escrita extra | `v3_t_empurrao[env_ids]` = `episode_length_buf · step_dt` (s desde o começo do episódio) | `eventos.py:269` |
 | Zera `v3_t_empurrao` | O evento `fatia` põe −∞ no reset | `eventos.py:163` |
-| Quem lê `v3_t_empurrao` | O comando, em `tempo_da_ancora` | `comando.py:221`, `:835` |
+| Quem lê `v3_t_empurrao` | O comando, em `tempo_da_ancora` | `comando.py:221`, `:838` |
 | Currículo | Nenhum. O evento não lê `Curriculo.dr()`: vale desde a iteração 0, em toda tarefa, com a faixa fixa de `DR.empurrao`. | `env_cfg.py:200-205` |
 | Play | Não existe | `env_cfg.py:200-205` |
 
@@ -644,7 +644,7 @@ A classe herda `apply_body_impulse` do mjlab (`mjlab/envs/mdp/events.py:386-605`
 | Zeragem no reset | `reset(env_ids)` zera a força ativa dos envs em reset e sorteia novo cooldown. O gerente chama `reset` nos termos de classe no fim do reset. | `mjlab/envs/mdp/events.py:584-605`; `mjlab/managers/event_manager.py:217-220` |
 | Play | Não existe | `env_cfg.py:200`, `:207-209` |
 
-`v3_pegou` vira True quando o alvo avança a partir do P2 (`comando.py:498`) e volta a False no reset (`comando.py:652-654`). `v3_perdeu` vira True na perda da caixa (`comando.py:415`) e volta a False no reset (`comando.py:652-654`).
+`v3_pegou` vira True quando o alvo avança a partir do P2 (`comando.py:500`) e volta a False no reset (`comando.py:654-656`). `v3_perdeu` vira True na perda da caixa (`comando.py:417`) e volta a False no reset (`comando.py:654-656`).
 
 ### 10.2 Evento `rfi` (`eventos.rfi`, `eventos.py:608-618`)
 
@@ -816,7 +816,7 @@ O atraso usa dois tipos de buffer, cada um com um lag por env: um buffer no atua
 - Buffers de observação: `max_lag` = `passos_max` (passos da política) (`eventos.py:256-258`).
 - No startup, `passos_max` = `DR.atraso_inicio[1]` = 0. A capacidade do buffer (3 passos da política e 12 de física) não muda (`cena.py:188`; `observacoes.py:371`, `:384`).
 
-**Quando o teto sobe:** o termo `v3` chama `eventos.atraso` em todo reset em que `dr()["atraso_max"]` difere de `DR.atraso_inicio[1]` (0). A chamada põe o novo teto em todos os buffers de todos os envs (`curriculo.py:123-126`). `atraso_max` segue a regra da Seção 11.1: `ceil(2 · restricao)` até `g` = 3 e 3 depois.
+**Quando o teto sobe:** o termo `v3` chama `eventos.atraso` em todo reset em que `dr()["atraso_max"]` difere de `DR.atraso_inicio[1]` (0). A chamada põe o novo teto em todos os buffers de todos os envs (`curriculo.py:126-129`). `atraso_max` segue a regra da Seção 11.1: `ceil(2 · restricao)` até `g` = 3 e 3 depois.
 
 **Sorteio do lag:** cada buffer sorteia o lag no primeiro `compute` depois do reset do env, uniforme inteiro em {0, …, `max_lag`}, com o gerador global do torch. Nos primeiros passos depois do reset, o lag efetivo fica limitado ao número de quadros já guardados menos 1 (`delay_buffer.py:240-243`). O lag fica fixo no resto do episódio, porque `delay_update_period` = `NUNCA` = 10⁹ e `delay_per_env_phase` = False (`mjlab/utils/buffers/delay_buffer.py:194-209`, `:247-258`, `:269-277`; `cena.py:196-198`; `observacoes.py:383-386`).
 

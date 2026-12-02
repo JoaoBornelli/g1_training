@@ -114,15 +114,37 @@ class TestFrameDaCaixa(unittest.TestCase):
 
 class TestInclinacaoDaCaixa(unittest.TestCase):
 
-    def test_girada_90_em_x_tem_inclinacao_zero(self):
-        # Simetria do cubo: uma face fica na vertical; o menor ângulo entre faces e vertical é 0.
-        inc = alvos.inclinacao_da_caixa(quat_eixo_x(90.0))
-        self.assertAlmostEqual(inc.item(), 0.0, delta=1e-4)
+    CIMA_Z = torch.tensor([[0.0, 0.0, 1.0]], dtype=T)
 
-    def test_girada_20_em_x_tem_inclinacao_20(self):
-        # Eixo x escolhido: em torno de z a inclinação seria 0. A spec não fixa o eixo.
-        inc = alvos.inclinacao_da_caixa(quat_eixo_x(20.0))
-        self.assertAlmostEqual(inc.item(), math.radians(20.0), delta=1e-4)
+    def _graus(self, quat, cima_b=None):
+        cima_b = self.CIMA_Z if cima_b is None else torch.tensor([cima_b], dtype=T)
+        return math.degrees(alvos.inclinacao_da_caixa(quat, cima_b).item())
+
+    def test_tombo_da_face_de_cima_em_x(self):
+        # T27: o cubo tombado 90° NÃO conta como nivelado (a conta antiga, `abs().max`, dava 0° para 90°); de cabeça para baixo dá 180°
+        for graus in (0.0, 20.0, 90.0, 180.0):
+            with self.subTest(graus=graus):
+                self.assertAlmostEqual(self._graus(quat_eixo_x(graus)), graus, delta=1e-3)
+
+    def test_face_de_cima_capturada_em_outro_eixo(self):
+        # o x da caixa para cima (giro de −90° em y): com cima_b = x a inclinação é 0°; com cima_b = z, 90°
+        a = math.radians(-90.0) / 2
+        quat = torch.tensor([[math.cos(a), 0.0, math.sin(a), 0.0]], dtype=T)
+        self.assertAlmostEqual(self._graus(quat, (1.0, 0.0, 0.0)), 0.0, delta=1e-3)
+        self.assertAlmostEqual(self._graus(quat), 90.0, delta=1e-3)
+
+    def test_rumo_nao_muda_e_a_convencao_do_quaternio_e_R_vezes_cima_b(self):
+        # R = Rz(30°)·Rx(20°) (wxyz). Rz·(Rx·ey) = Rz·(0, cos20, sin20): o z do mundo é sin20, então cima_b = y dá 70°; com z dá 20°,
+        # igual ao valor sem rumo. A convenção Rᵀ·cima_b daria outro número com rumo e tombo ≠ 0
+        a, b = math.radians(30.0) / 2, math.radians(20.0) / 2
+        qz, qx = (math.cos(a), 0.0, 0.0, math.sin(a)), (math.cos(b), math.sin(b), 0.0, 0.0)
+        w = qz[0] * qx[0] - qz[1] * qx[1] - qz[2] * qx[2] - qz[3] * qx[3]
+        x = qz[0] * qx[1] + qz[1] * qx[0] + qz[2] * qx[3] - qz[3] * qx[2]
+        y = qz[0] * qx[2] - qz[1] * qx[3] + qz[2] * qx[0] + qz[3] * qx[1]
+        z = qz[0] * qx[3] + qz[1] * qx[2] - qz[2] * qx[1] + qz[3] * qx[0]
+        quat = torch.tensor([[w, x, y, z]], dtype=T)
+        self.assertAlmostEqual(self._graus(quat), 20.0, delta=1e-3)
+        self.assertAlmostEqual(self._graus(quat, (0.0, 1.0, 0.0)), 70.0, delta=1e-3)
 
 
 class TestPalmasAlvoCaixa(unittest.TestCase):

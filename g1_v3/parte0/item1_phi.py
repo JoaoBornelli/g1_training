@@ -218,7 +218,7 @@ def criterios(pe, bo, rpe, rbo, pp, pb, refs):
     # 3. Tombar a caixa 40° no P3: Φ ≤ a rampa de inclinação em 40°. A inclinação sai da função do plano
     a0, a1 = _primeiro_trecho(pe["indice"], 3)
     quat = torch.tensor([[math.cos(math.radians(20)), math.sin(math.radians(20)), 0.0, 0.0]], dtype=torch.float64)
-    inc = float(np.degrees(A.inclinacao_da_caixa(quat).numpy()[0]))
+    inc = float(np.degrees(A.inclinacao_da_caixa(quat, torch.tensor([[0.0, 0.0, 1.0]], dtype=torch.float64)).numpy()[0]))
 
     def no_p3(graus):
         tr1 = dict(indice=pe["indice"][a1:a1 + 1], palmas=pe["palmas"][a1:a1 + 1], caixa=pe["caixa"][a1:a1 + 1],

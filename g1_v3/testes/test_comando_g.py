@@ -82,12 +82,20 @@ def _caixa_falsa(graus):
 class InclMaxDoSegmento(unittest.TestCase):
 
     def test_caixa_a_10_20_5_graus_guarda_o_maior(self):
-        env = types.SimpleNamespace(v3_incl_max_seg=torch.zeros(1), scene={"box": _caixa_falsa(10)})
+        env = types.SimpleNamespace(v3_incl_max_seg=torch.zeros(1), scene={"box": _caixa_falsa(10)},
+                                    v3_cima_caixa_b=torch.tensor([[0.0, 0.0, 1.0]]))
         obj = _twist_falso(env)
         for graus in (10, 20, 5):
             env.scene["box"] = _caixa_falsa(graus)
             obj._mede_incl()
         self.assertAlmostEqual(float(env.v3_incl_max_seg[0]), 20.0, places=3)
+
+    def test_caixa_tombada_90_com_cima_z_conta_90(self):
+        # T27: falha se `_mede_incl` não passa o `v3_cima_caixa_b` (a conta antiga dava 0° para o cubo tombado 90°)
+        env = types.SimpleNamespace(v3_incl_max_seg=torch.zeros(1), scene={"box": _caixa_falsa(90)},
+                                    v3_cima_caixa_b=torch.tensor([[0.0, 0.0, 1.0]]))
+        _twist_falso(env)._mede_incl()
+        self.assertAlmostEqual(float(env.v3_incl_max_seg[0]), 90.0, places=3)
 
     def test_abertura_do_segmento_zera_o_incl_max(self):
         env = types.SimpleNamespace(v3_incl_max_seg=torch.tensor([20.0]), v3_celula=torch.tensor([CARREGAR_TERRENO]),

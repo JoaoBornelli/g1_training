@@ -20,10 +20,10 @@ A tarefa PEGAR é o trecho do episódio em que o robô, de pé e parado, leva as
 | Termo | O que é | Onde vive |
 |---|---|---|
 | Passo | Um passo da política. Dura `Contrato.dt_fisica` = 0,005 s vezes `Contrato.decimacao` = 4, ou seja 0,02 s. | `knobs.py:54-55`; `env_cfg.py:103-104`; `mjlab/envs/manager_based_rl_env.py:266-267` |
-| Iteração | Janela de `Balanceador.passos_por_iteracao` = 24 passos (`knobs.py:408`), igual a `num_steps_per_env` do PPO (`tarefa.py:49`). O currículo fecha uma iteração quando `common_step_counter // 24` muda. | `curriculo.py:119-122` |
+| Iteração | Janela de `Balanceador.passos_por_iteracao` = 24 passos (`knobs.py:408`), igual a `num_steps_per_env` do PPO (`tarefa.py:49`). O currículo fecha uma iteração quando `common_step_counter // 24` muda. | `curriculo.py:122-125` |
 | Fatia | Grupo de tarefas que um env recebe no reset. Há três: ANDAR, B e C. | `knobs.py:43`; `eventos.py:31-32` |
 | Trecho | Um bloco da cadeia de uma fatia, com uma tarefa publicada. | `comando.py:163-194` |
-| Tarefa publicada | O buffer `v3_tarefa` (um inteiro por env). O índice da PEGAR é 1 em `TAREFAS`. | `knobs.py:42`; `comando.py:30`, `comando.py:512` |
+| Tarefa publicada | O buffer `v3_tarefa` (um inteiro por env). O índice da PEGAR é 1 em `TAREFAS`. | `knobs.py:42`; `comando.py:30`, `comando.py:514` |
 | Alvo ou etapa | Subdivisão do PEGAR e do BOTAR. O PEGAR usa P0, P1, P2 e P3 (índices 0 a 3). | `knobs.py:44`; `alvos.py:16` |
 | Célula | Unidade que o balanceador mede. O PEGAR tem uma célula, `("PEGAR", "pegar")`. | `balanceador.py:22-24` |
 | Nível | Posição na tabela `Niveis.pegar`. Vai de 0 a 4. | `balanceador.py:72-74`; `knobs.py:423` |
@@ -31,13 +31,13 @@ A tarefa PEGAR é o trecho do episódio em que o robô, de pé e parado, leva as
 | Degrau | Passo do refino. Vai de 0 a `Balanceador.degraus` = 5 (`knobs.py:407`). Cada tarefa tem o seu. | `balanceador.py:239-250` |
 | Degrau global | O menor degrau entre as quatro tarefas. | `balanceador.py:343-345` |
 | Restrição | O menor valor de nível/nível máximo entre as quatro tarefas, entre 0 e 1. | `balanceador.py:347-350` |
-| Zona | Escala `z` entre 0 e 1 por etapa. Com `z` = 1 o critério de fecho é largo. Com `z` = 0 vale o critério final. | `balanceador.py:107`, `comando.py:429-444` |
+| Zona | Escala `z` entre 0 e 1 por etapa. Com `z` = 1 o critério de fecho é largo. Com `z` = 0 vale o critério final. | `balanceador.py:107`, `comando.py:431-446` |
 
 ### 1.2 Quem está na PEGAR
 
-Um env está na tarefa PEGAR quando `v3_tarefa == 1`. A máscara de todo termo de recompensa e das terminações `queda`, `caixa_perdida`, `chegada` e `batente` testa isso (`curriculo.py:93-100`). A terminação `time_out` não usa máscara (`terminacoes.py:58-72`). Ela inclui também a travessia do terreno do ANDAR, que exige `v3_fatia` = ANDAR e por isso nunca vale num env da PEGAR. Só os envs das fatias B e C passam pela PEGAR. A fatia ANDAR não tem trecho PEGAR (`comando.py:175-180`).
+Um env está na tarefa PEGAR quando `v3_tarefa == 1`. A máscara de todo termo de recompensa e das terminações `queda`, `caixa_perdida`, `chegada` e `batente` testa isso (`curriculo.py:96-103`). A terminação `time_out` não usa máscara (`terminacoes.py:58-72`). Ela inclui também a travessia do terreno do ANDAR, que exige `v3_fatia` = ANDAR e por isso nunca vale num env da PEGAR. Só os envs das fatias B e C passam pela PEGAR. A fatia ANDAR não tem trecho PEGAR (`comando.py:175-180`).
 
-A cadeia de trechos de cada fatia vem de `comando.py:171-194`. Cada trecho sorteia uma duração no momento em que abre (`comando.py:579-580`).
+A cadeia de trechos de cada fatia vem de `comando.py:171-194`. Cada trecho sorteia uma duração no momento em que abre (`comando.py:581-582`).
 
 | Fatia | Trechos, em ordem | Duração de cada trecho |
 |---|---|---|
@@ -45,23 +45,23 @@ A cadeia de trechos de cada fatia vem de `comando.py:171-194`. Cada trecho sorte
 | B | ANDAR, PEGAR, CARREGAR | ANDAR: U(`Cadeia.espera_s`) = U(0,5; 1,0) s (`knobs.py:154`). PEGAR: atraso U(`Cadeia.atraso_pegar_s`) = U(0,0; 1,0) s depois do fecho do P3 (`knobs.py:158`). CARREGAR: U(`Cadeia.carregar_b_s`) = U(4,0; 7,0) s (`knobs.py:155`). |
 | C | ANDAR, PEGAR, CARREGAR, BOTAR, ANDAR | ANDAR: U(0,5; 1,0) s. PEGAR: como na B. CARREGAR: U(`Cadeia.carregar_c_s`) = U(0,5; 1,0) s (`knobs.py:156`). BOTAR: atraso U(`Cadeia.atraso_botar_s`) = U(0,0; 1,5) s (`knobs.py:159`). ANDAR final: `Cadeia.andar_final_s` = 1,5 s (`knobs.py:157`). |
 
-⚠ Divergência: o comentário de `knobs.py:158` diz que `atraso_pegar_s` é o "atraso antes do PEGAR". O código usa o valor como o tempo que o trecho PEGAR espera depois do aviso de fecho do P3 (`comando.py:201-216`, `comando.py:605-610`).
+⚠ Divergência: o comentário de `knobs.py:158` diz que `atraso_pegar_s` é o "atraso antes do PEGAR". O código usa o valor como o tempo que o trecho PEGAR espera depois do aviso de fecho do P3 (`comando.py:201-216`, `comando.py:607-612`).
 
-Todo episódio B ou C começa em ANDAR, não em PEGAR (`comando.py:660-661`). Nesse trecho de espera o env está na tarefa ANDAR, parado, e valem as recompensas da tarefa ANDAR (não descritas aqui). O comando do trecho é zero porque a fatia não é ANDAR (`comando.py:906`).
+Todo episódio B ou C começa em ANDAR, não em PEGAR (`comando.py:663-664`). Nesse trecho de espera o env está na tarefa ANDAR, parado, e valem as recompensas da tarefa ANDAR (não descritas aqui). O comando do trecho é zero porque a fatia não é ANDAR (`comando.py:909`).
 
 ### 1.3 Quando o env entra e sai da PEGAR
 
 | Evento | Condição exata | Efeito | Referência |
 |---|---|---|---|
-| Entrada | O relógio do trecho ANDAR de espera chega à duração sorteada: `relogio + dt >= duracao − 1e-6` (literal). | `v3_tarefa` passa a 1. `v3_alvo_idx` = −1 (sem alvo). O env espera, parado, sem alvo. | `comando.py:201-216`, `comando.py:569-595` |
-| Abertura do P0 | `v3_alvo_idx < 0`, tarefa PEGAR e `v3_estimador.tem_leitura()` verdadeiro. | `v3_alvo_idx` = P0. O PEGAR fica pendente de registro (`self.pega` = True). | `comando.py:365-393` |
-| Saída por avanço | `v3_aviso` verdadeiro (o P3 fechou) e o relógio do trecho, que só corre com o aviso, chega a U(0,0; 1,0) s. | O trecho seguinte abre (CARREGAR). | `comando.py:605-620`, `comando.py:201-216` |
-| Saída por perda da caixa | `caixa_perdida_agora` verdadeiro, `v3_tarefa` ≠ ANDAR, `episode_length_buf` > 0, e `caixa_perdida_vira_andar` = True (`knobs.py:161`) para o efeito abaixo. | `v3_perdeu_agora` = True por um passo. `v3_perdeu` = True. `v3_alvo_idx` = B3. `v3_tarefa` passa a ANDAR. O trecho congela até o fim do episódio. | `comando.py:395-421`, `comando.py:611-614` |
+| Entrada | O relógio do trecho ANDAR de espera chega à duração sorteada: `relogio + dt >= duracao − 1e-6` (literal). | `v3_tarefa` passa a 1. `v3_alvo_idx` = −1 (sem alvo). O env espera, parado, sem alvo. | `comando.py:201-216`, `comando.py:571-597` |
+| Abertura do P0 | `v3_alvo_idx < 0`, tarefa PEGAR e `v3_estimador.tem_leitura()` verdadeiro. | `v3_alvo_idx` = P0. O PEGAR fica pendente de registro (`self.pega` = True). | `comando.py:365-395` |
+| Saída por avanço | `v3_aviso` verdadeiro (o P3 fechou) e o relógio do trecho, que só corre com o aviso, chega a U(0,0; 1,0) s. | O trecho seguinte abre (CARREGAR). | `comando.py:607-622`, `comando.py:201-216` |
+| Saída por perda da caixa | `caixa_perdida_agora` verdadeiro, `v3_tarefa` ≠ ANDAR, `episode_length_buf` > 0, e `caixa_perdida_vira_andar` = True (`knobs.py:161`) para o efeito abaixo. | `v3_perdeu_agora` = True por um passo. `v3_perdeu` = True. `v3_alvo_idx` = B3. `v3_tarefa` passa a ANDAR. O trecho congela até o fim do episódio. | `comando.py:397-423`, `comando.py:613-616` |
 | Saída por reset | Qualquer terminação ou o limite de tempo. | O episódio acaba. Um episódio novo sorteia outra fatia. | `manager_based_rl_env.py:436-447` |
 
 Uma terminação por perda da caixa não existe com `caixa_perdida_vira_andar` = True: `n_caixa_perdida` devolve `perdeu_agora & (not vira_andar)` (`terminacoes.py:75-83`).
 
-A função `caixa_perdida_agora` é verdadeira quando vale uma das três condições abaixo (`comando.py:59-65`, chamada em `comando.py:408-411`). No PEGAR, `fora_do_alvo` vale sempre True, porque só o BOTAR mede a distância ao alvo de soltura (`comando.py:408-409`).
+A função `caixa_perdida_agora` é verdadeira quando vale uma das três condições abaixo (`comando.py:59-65`, chamada em `comando.py:410-413`). No PEGAR, `fora_do_alvo` vale sempre True, porque só o BOTAR mede a distância ao alvo de soltura (`comando.py:410-411`).
 
 | Condição | Expressão exata |
 |---|---|
@@ -69,7 +69,7 @@ A função `caixa_perdida_agora` é verdadeira quando vale uma das três condiç
 | Arremesso | `v3_pegou` e ‖v_caixa − v_base‖ > `Terminacao.v_solta` = 1,2 m/s (`knobs.py:386`) e `fora_do_alvo`. |
 | Fora da laje | `v3_alvo_idx` entre P0 e P2 e o centro da caixa fora do topo da laje: algum eixo xy do centro da caixa, no frame da laje, passa de `Cena.prateleira_meia_xy` = 0,30 m (`knobs.py:89`; `comando.py:334-335`). |
 
-O pulso `v3_perdeu_agora` é escrito no `compute` da cadeia, depois das terminações e das recompensas do mesmo passo. A recompensa `perda_caixa` o lê só no passo seguinte (`comando.py:396-400`).
+O pulso `v3_perdeu_agora` é escrito no `compute` da cadeia, depois das terminações e das recompensas do mesmo passo. A recompensa `perda_caixa` o lê só no passo seguinte (`comando.py:398-402`).
 
 Depois da perda a tarefa publicada é ANDAR. Valem então os termos de recompensa da tupla de ANDAR, e a terminação `queda` usa o critério de marcha: `Terminacao.incl_marcha` = 0,8 rad ou altura da pelve sobre o terreno menor que `Terminacao.base_min` = 0,20 m (`knobs.py:381-382`; `terminacoes.py:46`).
 
@@ -125,7 +125,7 @@ O env herda de `unitree_g1_rough_env_cfg` do `mjlab` (`env_cfg.py:91`). `env_cfg
 
 Para um env que reseta e vai para uma fatia B ou C, a ordem é esta.
 
-1. Currículo `v3` (`curriculo.py:103-143`). Se `common_step_counter // 24` mudou desde a chamada anterior, fecha a iteração do balanceador (`curriculo.py:119-122`). O fecho pode mudar níveis, zona, degrau e frações antes dos sorteios abaixo. Se o teto de atraso do currículo difere de `DR.atraso_inicio[1]` = 0 (`knobs.py:518`), reaplica o teto de atraso (`curriculo.py:123-126`).
+1. Currículo `v3` (`curriculo.py:106-146`). Se `common_step_counter // 24` mudou desde a chamada anterior, fecha a iteração do balanceador (`curriculo.py:122-125`). O fecho pode mudar níveis, zona, degrau e frações antes dos sorteios abaixo. Se o teto de atraso do currículo difere de `DR.atraso_inicio[1]` = 0 (`knobs.py:518`), reaplica o teto de atraso (`curriculo.py:126-129`).
 2. `sim.reset` e `scene.reset`.
 3. Eventos de modo `reset`, na ordem do dicionário (`env_cfg.py:153-184`):
 
@@ -147,7 +147,7 @@ Para um env que reseta e vai para uma fatia B ou C, a ordem é esta.
 O evento `com_caixa` só entra no cfg com `DR.com_caixa` verdadeiro (`env_cfg.py:182-183`). O knob vale False (`knobs.py:534`), então o evento não existe.
 
 4. Reset do gerenciador de observação (zera os buffers de atraso e de janela, `mjlab/managers/observation_manager.py:248-253`).
-5. Reset dos comandos. `CadeiaCmd.reset` roda primeiro: registra o PEGAR pendente, limpa os buffers do episódio e abre o primeiro trecho da fatia (`comando.py:640-661`). `TwistV3.reset` roda depois (`comando.py:880-896`).
+5. Reset dos comandos. `CadeiaCmd.reset` roda primeiro: registra o PEGAR pendente, limpa os buffers do episódio e abre o primeiro trecho da fatia (`comando.py:642-664`). `TwistV3.reset` roda depois (`comando.py:883-899`).
 
 ### 2.2 O que cada evento põe ou sorteia
 
@@ -212,29 +212,30 @@ A base é posta depois da caixa, a `d` atrás da âncora (a caixa sem o `dx`).
 | Roll e pitch | 0 (o quaternion é o padrão vezes um giro só em z) | Determinístico. | `eventos.py:205` |
 | Velocidade da base | A do estado padrão da entidade: zero, porque `init_state` não define velocidade e o padrão de `InitialStateCfg` é zero. | Determinístico. | `eventos.py:208`; `cena.py:222-226`; `mjlab/entity/entity.py:77-78` |
 
-### 2.6 Estado do episódio escrito pela cadeia no reset (`comando.py:640-661`)
+### 2.6 Estado do episódio escrito pela cadeia no reset (`comando.py:642-664`)
 
 `CadeiaCmd._resample` roda no reset. Na ordem:
 
 1. Registra o PEGAR e o BOTAR pendentes, com `falhou = ~time_outs` (seção 5.2).
-2. Se havia uma visita de zona aberta, conta uma visita sem fecho para aquela etapa (`comando.py:647-651`).
-3. Limpa `v3_pegou`, `v3_perdeu`, `v3_pega_fechada`, `v3_bota_fechada`, `v3_perdeu_agora`, `v3_avancou`, `v3_aviso` e `v3_fim` (`comando.py:652-654`).
-4. Põe `v3_relogio_alvo` = 0, `v3_sigma` = 1,0 (literal), `v3_phi` = −1,0 (sentinela), `v3_h` = 1,0, `v3_phi_melhor` = 0,0 e `v3_v_chegada` = −1,0 (`comando.py:655-659`).
-5. Abre o primeiro trecho da fatia (`comando.py:660-661`). O trecho ANDAR de espera sorteia sua duração, zera o relógio do trecho e o latch `v3_aviso`, repõe `v3_h` = 1,0 e `v3_phi_melhor` = 0,0, publica a tarefa ANDAR com `v3_freio` = nível do ANDAR + 1 e `v3_degrau` = degrau do ANDAR, e põe `v3_alvo_idx` = −1 e `v3_phi` = −1,0 (`comando.py:569-595`, `comando.py:509-520`).
+2. Se havia uma visita de zona aberta, conta uma visita sem fecho para aquela etapa (`comando.py:649-653`).
+3. Limpa `v3_pegou`, `v3_perdeu`, `v3_pega_fechada`, `v3_bota_fechada`, `v3_perdeu_agora`, `v3_avancou`, `v3_aviso` e `v3_fim` (`comando.py:654-656`).
+4. Põe `v3_relogio_alvo` = 0, `v3_sigma` = 1,0 (literal), `v3_phi` = −1,0 (sentinela), `v3_h` = 1,0, `v3_phi_melhor` = 0,0, `v3_v_chegada` = −1,0 e `v3_cima_caixa_b` = (0, 0, 1) (`comando.py:657-662`).
+5. Abre o primeiro trecho da fatia (`comando.py:663-664`). O trecho ANDAR de espera sorteia sua duração, zera o relógio do trecho e o latch `v3_aviso`, repõe `v3_h` = 1,0 e `v3_phi_melhor` = 0,0, publica a tarefa ANDAR com `v3_freio` = nível do ANDAR + 1 e `v3_degrau` = degrau do ANDAR, e põe `v3_alvo_idx` = −1 e `v3_phi` = −1,0 (`comando.py:571-597`, `comando.py:511-522`).
 
-Os buffers `v3_ponto_apoio`, `v3_caixa_pega_w` e `v3_alvo_w` não são limpos no reset. O PEGAR só lê `v3_caixa_pega_w` e `v3_alvo_w` depois que `_abre_p0` os reescreve (`comando.py:385-393`).
+Os buffers `v3_ponto_apoio`, `v3_caixa_pega_w` e `v3_alvo_w` não são limpos no reset. O PEGAR só lê `v3_caixa_pega_w` e `v3_alvo_w` depois que `_abre_p0` os reescreve (`comando.py:385-395`).
 
 ### 2.7 Abertura do P0
 
-Depois da espera, a tarefa passa a PEGAR sem alvo. O P0 abre no primeiro passo em que `v3_estimador.tem_leitura()` vale True (`comando.py:371-393`). `tem_leitura` vale True quando há uma leitura entregue e a idade dela é menor que `Estimador.idade_max` = 2,0 s (`knobs.py:460`; `estimador.py:373-376`).
+Depois da espera, a tarefa passa a PEGAR sem alvo. O P0 abre no primeiro passo em que `v3_estimador.tem_leitura()` vale True (`comando.py:371-395`). `tem_leitura` vale True quando há uma leitura entregue e a idade dela é menor que `Estimador.idade_max` = 2,0 s (`knobs.py:460`; `estimador.py:373-376`).
 
-Na abertura do P0 (`comando.py:384-393`):
+Na abertura do P0 (`comando.py:384-395`):
 
 - `v3_alvo_idx` = P0. `v3_phi` = −1,0. `v3_h` = 1,0. `v3_phi_melhor` = 0,0. `v3_relogio_alvo` = 0,0.
 - `v3_caixa_pega_w` e `v3_alvo_w` recebem a posição ESTIMADA da caixa no mundo: `do_frame_da_base(saida_b[:3], odometria)` (`estimador.py:197-201`).
+- `v3_cima_caixa_b` recebe a face de cima da caixa no frame da caixa, R(q)ᵀ·(0, 0, 1), com o quatérnio verdadeiro da caixa (`comando.py:392-393`). Vale até o fim do episódio.
 - `v3_sigma` = `max(d, Alvos.sigma_min_etapa[P0])`, com `d` a distância média das palmas ao alvo P0 e `Alvos.sigma_min_etapa[P0]` = 0,05 m (`knobs.py:209`; `comando.py:360-363`).
 
-Um env que cai antes de o P0 abrir não conta no registro do PEGAR: só o P0 aberto torna o PEGAR pendente (`comando.py:385`, `comando.py:522-531`).
+Um env que cai antes de o P0 abrir não conta no registro do PEGAR: só o P0 aberto torna o PEGAR pendente (`comando.py:385`, `comando.py:524-533`).
 
 ### 2.8 Propriedades físicas da cena
 
@@ -258,10 +259,10 @@ Não determinado pelo código lido: o atrito efetivo do contato entre o pad de p
 
 O comando de velocidade `twist` vale zero em todo o trecho PEGAR.
 
-- O `TwistV3._resample_command` zera `vel_command_b` do env e põe `v3_celula` = −1. Só os envs que satisfazem `(tarefa == ANDAR & fatia == ANDAR) | (tarefa == CARREGAR & fatia == B)` recebem velocidade sorteada. Um env em PEGAR não satisfaz nenhuma das duas (`comando.py:898-939`).
-- O `twist` reamostra a cada `time_left`, sorteado em U(`Comando.reamostra_s`) = U(3,0; 8,0) s (`knobs.py:137`; `env_cfg.py:122-123`; `mjlab/managers/command_manager.py:117-123`). Também reamostra na abertura de cada trecho (`comando.py:520`) e no reset (`comando.py:894`). Em PEGAR a reamostra mantém o comando em zero, mantém `v3_celula` = −1 e soma 1 no contador de segmentos.
-- Com `v3_celula` = −1, nenhum segmento de velocidade se registra na célula de um balanceador (`comando.py:793`).
-- O relógio de marcha não corre sem comando: `on = ‖comando‖ > Comando.limiar_marcha` = 0,1 (`knobs.py:141`; `comando.py:864`). Na PEGAR `on` é falso. `_fase_t` só soma com `on` (`comando.py:873`), e `v3_fase_marcha` = `_fase_t / Comando.periodo_marcha` (resto 1), com `periodo_marcha` = 0,8 s (`knobs.py:140`; `comando.py:874`). Num episódio B ou C o comando é zero desde o reset. Logo `v3_fase_marcha` fica em 0 em todo o PEGAR.
+- O `TwistV3._resample_command` zera `vel_command_b` do env e põe `v3_celula` = −1. Só os envs que satisfazem `(tarefa == ANDAR & fatia == ANDAR) | (tarefa == CARREGAR & fatia == B)` recebem velocidade sorteada. Um env em PEGAR não satisfaz nenhuma das duas (`comando.py:901-942`).
+- O `twist` reamostra a cada `time_left`, sorteado em U(`Comando.reamostra_s`) = U(3,0; 8,0) s (`knobs.py:137`; `env_cfg.py:122-123`; `mjlab/managers/command_manager.py:117-123`). Também reamostra na abertura de cada trecho (`comando.py:522`) e no reset (`comando.py:897`). Em PEGAR a reamostra mantém o comando em zero, mantém `v3_celula` = −1 e soma 1 no contador de segmentos.
+- Com `v3_celula` = −1, nenhum segmento de velocidade se registra na célula de um balanceador (`comando.py:796`).
+- O relógio de marcha não corre sem comando: `on = ‖comando‖ > Comando.limiar_marcha` = 0,1 (`knobs.py:141`; `comando.py:867`). Na PEGAR `on` é falso. `_fase_t` só soma com `on` (`comando.py:876`), e `v3_fase_marcha` = `_fase_t / Comando.periodo_marcha` (resto 1), com `periodo_marcha` = 0,8 s (`knobs.py:140`; `comando.py:877`). Num episódio B ou C o comando é zero desde o reset. Logo `v3_fase_marcha` fica em 0 em todo o PEGAR.
 
 ### 3.2 Alvo
 
@@ -269,10 +270,10 @@ O robô recebe o alvo pela observação `caixa` (seção 9). O alvo tem estas pa
 
 | Parte | Como é produzida | Quando muda | Referência |
 |---|---|---|---|
-| Índice do alvo `v3_alvo_idx` | P0 na abertura. Sobe um a cada fecho de etapa. Fica em P3 depois do fecho do P3. | A cada fecho de etapa (seção 4). | `comando.py:384`, `comando.py:493-502`; `alvos.py:195-210` |
-| Posição do alvo `v3_alvo_w` | Posição estimada da caixa no instante em que o P0 abre. | Só na abertura do P0. As etapas P1 a P3 não a reescrevem. | `comando.py:391-392` |
-| Palmas-alvo no frame da caixa | `palmas_alvo_caixa(índice, a, Alvos)` (seção 4.2). | A cada etapa. | `alvos.py:138-154` |
-| Posição-alvo da caixa no P3 | `caixa_alvo_w(P3, ...)`: base + R(yaw da base)·`caixa_transporte_b(a)[:2]` no xy, e `chão local + Alvos.z_transporte` no z. | A cada passo, porque o xy segue a base. | `alvos.py:163-179`; `recompensas.py:504-510` |
+| Índice do alvo `v3_alvo_idx` | P0 na abertura. Sobe um a cada fecho de etapa. Fica em P3 depois do fecho do P3. | A cada fecho de etapa (seção 4). | `comando.py:384`, `comando.py:495-504`; `alvos.py:199-214` |
+| Posição do alvo `v3_alvo_w` | Posição estimada da caixa no instante em que o P0 abre. | Só na abertura do P0. As etapas P1 a P3 não a reescrevem. | `comando.py:391-394` |
+| Palmas-alvo no frame da caixa | `palmas_alvo_caixa(índice, a, Alvos)` (seção 4.2). | A cada etapa. | `alvos.py:142-158` |
+| Posição-alvo da caixa no P3 | `caixa_alvo_w(P3, ...)`: base + R(yaw da base)·`caixa_transporte_b(a)[:2]` no xy, e `chão local + Alvos.z_transporte` no z. | A cada passo, porque o xy segue a base. | `alvos.py:167-183`; `recompensas.py:504-510` |
 
 `Alvos.z_transporte` = 0,90 m (`knobs.py:203`). O chão local é a altura z da pelve menos a leitura do sensor `altura_pelve` (`recompensas.py:506-508`).
 
@@ -280,21 +281,21 @@ O robô recebe o alvo pela observação `caixa` (seção 9). O alvo tem estas pa
 
 ## 4. Etapas dentro do episódio e critério de avanço
 
-O PEGAR tem quatro etapas, P0, P1, P2 e P3. A função `alvos.avanca` avança a etapa quando `ok_agora` vale por um tempo mínimo (`alvos.py:195-210`):
+O PEGAR tem quatro etapas, P0, P1, P2 e P3. A função `alvos.avanca` avança a etapa quando `ok_agora` vale por um tempo mínimo (`alvos.py:199-214`):
 
 - `rel = relogio + dt` se `ok_agora`, senão `rel = 0`.
 - `avancou = ok_agora & (indice >= 0) & (rel >= tempo − 1e-9)` (o `1e-9` é literal).
 - O índice avança 1. Depois do B3 vira −1. O relógio volta a 0 no avanço.
 
-O `ok_agora` do PEGAR é `ok_agora_pegar(...) & (tarefa == PEGAR) & ~v3_pega_fechada` (`comando.py:472-475`). O tempo de permanência vem de `self.tempos`, refeito a cada iteração (`comando.py:429-444`):
+O `ok_agora` do PEGAR é `ok_agora_pegar(...) & (tarefa == PEGAR) & ~v3_pega_fechada` (`comando.py:474-477`). O tempo de permanência vem de `self.tempos`, refeito a cada iteração (`comando.py:431-446`):
 
-`tempos = [0,0; 0,0; tempo_p2; tempo_p3; tempo_b1; tempo_b2; tempo_b3]` (os dois zeros são literais em `comando.py:443`).
+`tempos = [0,0; 0,0; tempo_p2; tempo_p3; tempo_b1; tempo_b2; tempo_b3]` (os dois zeros são literais em `comando.py:445`).
 
-⚠ Divergência: o texto de `alvos.py:200` diz que o alvo sem tempo é o P2, com tempo 0. O código dá tempo 0 ao P0 e ao P1, e dá ao P2 o `tempo_p2` efetivo (`comando.py:443`).
+⚠ Divergência: o texto de `alvos.py:204` diz que o alvo sem tempo é o P2, com tempo 0. O código dá tempo 0 ao P0 e ao P1, e dá ao P2 o `tempo_p2` efetivo (`comando.py:445`).
 
 ### 4.1 Valores efetivos da zona
 
-A cada iteração a cadeia refaz o `Alvos` efetivo. Para cada linha `(etapa, campo, largo)` de `Alvos.zona` (`knobs.py:212-221`), o valor efetivo é `final + z[etapa]·(largo − final)` (`comando.py:434-442`; `balanceador.py:48-51`). O fecho (`ok_agora_pegar`), o tempo de permanência e a qualidade da caixa leem o valor efetivo. O Φ, a distância `d`, os portões e o ponto-alvo leem o valor final (`comando.py:430-433`).
+A cada iteração a cadeia refaz o `Alvos` efetivo. Para cada linha `(etapa, campo, largo)` de `Alvos.zona` (`knobs.py:212-221`), o valor efetivo é `final + z[etapa]·(largo − final)` (`comando.py:436-444`; `balanceador.py:48-51`). O fecho (`ok_agora_pegar`), o tempo de permanência e a qualidade da caixa leem o valor efetivo. O Φ, a distância `d`, os portões e o ponto-alvo leem o valor final (`comando.py:432-435`).
 
 | Etapa | Campo | Final (`knobs.py`) | Largo (`knobs.py`) |
 |---|---|---|---|
@@ -306,7 +307,7 @@ A cada iteração a cadeia refaz o `Alvos` efetivo. Para cada linha `(etapa, cam
 | P3 | `tol_pelve_p3` | `Alvos.tol_pelve_p3` = 0,03 m (`knobs.py:188`) | 0,10 m (`knobs.py:215`) |
 | P3 | `tempo_p3` | `Alvos.tempo_p3` = 0,5 s (`knobs.py:189`) | 0,2 s (`knobs.py:216`) |
 
-P0 e P1 repartem o campo `tol_palma`, cada uma com o `z` dela (`comando.py:438-439`).
+P0 e P1 repartem o campo `tol_palma`, cada uma com o `z` dela (`comando.py:440-441`).
 
 ### 4.2 Critério de cada etapa
 
@@ -314,18 +315,18 @@ P0 e P1 repartem o campo `tol_palma`, cada uma com o `z` dela (`comando.py:438-4
 
 `ok = ((idx == P0 | idx == P1) & p01) | ((idx == P2) & p2) | ((idx == P3) & p3)` e depois `& (invariantes == 1,0)`.
 
-Em todas as etapas, `invariantes = desloc · incl · maos`, três portões de `portoes_do_alvo` (`comando.py:464-467`). Cada portão é uma `rampa`: `clip(1 − (x − x_lim)/Δ, 0, 1)` (`potencial.py:23-29`). O invariante vale exatamente 1,0 só quando todos os três valem 1,0, isto é, quando `x ≤ x_lim` em cada rampa que vale na etapa.
+Em todas as etapas, `invariantes = desloc · incl · maos`, três portões de `portoes_do_alvo` (`comando.py:466-469`). Cada portão é uma `rampa`: `clip(1 − (x − x_lim)/Δ, 0, 1)` (`potencial.py:23-29`). O invariante vale exatamente 1,0 só quando todos os três valem 1,0, isto é, quando `x ≤ x_lim` em cada rampa que vale na etapa.
 
 | Etapa | Palmas-alvo no frame da caixa (`alvos.palmas_alvo_caixa`) | Condição de `ok_agora` (valores efetivos) | Permanência | Referência |
 |---|---|---|---|---|
-| P0 | Palma 0 em +y, palma 1 em −y. `x = −(a + Alvos.p0_frente)`. `y = ±(a + Alvos.palma_face + Alvos.folga_p1)`. `z = 0`. | Distância 3D de cada palma ao alvo ≤ `tol_palma` efetiva de P0. Invariante = 1,0 (só `desloc`). | 0,0 s (literal) | `alvos.py:138-154`; `comando.py:41-56`, `comando.py:469` |
+| P0 | Palma 0 em +y, palma 1 em −y. `x = −(a + Alvos.p0_frente)`. `y = ±(a + Alvos.palma_face + Alvos.folga_p1)`. `z = 0`. | Distância 3D de cada palma ao alvo ≤ `tol_palma` efetiva de P0. Invariante = 1,0 (só `desloc`). | 0,0 s (literal) | `alvos.py:142-158`; `comando.py:41-56`, `comando.py:471` |
 | P1 | `x = 0`. `y = ±(a + Alvos.palma_face + Alvos.folga_p1)`. | Distância de cada palma ≤ `tol_palma` efetiva de P1. Invariante = 1,0 (só `desloc`). | 0,0 s (literal) | idem |
 | P2 | `x = 0`. `y = ±(a + Alvos.palma_face)`. Alvo só para a distância do Φ e da conquista. | As duas palmas em contato com a caixa (`contatos.all(-1)`). Invariante = 1,0 (`desloc` e `incl`). | `tempo_p2` efetivo | `comando.py:52`, `comando.py:55` |
-| P3 | Nenhuma palma-alvo. | `subida ≥ subida_min_p3`, `d_transporte ≤ tol_transporte_p3`, `d_pelve ≤ tol_pelve_p3`, caixa sem contato com a laje (`~apoio`). Invariante = 1,0 (`incl` e `maos`). | `tempo_p3` efetivo | `comando.py:54-55`, `comando.py:468-475` |
+| P3 | Nenhuma palma-alvo. | `subida ≥ subida_min_p3`, `d_transporte ≤ tol_transporte_p3`, `d_pelve ≤ tol_pelve_p3`, caixa sem contato com a laje (`~apoio`). Invariante = 1,0 (`incl` e `maos`). | `tempo_p3` efetivo | `comando.py:54-55`, `comando.py:470-477` |
 
 Constantes: `Alvos.p0_frente` = 0,05 m (`knobs.py:175`). `Alvos.palma_face` = 0,045 m (`knobs.py:178`). `Alvos.folga_p1` = 0,02 m (`knobs.py:179`).
 
-Definição das medidas, todas em `comando.py:317-346` e `comando.py:468-474`:
+Definição das medidas, todas em `comando.py:317-346` e `comando.py:470-476`:
 
 - `distância da palma` = `‖palmas_c − palma-alvo‖` por palma. `palmas_c` é a posição de cada sítio de palma no frame da caixa.
 - Frame da caixa: `z` = normal de face mais vertical, apontando para cima. `x` = normal horizontal de face mais alinhada ao rumo da base. `y` = `z × x` (`alvos.py:109-128`).
@@ -334,11 +335,11 @@ Definição das medidas, todas em `comando.py:317-346` e `comando.py:468-474`:
 - `d_transporte` = `‖posição da caixa − caixa_alvo_w(P3)‖`.
 - `d_pelve` = `|altura_pelve − ref.pelve_com_caixa(a)|`.
 - `apoio` = a caixa toca a laje: `apoio_caixa.found.amax(-1) > 0` (`comando.py:333`).
-- `desl` = `‖xy da caixa − v3_caixa_pega_w xy‖`. A posição de referência é a estimada na abertura do P0 (`comando.py:456`).
-- `incl` = inclinação em graus da face mais vertical da caixa (`alvos.py:131-135`).
-- `maos` = número de palmas em contato dividido por 2 (`comando.py:465`).
+- `desl` = `‖xy da caixa − v3_caixa_pega_w xy‖`. A posição de referência é a estimada na abertura do P0 (`comando.py:458`).
+- `incl` = inclinação em graus da face que estava para cima no início do PEGAR (`v3_cima_caixa_b`) contra a vertical (`alvos.py:131-139`).
+- `maos` = número de palmas em contato dividido por 2 (`comando.py:467`).
 
-Os portões do invariante (`recompensas.py:264-288`, chamados em `comando.py:464-467`):
+Os portões do invariante (`recompensas.py:264-288`, chamados em `comando.py:466-469`):
 
 | Portão | Vale em | Fórmula | Constantes |
 |---|---|---|---|
@@ -346,32 +347,32 @@ Os portões do invariante (`recompensas.py:264-288`, chamados em `comando.py:464
 | `incl` | P2, P3 | `rampa(incl, incl_lim, Alvos.delta_incl_graus)` | `Alvos.delta_incl_graus` = 15,0° (`knobs.py:206`). `incl_lim` = `Alvos.incl_inicio_graus` + (`Alvos.incl_fim_graus` − `Alvos.incl_inicio_graus`)·degrau/5, com `incl_inicio_graus` = 30,0° e `incl_fim_graus` = 15,0° (`knobs.py:204-205`). O degrau é o `v3_degrau` do env (`recompensas.py:464-481`). |
 | `maos` | P3 | valor passado = `contatos/2` | Vale 1,0 só com as duas palmas em contato. |
 
-Os demais portões (`tronco`, `recuo`, `com`) entram com valor que dá 1,0 no invariante (`comando.py:466`).
+Os demais portões (`tronco`, `recuo`, `com`) entram com valor que dá 1,0 no invariante (`comando.py:468`).
 
 Fora de seus alvos, cada portão vale 1,0 (`recompensas.py:279-287`).
 
 ### 4.3 Efeitos de um fecho
 
-Depois de `avanca` (`comando.py:483-504`):
+Depois de `avanca` (`comando.py:485-506`):
 
-- Um avanço em P2 põe `v3_pegou` = True (`comando.py:498`).
-- Um avanço em P3 ("fecha_p3") põe `v3_pega_fechada` = True e mantém o índice em P3 (`comando.py:493-497`).
-- Um avanço em P0, P1 ou P2 reescreve `v3_sigma` com `max(d, Alvos.sigma_min_etapa[novo])`, põe `v3_h` = 1,0 e `v3_phi_melhor` = 0,0 (`comando.py:503-505`).
+- Um avanço em P2 põe `v3_pegou` = True (`comando.py:500`).
+- Um avanço em P3 ("fecha_p3") põe `v3_pega_fechada` = True e mantém o índice em P3 (`comando.py:495-499`).
+- Um avanço em P0, P1 ou P2 reescreve `v3_sigma` com `max(d, Alvos.sigma_min_etapa[novo])`, põe `v3_h` = 1,0 e `v3_phi_melhor` = 0,0 (`comando.py:505-507`).
 - `Alvos.sigma_min_etapa` = (0,05; 0,05; 0,08; 0,20; 0,20; 0,05; 0,0) m (`knobs.py:209`). Para o PEGAR valem os quatro primeiros.
 
-O aviso do trecho é o fecho do P3. `v3_aviso |= (v3_pega_fechada & trecho_por_detector)` (`comando.py:605-608`). O latch fica até o fim do trecho. Depois do aviso, o relógio do trecho corre até o atraso sorteado U(0,0; 1,0) s (`Cadeia.atraso_pegar_s`, `knobs.py:158`), e o trecho PEGAR acaba (`comando.py:201-216`).
+O aviso do trecho é o fecho do P3. `v3_aviso |= (v3_pega_fechada & trecho_por_detector)` (`comando.py:607-610`). O latch fica até o fim do trecho. Depois do aviso, o relógio do trecho corre até o atraso sorteado U(0,0; 1,0) s (`Cadeia.atraso_pegar_s`, `knobs.py:158`), e o trecho PEGAR acaba (`comando.py:201-216`).
 
 ### 4.4 Visitas e fechos (zona)
 
-Uma visita é o tempo em que uma etapa fica aberta. A cadeia conta visitas e fechos por etapa para a zona (`comando.py:445-453`, `comando.py:484-492`):
+Uma visita é o tempo em que uma etapa fica aberta. A cadeia conta visitas e fechos por etapa para a zona (`comando.py:447-455`, `comando.py:486-494`):
 
 - Uma visita abre quando `etapa = v3_alvo_idx` (com `v3_alvo_idx ≥ 0`, sem `v3_perdeu` e fora do estado "P3 com pega fechada") difere de `vis_e`. A etapa vira `vis_e` e `t_vis` = 0.
 - `t_vis` soma `dt` a cada passo.
 - Fecho: a visita encerra com `av & (t_vis ≥ 0)`. Conta 1 visita e 1 fecho.
 - Sem fecho por tempo: `~av & (t_vis ≥ Balanceador.zona_t_visita)` com `zona_t_visita` = 8,0 s (`knobs.py:413`). Conta 1 visita, sem fecho. A etapa continua aberta. A visita não reabre até a etapa mudar.
 - Sem fecho por troca: a etapa muda por fora (perda da caixa ou troca de tarefa) com `t_vis ≥ 0`. Conta 1 visita, sem fecho.
-- Sem fecho por reset: uma visita aberta no reset soma 1 visita à etapa (`comando.py:647-651`).
-- Os contadores vão para `cur.vis_acum` e `cur.fech_acum` (`comando.py:489-491`).
+- Sem fecho por reset: uma visita aberta no reset soma 1 visita à etapa (`comando.py:649-653`).
+- Os contadores vão para `cur.vis_acum` e `cur.fech_acum` (`comando.py:491-493`).
 
 ---
 
@@ -381,16 +382,16 @@ Uma visita é o tempo em que uma etapa fica aberta. A cadeia conta visitas e fec
 
 | Grandeza | Quem mede | Referência |
 |---|---|---|
-| Nota `s` da célula PEGAR | `CadeiaCmd._registra`, um sucesso 0 ou 1 por episódio com P0 aberto. | `comando.py:522-541` |
-| Taxa de fecho por visita (zona) | `CadeiaCmd._alvos`, por contagem de visitas e fechos. | `comando.py:445-492` |
+| Nota `s` da célula PEGAR | `CadeiaCmd._registra`, um sucesso 0 ou 1 por episódio com P0 aberto. | `comando.py:524-543` |
+| Taxa de fecho por visita (zona) | `CadeiaCmd._alvos`, por contagem de visitas e fechos. | `comando.py:447-494` |
 | Todas as subidas | `Curriculo.fecha_iteracao`, uma vez por iteração. | `balanceador.py:155-197` |
 
-`_registra` (`comando.py:522-541`) conta o PEGAR em dois momentos:
+`_registra` (`comando.py:524-543`) conta o PEGAR em dois momentos:
 
-- Na abertura do BOTAR (fatia C), com `falhou` = False (`comando.py:590`).
-- No reset do episódio, com `falhou = ~time_outs` (`comando.py:644-646`). Na fatia B é o único momento.
+- Na abertura do BOTAR (fatia C), com `falhou` = False (`comando.py:592`).
+- No reset do episódio, com `falhou = ~time_outs` (`comando.py:646-648`). Na fatia B é o único momento.
 
-O sucesso do episódio é (`comando.py:538`; `comando.py:68-70`):
+O sucesso do episódio é (`comando.py:540`; `comando.py:68-70`):
 
 `sucesso = v3_pega_fechada & ~falhou & ~v3_perdeu & (max(z[P0..P3]) == 0,0)`
 
@@ -434,7 +435,7 @@ A tabela de níveis do PEGAR é `Niveis.pegar` (`knobs.py:423`).
 | 3 | 0,15 | 4 | 0,15 | 4 |
 | 4 | 0,04 | 5 | 0,08 | 5 |
 
-O nível máximo do PEGAR é `len(Niveis.pegar) − 1` = 4 (`balanceador.py:74`). O expoente do freio é `niveis_abertos` = nível + 1, escrito em `v3_freio` na abertura do trecho (`balanceador.py:337-338`; `comando.py:516`).
+O nível máximo do PEGAR é `len(Niveis.pegar) − 1` = 4 (`balanceador.py:74`). O expoente do freio é `niveis_abertos` = nível + 1, escrito em `v3_freio` na abertura do trecho (`balanceador.py:337-338`; `comando.py:518`).
 
 Condição de subida (`balanceador.py:252-280`), para a tarefa PEGAR:
 
@@ -464,7 +465,7 @@ Subníveis do nível 0 (`knobs.py:428-430`):
 - Se `ultimo` e a média das notas das células abertas ≥ a média dos portões, `_cont += 1`. Senão `_cont = 0`.
 - Se `_cont ≥ Balanceador.iters_refino` = 100 (`knobs.py:406`), `degrau += 1` e `_cont = 0`. O degrau nunca desce.
 
-O que o degrau do PEGAR muda, quando o PEGAR é a tarefa publicada (lido de `v3_degrau`, escrito na abertura do trecho, `comando.py:517`):
+O que o degrau do PEGAR muda, quando o PEGAR é a tarefa publicada (lido de `v3_degrau`, escrito na abertura do trecho, `comando.py:519`):
 
 | Efeito | Fórmula | Referência |
 |---|---|---|
@@ -631,7 +632,7 @@ O fator `f_est` que aparece abaixo é `por_restricao(env, Recompensa.estilo_inic
 | `perda_caixa` | −1,0 fixo (`env_cfg.py:57`) | `perdeu_agora × Recompensa.perda_caixa`, com `perda_caixa` = 240,0 (`knobs.py:373`) (`recompensas.py:328-330`, `943-945`) | — | Passo sem pulso de perda |
 | `terminacao` | `Recompensa.terminacao` = −300,0 (`knobs.py:372`) | 1 se o env terminou por algo que não é `time_out` (`recompensas.py:229-231`, `948-951`) | — | Passo sem terminação |
 
-Os pesos × `step_dt` dão o custo por passo. Exemplo: `terminacao` custa −300,0 × 0,02 = −6,0 por queda. `perda_caixa` custa −1,0 × 240,0 × 0,02 = −4,8 no passo seguinte à perda (`comando.py:395-400`).
+Os pesos × `step_dt` dão o custo por passo. Exemplo: `terminacao` custa −300,0 × 0,02 = −6,0 por queda. `perda_caixa` custa −1,0 × 240,0 × 0,02 = −4,8 no passo seguinte à perda (`comando.py:397-402`).
 
 ### 7.2 Fórmula completa do `progresso`
 
@@ -755,9 +756,9 @@ Os cinco termos de `env_cfg.py:137-147`. Cada um vale no PEGAR conforme a tabela
 
 A inclinação `incl_rad` é `acos(−projected_gravity_b[z])` (`terminacoes.py:97`). A altura do joelho e do chão do joelho vêm dos sensores `altura_joelhos` (`terminacoes.py:103-107`).
 
-O `v3_degrau` que o `batente` lê é o degrau da tarefa publicada na última abertura de trecho (`comando.py:517-519`). Ele não muda durante o trecho PEGAR.
+O `v3_degrau` que o `batente` lê é o degrau da tarefa publicada na última abertura de trecho (`comando.py:519-521`). Ele não muda durante o trecho PEGAR.
 
-`time_out` não conta como queda. Se um `time_out` e uma terminação ocorrem no mesmo passo, `n_terminacao` e o `falhou` do registro tratam o passo como `time_out` (`recompensas.py:229-231`; `comando.py:644`).
+`time_out` não conta como queda. Se um `time_out` e uma terminação ocorrem no mesmo passo, `n_terminacao` e o `falhou` do registro tratam o passo como `time_out` (`recompensas.py:229-231`; `comando.py:646`).
 
 O que acontece depois de uma terminação:
 
@@ -837,7 +838,7 @@ Sinal do `erro_p3_vertical`: é o alvo menos a caixa em z (`−e[z]`), com sinal
 
 O gerenciador de recompensas registra `Episode_Reward/<termo>` = soma por episódio de cada termo (já × peso × `step_dt`) dividida por `max_episode_length_s` (20,0 s, `Cadeia.episodio_s`) (`mjlab/managers/reward_manager.py:106-110`).
 
-### 10.3 Chaves do currículo para o PEGAR (`curriculo.py:103-143`)
+### 10.3 Chaves do currículo para o PEGAR (`curriculo.py:106-146`)
 
 Publicadas como `Curriculum/v3/<chave>`, a cada reset:
 

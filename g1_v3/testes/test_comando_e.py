@@ -7,6 +7,7 @@ env. O relógio do avanço é float64, para que 25 passos de 0,02 s somem 0,5 s 
 `potencial` (o `portoes_do_alvo` da E4 ainda não existe).
 """
 import dataclasses
+import math
 import types
 import unittest
 from unittest import mock
@@ -83,7 +84,8 @@ def _env_falso(idx, tarefa=comando.PEGAR):
                                                                   pelve_de_pe=0.0),
         v3_pega_fechada=b.clone(), v3_pegou=b.clone(), v3_bota_fechada=b.clone(), v3_perdeu=b.clone(),
         v3_avancou=b.clone(), v3_relogio_alvo=z.clone(), v3_alvo_w=torch.zeros(1, 3), v3_caixa_pega_w=torch.zeros(1, 3),
-        v3_ponto_apoio=torch.zeros(1, 3),
+        v3_ponto_apoio=torch.zeros(1, 3), v3_cima_caixa_b=torch.tensor([[0.0, 0.0, 1.0]]),
+        scene={"box": types.SimpleNamespace(data=types.SimpleNamespace(root_link_quat_w=torch.tensor([[1.0, 0, 0, 0]])))},
         v3_sigma=torch.ones(1), v3_phi=torch.zeros(1), v3_h=torch.ones(1), v3_phi_melhor=torch.zeros(1),
         v3_odo=types.SimpleNamespace(pos_w=torch.tensor([[1.0, 2.0, 0.0]]), quat_w=torch.tensor([[1.0, 0, 0, 0]])),
         v3_perdeu_agora=b.clone(), extras={})
@@ -145,6 +147,32 @@ class TestCadeiaComEnvFalso(unittest.TestCase):
         # a caixa estimada no frame da base (0,3; 0; 0,1), com a base em (1; 2; 0) e rumo 0, vai a (1,3; 2; 0,1)
         self.assertEqual([round(v, 6) for v in env.v3_caixa_pega_w[0].tolist()], [1.3, 2.0, 0.1])
         self.assertEqual(env.v3_phi.tolist(), [-1.0])
+
+    def test_p0_grava_a_face_de_cima_da_caixa_e_o_reset_volta_ao_z(self):
+        # T27: o registro do P0 grava R(q)ᵀ·ez da caixa naquele passo (a face que está para cima, no frame da caixa), e só
+        # nele; o reset volta o buffer a (0, 0, 1). R = Rz(30°)·Rx(20°) (wxyz): Rᵀ·ez = Rx(−20°)·ez = (0, sin20, cos20), sem o rumo
+        a, b = math.radians(30.0) / 2, math.radians(20.0) / 2
+        qz, qx = (math.cos(a), 0.0, 0.0, math.sin(a)), (math.cos(b), math.sin(b), 0.0, 0.0)
+        quat = [qz[0] * qx[0] - qz[3] * qx[3], qz[0] * qx[1] - qz[3] * qx[2], qz[0] * qx[2] + qz[3] * qx[1],
+                qz[0] * qx[3] + qz[3] * qx[0]]
+        env = _env_falso(-1)
+        env.scene["box"].data.root_link_quat_w = torch.tensor([quat])
+        env.v3_estimador = types.SimpleNamespace(saida_b=lambda odo, q: torch.tensor([[0.3, 0, 0.1, 0, 0, 0, 0.1, 2.0]]),
+                                                 tem_leitura=lambda: torch.tensor([False]))
+        obj = _cadeia_sem_env(env)
+        obj.pega[:] = True
+        obj._sigma = lambda m, indice: torch.full((1,), 0.02)
+        obj._abre_p0(_medidas())  # sem leitura válida: não grava
+        self.assertEqual(env.v3_cima_caixa_b.tolist(), [[0.0, 0.0, 1.0]])
+        env.v3_estimador.tem_leitura = lambda: torch.tensor([True])
+        obj._abre_p0(_medidas())
+        esperado = [0.0, math.sin(math.radians(20.0)), math.cos(math.radians(20.0))]
+        for got, want in zip(env.v3_cima_caixa_b[0].tolist(), esperado):
+            self.assertAlmostEqual(got, want, places=5)
+        obj = _cadeia_de_trechos()
+        obj._env.v3_cima_caixa_b[:] = torch.tensor([[0.0, 1.0, 0.0]])
+        obj._resample(torch.tensor([0]))
+        self.assertEqual(obj._env.v3_cima_caixa_b.tolist(), [[0.0, 0.0, 1.0]])
 
     def test_compute_da_o_passo_da_odometria_uma_vez_com_a_pose_da_raiz(self):
         # PD-44: a cadeia dá o `passo` da `v3_odo` uma vez por passo, com a pose da raiz e a deriva. Um commit (fce6a42)
@@ -417,7 +445,9 @@ def _cadeia_de_trechos(n=1):
                                 fech_acum=[0] * balanceador.N_ETAPAS)  # 20/11, T13: z = 0, os critérios finais
     cur.registra = lambda celula, num, suc: cur.registros.append((num, suc))
     env = types.SimpleNamespace(
-        device="cpu", v3_cur=cur, v3_gerador=None, v3_meia=torch.full((n,), 0.1), v3_topo=torch.zeros(n), scene={}, step_dt=DT,
+        device="cpu", v3_cur=cur, v3_gerador=None, v3_meia=torch.full((n,), 0.1), v3_topo=torch.zeros(n), step_dt=DT,
+        scene={"box": types.SimpleNamespace(data=types.SimpleNamespace(root_link_quat_w=torch.tensor([[1.0, 0, 0, 0]]).repeat(n, 1)))},
+        v3_cima_caixa_b=torch.tensor([[0.0, 0.0, 1.0]]).repeat(n, 1),
         v3_fatia=torch.full((n,), comando.FATIA_B, dtype=torch.long),
         v3_tarefa=torch.full((n,), comando.ANDAR, dtype=torch.long), v3_trecho=torch.zeros(n, dtype=torch.long),
         v3_alvo_idx=torch.full((n,), -1, dtype=torch.long), v3_phi=z(), v3_h=torch.ones(n), v3_phi_melhor=z(), v3_relogio_alvo=z(),

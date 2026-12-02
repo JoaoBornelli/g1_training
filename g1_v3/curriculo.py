@@ -86,6 +86,9 @@ def garante_v3(env: "ManagerBasedRlEnv") -> None:
         _cria(env, nome, (dim,), torch.float32)
     if not hasattr(env, "v3_ancora_xy"):  # (E,2) float32, como os buffers de posição: xy da âncora da base de B e C: a caixa sem o jitter em x (E11 S4, T21)
         env.v3_ancora_xy = torch.zeros((n, 2), dtype=torch.float32, device=dev)
+    if not hasattr(env, "v3_cima_caixa_b"):  # (E,3) face de cima da caixa no PEGAR, no frame da caixa: (0,0,1), não zeros (um vetor nulo dá 90°)
+        env.v3_cima_caixa_b = torch.zeros((n, 3), dtype=torch.float32, device=dev)
+        env.v3_cima_caixa_b[:, 2] = 1.0
     if not hasattr(env, "v3_incl_imu"):  # (E,3,3) giro fixo do IMU: começa na identidade, não em zeros
         env.v3_incl_imu = torch.eye(3, device=dev).repeat(n, 1, 1)
 

@@ -20,7 +20,7 @@ PELVE_Z = 0.789
 CHAO_SOB_PELVE = -0.15  # o chão sob a pelve fica 0,15 m abaixo do pé: a quina do degrau
 
 
-def env_falso(celula, yaw, caixa_z):
+def env_falso(celula, yaw, caixa_z, quat_caixa=(1.0, 0.0, 0.0, 0.0)):
     """Env de 1 env: pelve com rumo `yaw`, caixa rígida de identidade em (base + R·TB, `caixa_z`)."""
     c, s = math.cos(yaw), math.sin(yaw)
     caixa_xy = (PELVE_XY[0] + c * TB[0] - s * TB[1], PELVE_XY[1] + s * TB[0] + c * TB[1])
@@ -29,7 +29,7 @@ def env_falso(celula, yaw, caixa_z):
         root_link_pos_w=torch.tensor([[PELVE_XY[0], PELVE_XY[1], PELVE_Z]]), root_link_quat_w=quat_pelve))
     caixa = types.SimpleNamespace(data=types.SimpleNamespace(
         root_link_pos_w=torch.tensor([[caixa_xy[0], caixa_xy[1], caixa_z]]),
-        root_link_quat_w=torch.tensor([[1.0, 0.0, 0.0, 0.0]])))
+        root_link_quat_w=torch.tensor([quat_caixa])))
     mao = types.SimpleNamespace(data=types.SimpleNamespace(found=torch.ones(1, 1)))
     cena = {"robot": robo, "box": caixa, "palma_E": mao, "palma_D": mao,
             "altura_pelve": types.SimpleNamespace(data=types.SimpleNamespace(
@@ -41,7 +41,7 @@ def env_falso(celula, yaw, caixa_z):
         device="cpu", scene=cena, v3_ref=ref, v3_cur=cur, v3_alvos=K, v3_meia=torch.tensor([0.1]),
         v3_alvo_idx=torch.zeros(1, dtype=torch.long), v3_caixa_pega_w=torch.zeros(1, 3),
         v3_alvo_w=torch.zeros(1, 3), v3_celula=torch.tensor([celula], dtype=torch.long),
-        v3_degrau=torch.zeros(1, dtype=torch.long))
+        v3_degrau=torch.zeros(1, dtype=torch.long), v3_cima_caixa_b=torch.tensor([[0.0, 0.0, 1.0]]))
 
 
 # Altura da caixa no alvo de hoje (chão sob a pelve + 0,90) e no transporte da pelve (pelve + 0,111)
@@ -55,6 +55,15 @@ class QualidadeNoTerreno(unittest.TestCase):
         # alvo é o chão sob a pelve + 0,90, 0,15 m abaixo: d = 0,15 e q = exp(−9) ≈ 0. Falha antes do conserto.
         env = env_falso(CELULA_TERRENO, yaw=math.pi / 2, caixa_z=Z_TRANSPORTE_PELVE)
         self.assertAlmostEqual(recompensas._qualidade(env)[0].item(), 1.0, places=4)
+
+
+class QualidadeComACaixaTombada(unittest.TestCase):
+    def test_caixa_tombada_90_com_cima_z_zera_a_qualidade(self):
+        # T27: a caixa no alvo mas tombada 90° em x (a face de cima capturada é o z da caixa): q = 0. Falha se `_qualidade`
+        # não passa o `v3_cima_caixa_b`: a conta antiga dava 0° para o cubo tombado e q = 1
+        meio = math.sqrt(0.5)
+        env = env_falso(-1, yaw=math.pi / 2, caixa_z=Z_ALVO_DE_HOJE, quat_caixa=(meio, meio, 0.0, 0.0))
+        self.assertEqual(recompensas._qualidade(env)[0].item(), 0.0)
 
 
 class QualidadeNoPlano(unittest.TestCase):

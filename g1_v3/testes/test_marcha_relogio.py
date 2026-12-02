@@ -115,6 +115,7 @@ def _twist(cmd, n=1, contato=(True, True)):
         step_dt=DT, v3_fase_marcha=torch.zeros(n), v3_marcha_on=torch.zeros(n, dtype=torch.bool),
         v3_acerto_marcha=torch.ones(n), v3_t_empurrao=torch.full((n,), float("-inf")), v3_ancora=torch.zeros(n, 4),
         v3_incl_max_seg=torch.zeros(n), v3_perdeu=torch.zeros(n, dtype=torch.bool),
+        v3_cima_caixa_b=torch.tensor([[0.0, 0.0, 1.0]]).repeat(n, 1),
         v3_cur=types.SimpleNamespace(id_celula=lambda tarefa, tipo: 1, restricao=lambda: 1.0, registra=mock.Mock()),
         scene={"box": types.SimpleNamespace(data=types.SimpleNamespace(
                    root_link_quat_w=torch.tensor([[1.0, 0.0, 0.0, 0.0]]).repeat(n, 1))),

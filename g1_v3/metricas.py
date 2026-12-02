@@ -332,7 +332,7 @@ def inclinacao_da_caixa_no_p3(env) -> torch.Tensor:
 
     ⚠ `reduce="max"` no cfg: o PICO no P3 (S §14), e não a média do episódio.
     """
-    incl = inclinacao_da_caixa(env.scene[CAIXA].data.root_link_quat_w)
+    incl = inclinacao_da_caixa(env.scene[CAIXA].data.root_link_quat_w, env.v3_cima_caixa_b)
     return torch.where(env.v3_alvo_idx == P3, incl, torch.zeros_like(incl))
 
 

@@ -277,7 +277,7 @@ class TestCriterioEfetivo(unittest.TestCase):
                     device="cpu", scene=cena, v3_alvos=k, v3_meia=torch.tensor([0.1]), v3_topo_destino=torch.zeros(1),
                     v3_degrau=torch.zeros(1, dtype=torch.long), v3_caixa_pega_w=torch.zeros(1, 3),
                     v3_perdeu=torch.zeros(1, dtype=torch.bool), v3_ponto_apoio=torch.zeros(1, 3),
-                    v3_alvo_idx=torch.tensor([idx]), v3_sigma=torch.tensor([0.3]),
+                    v3_cima_caixa_b=torch.tensor([[0.0, 0.0, 1.0]]), v3_alvo_idx=torch.tensor([idx]), v3_sigma=torch.tensor([0.3]),
                     v3_ref=types.SimpleNamespace(palmas_de_pe_b=torch.zeros(2, 3)), v3_massa=torch.ones(1),
                     sim=types.SimpleNamespace(mj_model=types.SimpleNamespace(opt=types.SimpleNamespace(gravity=(0.0, 0.0, -9.81)))))
                 with mock.patch.object(recompensas, "ref_do_alvo", return_value=torch.zeros(1, 8)), \

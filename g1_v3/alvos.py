@@ -128,11 +128,15 @@ def frame_da_caixa(quat_caixa_w, rumo_base):
     return torch.stack([x, y, z], -1)
 
 
-def inclinacao_da_caixa(quat_caixa_w):
-    """Ângulo (E,) em rad entre a face mais vertical da caixa e a vertical. Zero com uma face na vertical."""
+def inclinacao_da_caixa(quat_caixa_w, cima_b):
+    """Ângulo (E,) em rad entre a face que estava para cima no início do PEGAR e a vertical do mundo.
+
+    `cima_b` (E,3) é essa face no frame da caixa (`v3_cima_caixa_b`, capturada na abertura do P0). Sem `abs` e sem
+    `max`: a face mais vertical de um cubo contaria a caixa tombada 90° como nivelada, e a de cabeça para baixo dá 180°.
+    """
     r = _matriz_do_quat(quat_caixa_w)
-    cos_max = r[:, 2, :].abs().max(-1).values  # cosseno da face mais vertical
-    return torch.acos(cos_max.clamp(0.0, 1.0))
+    cos = torch.einsum("eij,ej->ei", r, cima_b.to(r))[:, 2]  # z do mundo de R·cima_b
+    return torch.acos(cos.clamp(-1.0, 1.0))
 
 
 def palmas_alvo_caixa(indice, a, k):
