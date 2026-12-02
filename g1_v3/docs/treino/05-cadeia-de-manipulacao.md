@@ -531,7 +531,7 @@ Soma (`recompensas.py:899-906`): as conquistas só pagam quando `mantem = ~sem_c
 
 Fator h (`recompensas.py:879-894`):
 - Etapas P0 a B3 com Φ pago: `h ← min(1; h·exp(−dt/tau_renda) + recarga_renda · relu(Φ_pago_etapa − phi_melhor))`. `Recompensa.tau_renda` = 3,0 s (`knobs.py:351`); `recarga_renda` = 5,0 (`knobs.py:352`). `v3_phi_melhor` guarda o maior Φ da etapa.
-- CARREGAR com pega fechada e sem perda (`carrega`): `h ← h + (dt/tau_renda)·(sinal − h)` (`recompensas.py:881,873`). O sinal tem dois ramos (`recompensas.py:883-890`):
+- CARREGAR com pega fechada e sem perda (`carrega`): `h ← h + (dt/tau_renda)·(sinal − h)` (`recompensas.py:881,880`). O sinal tem dois ramos (`recompensas.py:883-890`):
   - Com comando linear ou de giro ativo (módulo maior ou igual a `Comando.limiar_canal` = 0,02, `knobs.py:138`): `g_marcha · (com_lin·clamp(r_lin; 0; 1) + com_ang·clamp(r_ang; 0; 1)) / max(nº de canais ativos; 1)`. `r_lin` e `r_ang` são o rastreio normalizado (`potencial.rastreio_normalizado`) e `g_marcha` o fator do twist (`comando.py:872`).
   - Sem comando: `clamp((1 + r_lin)·(1 + r_ang); 0; 1)`, sem `g_marcha`.
   - Nos dois ramos o sinal é multiplicado por `rampa(d_transporte; 0,05; 0,25)` (`Recompensa.qualidade_larga` = (0,05; 0,25) m, `knobs.py:355`), com `d_transporte` o `d` de `_qualidade` (`recompensas.py:583-598`).
@@ -552,7 +552,7 @@ O que o degrau aperta na cadeia, com o degrau d da tarefa corrente, salvo quando
 | Limite de inclinação da caixa (invariante, portão `incl` do Φ, qualidade do CARREGAR) | `30 + (15 − 30)·d/5` graus | 30; 27; 24; 21; 18; 15 | `recompensas.py:472-474`; `knobs.py:204-205` |
 | σ do pouso no B1 (fator de pouso do Φ) | `1,0 + (0,35 − 1,0)·d/5` m/s | 1,00; 0,87; 0,74; 0,61; 0,48; 0,35 | `recompensas.py:560`; `knobs.py:372` |
 | Terminação `chegada` no BOTAR: limite de velocidade de descida no primeiro toque | `1,0 + (0,25 − 1,0)·d/5` m/s | 1,00; 0,85; 0,70; 0,55; 0,40; 0,25 | `terminacoes.py:149`; `Terminacao.chegada` = (1,0; 0,25), `knobs.py:385` |
-| Peso do custo `sacudida` e do custo `aperto` (P3 e B1) | `d/5` | 0; 0,2; 0,4; 0,6; 0,8; 1,0 | `recompensas.py:968,962` |
+| Peso do custo `sacudida` e do custo `aperto` (P3 e B1) | `d/5` | 0; 0,2; 0,4; 0,6; 0,8; 1,0 | `recompensas.py:968,969` |
 | Joelho do custo `contato_laje` (N) | `50 + (10 − 50)·d/5` | 50; 42; 34; 26; 18; 10 | `recompensas.py:914`; `Recompensa.laje_joelho_N` = (50,0; 10,0), `knobs.py:306` |
 | Terminação `batente` | liga com `v3_degrau >= Refino.degrau_batente` = 1 | | `terminacoes.py:164,181`; `knobs.py:552` |
 

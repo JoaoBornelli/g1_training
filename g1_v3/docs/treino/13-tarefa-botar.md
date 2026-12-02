@@ -427,7 +427,7 @@ O degrau é um contador de 0 a 5 que aperta as regras do BOTAR e, pelo degrau gl
 | `incl_lim`: limite de inclinação da caixa no invariante e no Φ | 30,0° | 15,0° | Portão `incl` (B1, B2); fecho do B1 e do B2 | `Alvos.incl_inicio_graus`, `incl_fim_graus` (`knobs.py:204-205`); `recompensas.py:472-474` |
 | σ do pouso | 1,0 m/s | 0,35 m/s | Fator de pouso do Φ do B1 | `Recompensa.sigma_pouso` (`knobs.py:372`); `recompensas.py:560` |
 | Força do joelho da laje | 50,0 N | 10,0 N | `contato_laje` | `Recompensa.laje_joelho_N` (`knobs.py:306`); `recompensas.py:914` |
-| Fator de `sacudida` e `aperto` | 0 | 1 | Custos no B1 | `recompensas.py:968,961` |
+| Fator de `sacudida` e `aperto` | 0 | 1 | Custos no B1 | `recompensas.py:968,968` |
 | Limite da terminação `chegada` | 1,0 m/s | 0,25 m/s | Terminação | `Terminacao.chegada` (`knobs.py:385`); `terminacoes.py:149` |
 | Terminação `batente` | desligada com d < 1 | ligada com d ≥ 1 | Terminação | `Refino.degrau_batente` 1 (`knobs.py:552`); `terminacoes.py:164` |
 
@@ -555,7 +555,7 @@ Tuplas de tarefa (`env_cfg.py:33-36`): `TODAS` = ANDAR, PEGAR, CARREGAR, BOTAR; 
 
 ### 7.2 Tabela dos 23 termos
 
-Legenda dos fatores: **E** = fator de estilo `0,25 + 0,75·restrição` (`recompensas.py:463-469`; `Recompensa.estilo_inicio` 0,25, `knobs.py:263`). **S1** = `por_restricao(0,0; so="ANDAR")`: vale a restrição só no ANDAR e **1** nas outras tarefas, portanto 1 no BOTAR (`recompensas.py:463-469`). **D** = fator do degrau `d/5`, com d = `v3_degrau` (`recompensas.py:968,961`). O peso, o valor numérico e o dt: valor por passo = peso × termo × 0,02.
+Legenda dos fatores: **E** = fator de estilo `0,25 + 0,75·restrição` (`recompensas.py:463-469`; `Recompensa.estilo_inicio` 0,25, `knobs.py:263`). **S1** = `por_restricao(0,0; so="ANDAR")`: vale a restrição só no ANDAR e **1** nas outras tarefas, portanto 1 no BOTAR (`recompensas.py:463-469`). **D** = fator do degrau `d/5`, com d = `v3_degrau` (`recompensas.py:968,968`). O peso, o valor numérico e o dt: valor por passo = peso × termo × 0,02.
 
 | # | Termo | Tuplas | Peso (knob; valor) | Fórmula resumida | Fatores | Vale zero quando | Ref. |
 |---|---|---|---|---|---|---|---|
@@ -686,7 +686,7 @@ Knobs: `Alvos.faixa_tronco_graus` 15,0° (`knobs.py:227`); `Alvos.delta_tronco_g
 
 #### 7.3.6 `sacudida` e `aperto`
 
-- `sacudida = [Σ(Δv_lin/(dt·5,04))² + Σ(Δω/(dt·31,56))²] · (d/5)`, com Δ = velocidade da caixa no mundo (6 componentes) menos a da chamada anterior (`recompensas.py:349-352,940-951`). O estado `v_ant` anda mesmo fora da tarefa (`recompensas.py:966`). Só vale com o alvo em P3 ou B1 (`recompensas.py:967`).
+- `sacudida = [Σ(Δv_lin/(dt·5,04))² + Σ(Δω/(dt·31,56))²] · (d/5)`, com Δ = velocidade da caixa no mundo (6 componentes) menos a da chamada anterior (`recompensas.py:349-352,947-958`). O estado `v_ant` anda mesmo fora da tarefa (`recompensas.py:966`). Só vale com o alvo em P3 ou B1 (`recompensas.py:967`).
 - `aperto = min(F_esq, F_dir)/F_ref · (d/5)`, só com o alvo em P3 ou B1 (`recompensas.py:972-981`).
 
 #### 7.3.7 `perda_caixa` e `terminacao`

@@ -297,7 +297,8 @@ class TestTroncoEGiroDoTronco(unittest.TestCase):
             data=types.SimpleNamespace(projected_gravity_b=t(*g_pelve).reshape(1, 3),
                                        body_link_quat_w=t(*quat_tronco).reshape(1, 1, 4),
                                        body_link_ang_vel_w=t(*ang_tronco_w).reshape(1, 1, 3),
-                                       root_link_ang_vel_b=t(*ang_pelve_b).reshape(1, 3)),
+                                       root_link_ang_vel_b=t(*ang_pelve_b).reshape(1, 3),
+                                       gravity_vec_w=t(0.0, 0.0, -1.0).reshape(1, 3)),
             find_bodies=lambda nomes, preserve_order=False: ([0], None))
         return types.SimpleNamespace(device="cpu", num_envs=1, v3_tarefa=torch.tensor([TAREFAS.index("ANDAR")]),
                                      v3_cur=types.SimpleNamespace(restricao=lambda: 1.0), scene={"robot": robo})
@@ -312,6 +313,13 @@ class TestTroncoEGiroDoTronco(unittest.TestCase):
         a = math.radians(graus) / 2
         return (math.cos(a), 0.0, math.sin(a), 0.0)
 
+    @staticmethod
+    def _rumo_e_roll(rumo, roll):
+        """Quatérnio (w, x, y, z) de R = Rz(rumo)·Rx(roll): o produto qz·qx com qz = (c(rumo/2), 0, 0, s(rumo/2)) e qx = (c(roll/2), s(roll/2), 0, 0)."""
+        cz, sz = math.cos(math.radians(rumo) / 2), math.sin(math.radians(rumo) / 2)
+        cx, sx = math.cos(math.radians(roll) / 2), math.sin(math.radians(roll) / 2)
+        return (cz * cx, cz * sx, sz * sx, sz * cx)
+
     def test_tronco_plano_com_tronco_10_graus_e_pelve_nivelada_vale_sin2_10(self):
         env = self._env((0.0, 0.0, -1.0), self._roll(10.0), (0.0, 0.0, 0.0))
         out = recompensas.tronco_plano(env, self.ANDAR_CARREGAR)
@@ -322,6 +330,21 @@ class TestTroncoEGiroDoTronco(unittest.TestCase):
         env = self._env(g_pelve, self._roll(10.0), (0.0, 0.0, 0.0))
         out = recompensas.tronco_plano(env, self.ANDAR_CARREGAR)
         self.assertAlmostEqual(float(out[0]), math.sin(math.radians(5.0)) ** 2 + math.sin(math.radians(10.0)) ** 2, places=5)
+
+    def test_tronco_plano_com_pelve_5_graus_e_tronco_nivelado_vale_so_a_pelve(self):
+        g_pelve = (0.0, math.sin(math.radians(5.0)), -math.cos(math.radians(5.0)))
+        env = self._env(g_pelve, self._roll(0.0), (0.0, 0.0, 0.0))
+        out = recompensas.tronco_plano(env, self.ANDAR_CARREGAR)
+        self.assertAlmostEqual(float(out[0]), math.sin(math.radians(5.0)) ** 2, places=5)
+
+    def test_giro_xy_pelve_girando_e_tronco_parado_vale_so_a_pelve(self):
+        env = self._env((0.0, 0.0, -1.0), self._roll(0.0), (0.0, 0.0, 0.0), ang_pelve_b=(1.0, 0.0, 0.0))
+        self.assertAlmostEqual(float(recompensas.giro_xy(env, self.TODAS)[0]), 1.0, places=5)
+
+    def test_giro_xy_pelve_e_tronco_girando_soma_as_duas_parcelas(self):
+        # pelve ω_x = 1 (parcela 1) e tronco ω_y = 2 no frame dele (parcela 4): 5
+        env = self._env((0.0, 0.0, -1.0), self._roll(0.0), (0.0, 2.0, 0.0), ang_pelve_b=(1.0, 0.0, 0.0))
+        self.assertAlmostEqual(float(recompensas.giro_xy(env, self.TODAS)[0]), 5.0, places=5)
 
     def test_giro_xy_tronco_girando_em_x_vale_1(self):
         env = self._env((0.0, 0.0, -1.0), self._roll(0.0), (1.0, 0.0, 0.0))
@@ -337,6 +360,13 @@ class TestTroncoEGiroDoTronco(unittest.TestCase):
         self.assertAlmostEqual(float(recompensas.giro_xy(env, self.TODAS)[0]), 1.0, places=5)
         env = self._env((0.0, 0.0, -1.0), self._pitch(90.0), (1.0, 0.0, 0.0))
         self.assertAlmostEqual(float(recompensas.giro_xy(env, self.TODAS)[0]), 0.0, places=5)
+
+    def test_giro_xy_do_tronco_com_rumo_e_inclinacao_usa_o_inverso_do_quaternio(self):
+        # R = Rz(90°)·Rx(30°); ω no mundo = (1, 0, 0). Frame do tronco: ω_b = Rᵀ·ω_w = Rx(−30°)·Rz(−90°)·(1, 0, 0)
+        # = Rx(−30°)·(0, −1, 0) = (0, −cos30°, +sin30°), então ω_xy² = cos²30° = 0,75.
+        # Com R·ω_w no lugar de Rᵀ·ω_w: Rz(90°)·Rx(30°)·(1, 0, 0) = (0, 1, 0), então ω_xy² = 1 (outro valor).
+        env = self._env((0.0, 0.0, -1.0), self._rumo_e_roll(90.0, 30.0), (1.0, 0.0, 0.0))
+        self.assertAlmostEqual(float(recompensas.giro_xy(env, self.TODAS)[0]), math.cos(math.radians(30.0)) ** 2, places=5)
 
 
 if __name__ == "__main__":
