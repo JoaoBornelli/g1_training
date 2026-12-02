@@ -92,9 +92,10 @@ class PhiDoB1(unittest.TestCase):
 class F9PortaoDoTronco(unittest.TestCase):
     """F9 P2 / R1: o desvio do tronco que entra no portão é de um lado só, relu(incl − IK) (S §8.2); no B3 vale 1."""
 
-    def _portoes(self, indice, tronco_graus, ik_graus, forca_N=0.0, massa=1.0, apoio_N=0.0):
+    def _portoes(self, indice, tronco_graus, ik_graus, forca_N=0.0, massa=1.0, apoio_N=0.0, vel_caixa=0.0):
         """Portões que `_phi_env` monta, com o tronco e a referência do tronco dados; o resto do env em repouso.
-        `forca_N`: força normal de cada palma nas faces ±y da caixa (sensor `caixa_faces`, 12 fatias)."""
+        `forca_N`: força normal de cada palma nas faces ±y da caixa (sensor `caixa_faces`, 12 fatias). `vel_caixa`: a caixa
+        anda a essa velocidade em x (m/s); a chave `excesso_v` devolve o `excesso_v` que `_phi_env` passou à distância."""
         class Cena(dict):
             env_origins = torch.zeros(1, 3)
 
@@ -104,7 +105,7 @@ class F9PortaoDoTronco(unittest.TestCase):
                                        site_pos_w=torch.zeros(1, 2, 3)),
             find_sites=lambda nomes: ([0, 1], None))
         caixa = types.SimpleNamespace(data=types.SimpleNamespace(
-            root_link_pos_w=torch.zeros(1, 3), root_link_quat_w=quat, root_link_lin_vel_w=torch.zeros(1, 3)))
+            root_link_pos_w=torch.zeros(1, 3), root_link_quat_w=quat, root_link_lin_vel_w=torch.tensor([[vel_caixa, 0.0, 0.0]])))
         normal, achado = torch.zeros(1, 12, 3), torch.zeros(1, 12)
         normal[0, 0, 1], normal[0, 1, 1], achado[0, :2] = 1.0, -1.0, 1.0  # fatia 0: face +y; fatia 1: face −y
         cena = Cena(robot=robo, box=caixa, altura_pelve=types.SimpleNamespace(
@@ -132,10 +133,17 @@ class F9PortaoDoTronco(unittest.TestCase):
                                   return_value=(torch.zeros(1, 8, 2), torch.zeros(1, 2), t(True, torch.bool))), \
                 mock.patch.object(recompensas, "_recuo_ref", return_value=torch.zeros(1)), \
                 mock.patch.object(recompensas, "alvo_da_caixa_w", return_value=torch.zeros(1, 3)), \
-                mock.patch.object(recompensas, "distancia_do_alvo", return_value=torch.zeros(1)), \
+                mock.patch.object(recompensas, "distancia_do_alvo", return_value=torch.zeros(1)) as dist, \
                 mock.patch.object(recompensas, "portoes_do_alvo", side_effect=espia):
             _, conquistas = recompensas._phi_env(env, env.v3_alvo_idx, env.v3_sigma)
-        return {**espiado["g"], "pega": conquistas[:, 1], "palmas": conquistas[:, 0], "peso": conquistas[:, 2]}
+        return {**espiado["g"], "pega": conquistas[:, 1], "palmas": conquistas[:, 0], "peso": conquistas[:, 2],
+                "excesso_v": dist.call_args.args[8]}  # posição 8: depois de `deficit_apoio`
+
+    def test_phi_passa_o_excesso_de_velocidade_da_caixa_a_distancia(self):
+        # 02/12, T24: excesso_v = relu(‖v_caixa‖ − v_parada). Com a caixa a v_parada + 0,10 m/s o excesso é 0,10; abaixo de
+        # v_parada é 0 (o relu); sem o `− v_parada` o excesso seria v_parada + 0,10
+        self.assertAlmostEqual(self._portoes(B1, 0.0, 0.0, vel_caixa=A.v_parada + 0.10)["excesso_v"].item(), 0.10, places=5)
+        self.assertEqual(self._portoes(B1, 0.0, 0.0, vel_caixa=A.v_parada / 2)["excesso_v"].item(), 0.0)
 
     def test_maos_paga_a_firmeza_da_pega_pelo_peso(self):
         # 11/11: maos = tanh(min F / F_pega), F_pega = margem_pega · m·g / (2μ), μ = DR.atrito_pad[0]. Com 1 kg e 20 N

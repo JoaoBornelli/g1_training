@@ -303,6 +303,19 @@ class TestCriterioEfetivo(unittest.TestCase):
             obj._dist(m, torch.tensor([P3]))
         self.assertIs(dist.call_args.args[-1], A)  # o `d` da cadeia (o σ) lê o final
 
+    def test_o_d_da_cadeia_passa_o_excesso_de_velocidade_da_caixa(self):
+        # 02/12, T24: excesso_v = relu(‖v_caixa‖ − v_parada), o mesmo do `_phi_env`; posição 8: depois de `deficit_apoio`.
+        # A caixa a v_parada + 0,10 m/s dá 0,10; abaixo de v_parada dá 0 (o relu)
+        obj, env = _cadeia(P3, [1.0] * N)
+        for vel, esperado in ((A.v_parada + 0.10, 0.10), (A.v_parada / 2, 0.0)):
+            m = ce._medidas()
+            m["v_caixa"] = torch.tensor([[vel, 0.0, 0.0]])
+            with mock.patch.object(recompensas, "alvo_da_caixa_w", return_value=torch.zeros(1, 3)), \
+                    mock.patch.object(recompensas, "distancia_do_alvo", return_value=torch.zeros(1)) as dist:
+                obj._dist(m, torch.tensor([B1]))
+            with self.subTest(vel=vel):
+                self.assertAlmostEqual(dist.call_args.args[8].item(), esperado, places=5)
+
     def test_a_qualidade_do_carregar_muda_com_o_z_do_p3(self):
         # a caixa a 17 cm do ponto de transporte: com o P3 largo (20 cm) a qualidade fica perto de 0,49; com o final, 0
         obj, env = _cadeia(P3, [0.0] * 3 + [1.0] + [0.0] * 3)

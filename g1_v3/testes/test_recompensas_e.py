@@ -156,9 +156,13 @@ class TestDistancia(unittest.TestCase):
         self.assertAlmostEqual(self._d_b(4, deficit=1.0, caixa_x=0.0), K.escala_apoio_b1, places=6)
 
     def test_b1_soma_o_excesso_de_velocidade(self):
-        # 01/12, T24: excesso 0,1 m/s com o resto 0 dá escala_v_b1 · 0,1 (= 0,03 com escala 0,3)
-        self.assertAlmostEqual(self._d_b(4, excesso=0.1), 0.1 * K.escala_v_b1, places=6)
+        # 01/12, T24: excesso 0,1 m/s com o resto 0 dá 0,03 (escala 0,3). Com d_caixa 0,04 e excesso 0,1 os dois termos
+        # valem: em quadratura d = hypot(0,04, 0,03) = 0,05; a soma em linha daria 0,07
         self.assertAlmostEqual(self._d_b(4, excesso=0.1), 0.03, places=6)
+        self.assertAlmostEqual(self._d_b(4, caixa_x=0.04, excesso=0.1), 0.05, places=6)
+        # os três termos juntos (caixa 0,04, déficit 1 → 0,10, excesso 0,1 → 0,03): √(0,04² + 0,10² + 0,03²); somar o
+        # déficit e o excesso antes da quadratura daria hypot(0,04, 0,13) = 0,136
+        self.assertAlmostEqual(self._d_b(4, caixa_x=0.04, deficit=1.0, excesso=0.1), math.sqrt(0.0125), places=6)
 
     def test_excesso_de_velocidade_so_vale_no_b1(self):
         # 01/12, T24: P0, P3 e B3 ignoram o excesso de velocidade da caixa

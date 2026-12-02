@@ -240,8 +240,8 @@ def distancia_do_alvo(indice, palmas_c, caixa_w, caixa_alvo_w, dpelve, dtronco_g
 
     palmas_c (E,2,3) no frame da caixa (PD-29); dpelve e dtronco_graus (E,); dpalmas_b4 (E,): a maior das duas
     distâncias palma–`palmas_de_pe_b` no frame da base; deficit_apoio (E,) em [0, 1] = relu(1 − apoio/(apoio_b1_mg·peso));
-    excesso_v (E,) em m/s = relu(‖v_caixa‖ − v_parada), a velocidade linear da caixa no mundo. Só o B1 lê os dois últimos.
-    Mesma conta de `parte0/item1_phi` quando os dois últimos valem 0.
+    excesso_v (E,) em m/s = relu(‖v_caixa‖ − v_parada), a velocidade linear da caixa no mundo. Só o B1 lê `deficit_apoio` e
+    `excesso_v`. Mesma conta de `parte0/item1_phi` quando `dpalmas_b4`, `deficit_apoio` e `excesso_v` valem 0.
     """
     d_palma = (palmas_c - alvos.palmas_alvo_caixa(indice, a, k)).norm(dim=-1).mean(-1)
     d_caixa = (caixa_w - caixa_alvo_w).norm(dim=-1)
