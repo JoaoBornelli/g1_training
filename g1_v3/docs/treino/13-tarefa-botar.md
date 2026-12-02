@@ -635,7 +635,7 @@ Distância `d` por etapa (`distancia_do_alvo`, `recompensas.py:232-252`, com os 
 
 | Etapa | `d` |
 |---|---|
-| B1 | hypot(‖caixa − alvo B1‖, `escala_apoio_b1`·déficit), com déficit = relu(1 − F_apoio/(`apoio_b1_mg`·peso)); `Alvos.escala_apoio_b1` 0,10 m (`knobs.py:193`); `Alvos.apoio_b1_mg` 0,8 (`knobs.py:192`) |
+| B1 | hypot(‖caixa − alvo B1‖, `escala_apoio_b1`·déficit, `escala_v_b1`·relu(‖v_caixa‖ − `v_parada`)), com déficit = relu(1 − F_apoio/(`apoio_b1_mg`·peso)); `Alvos.escala_apoio_b1` 0,10 m (`knobs.py:193`); `Alvos.escala_v_b1` 0,3 s (`knobs.py:194`); `Alvos.apoio_b1_mg` 0,8 (`knobs.py:192`) |
 | B2 | Média das duas palmas de ‖palma no frame da caixa − palma alvo‖; a palma alvo do B2 tem x = 0, y = ±(a + `palma_face` + `b2_afasta`), z = 0; `palma_face` 0,045 m (`knobs.py:178`), `b2_afasta` 0,05 m (`knobs.py:196`) (`alvos.py:138-154`) |
 | B3 | hypot(hypot(Δpelve/`tol_pelve_b3`, Δtronco°/`tol_tronco_b3_graus`), Δpalmas/`tol_palmas_b3`), adimensional; tolerâncias finais `Alvos.tol_pelve_b3` 0,03 m, `tol_tronco_b3_graus` 5,0° e `tol_palmas_b3` 0,05 m (`knobs.py:198-200`, valores de `Detector.tol_pelve`, `tol_tronco_graus` e `tol_palma`, `knobs.py:166-168`). A pelve do Δpelve é a altura do sensor `altura_pelve` menos a pelve de referência do alvo (`recompensas.py:544`), e não a medida do fecho (seção 4.5) |
 

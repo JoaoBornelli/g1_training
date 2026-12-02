@@ -461,7 +461,7 @@ Freio:
 |---|---|
 | P0, P1, P2, B2 | Média, sobre as duas palmas, da distância entre `palmas_c` e `palmas_alvo_caixa(idx)` no frame da caixa. |
 | P3 | `hypot(norm(caixa − alvo), Δpelve · tol_transporte_p3 / tol_pelve_p3)`. A razão usa os valores finais (0,05 / 0,03). |
-| B1 | `hypot(norm(caixa − alvo), escala_apoio_b1 · deficit)`, com `deficit = relu(1 − apoio_N / (apoio_b1_mg · peso_N))` e `Alvos.escala_apoio_b1` = 0,10 m (`knobs.py:193`). |
+| B1 | `hypot(norm(caixa − alvo), escala_apoio_b1 · deficit, escala_v_b1 · relu(norm(v_caixa) − v_parada))`, com `deficit = relu(1 − apoio_N / (apoio_b1_mg · peso_N))`, `Alvos.escala_apoio_b1` = 0,10 m (`knobs.py:193`) e `Alvos.escala_v_b1` = 0,3 s (`knobs.py:194`). |
 | B3 | `sqrt((Δpelve / tol_pelve_b3)² + (Δtronco / tol_tronco_b3_graus)² + (dpalmas / tol_palmas_b3)²)`. Adimensional. |
 
 No Φ (`_phi_env`, `recompensas.py:527-577`) a referência da pelve e do tronco é `ref_do_alvo(idx)`: pelve e tronco da grade (IK) para P0, P1, P2, B1, B2; `pelve_com_caixa(a)` e tronco 0 para P3; `pelve_de_pe` e tronco 0 para B3 (`observacoes.py:116-130`).
@@ -775,6 +775,7 @@ Todos os valores são os de `knobs.py`.
 | `raio_b1` | 0,10 m | Raio ao ponto de soltura no fecho do B1 e `fora_do_alvo` da perda (zona 0,20 no fecho). |
 | `apoio_b1_mg` | 0,8 | Fração do peso que a laje carrega no fecho do B1. Entra no `deficit` do d do B1. Sem zona. |
 | `escala_apoio_b1` | 0,10 m | Converte o déficit de apoio em distância no d do B1. |
+| `escala_v_b1` | 0,3 s | Converte o excesso de velocidade da caixa acima de `v_parada` em distância no d do B1. |
 | `tempo_b1` | 0,3 s | Permanência do B1 (zona 0,1). |
 | `v_parada` | 0,05 m/s | Caixa parada no B1 e no B2. Sem zona. |
 | `b2_afasta` | 0,05 m | Afastamento das palmas no B2 (zona 0,02) e no alvo das palmas do B2 usado no d. |

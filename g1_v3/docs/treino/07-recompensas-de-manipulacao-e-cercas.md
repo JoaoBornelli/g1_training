@@ -503,7 +503,7 @@ O Φ de um alvo mede a proximidade ao alvo corrente, em [0, 1]. O valor vem de `
 |---|---|
 | P0, P1, P2, B2 | média, sobre as duas palmas, de `‖palma − palma_alvo‖` no frame da caixa |
 | P3 | `hypot(‖caixa − alvo_P3‖, Δpelve · tol_transporte_p3/tol_pelve_p3)` |
-| B1 | `hypot(‖caixa − alvo_B1‖, escala_apoio_b1 · déficit_apoio)` |
+| B1 | `hypot(‖caixa − alvo_B1‖, escala_apoio_b1 · déficit_apoio, escala_v_b1 · relu(‖v_caixa‖ − v_parada))` |
 | B3 | `√((Δpelve/tol_pelve_b3)² + (Δtronco/tol_tronco_b3_graus)² + (dpalmas/tol_palmas_b3)²)` |
 | −1 | 0 |
 
@@ -514,7 +514,7 @@ Definições:
 - `Δpelve` = `altura_pelve − ref_do_alvo[:, 6]` (m). `Δtronco` = `incl_torso − rad2deg(ref_do_alvo[:, 7])` (graus) (`recompensas.py:544`, `recompensas.py:554`).
 - `déficit_apoio` = `relu(1 − apoio_N / (apoio_b1_mg · peso_N))`. `apoio_N` é a soma de `|Fz|` do sensor `apoio_caixa`. `peso_N` = `v3_massa · g`, com `g` lido de `env.sim.mj_model.opt.gravity[2]` (`recompensas.py:550-552`).
 - `dpalmas` = a maior das duas distâncias palma–`palmas_de_pe_b`, no frame da base (`recompensas.py:547-549`).
-- Valores: `p0_frente` = 0,05 m, `palma_face` = 0,045 m, `folga_p1` = 0,02 m, `b2_afasta` = 0,05 m, `z_transporte` = 0,90 m, `tol_transporte_p3` = 0,05 m, `tol_pelve_p3` = 0,03 m, `escala_apoio_b1` = 0,10 m, `apoio_b1_mg` = 0,8, `tol_pelve_b3` = 0,03 m, `tol_tronco_b3_graus` = 5,0 graus, `tol_palmas_b3` = 0,05 m (`knobs.py:175`, `:178-179`, `:193`, `:196`, `:187-188`, `:192`, `:198-202`).
+- Valores: `p0_frente` = 0,05 m, `palma_face` = 0,045 m, `folga_p1` = 0,02 m, `b2_afasta` = 0,05 m, `z_transporte` = 0,90 m, `tol_transporte_p3` = 0,05 m, `tol_pelve_p3` = 0,03 m, `escala_apoio_b1` = 0,10 m, `escala_v_b1` = 0,3 s, `apoio_b1_mg` = 0,8, `tol_pelve_b3` = 0,03 m, `tol_tronco_b3_graus` = 5,0 graus, `tol_palmas_b3` = 0,05 m (`knobs.py:175`, `:178-179`, `:193`, `:196`, `:187-188`, `:192`, `:198-202`).
 
 **Portões** (`portoes_do_alvo`, `recompensas.py:255-279`). A rampa é `rampa(x, lim, Δ) = clamp(1 − (x − lim)/Δ, 0, 1)` (`potencial.py:23-29`): vale 1 abaixo de `lim` e cai linear a 0 em `lim + Δ`. Cada portão está em [0, 1] e vale 1 fora do conjunto de alvos em que age.
 
