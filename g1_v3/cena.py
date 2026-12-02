@@ -336,12 +336,10 @@ class PadraoSolaCfg(GridPatternCfg):
     acima da face de baixo; com o sensor em `ray_alignment="base"`, os raios seguem a orientação da sola, e a distância
     de um raio menos `alto` é a folga da sola ao terreno, na direção da sola. `adiante` = 0.
 
-    `altura_pes`: o frame é o `ankle_roll_link`; a grade cobre a sola e `adiante_pe` à frente da ponta (T26), e o `heights`
-    é a folga do tornozelo sobre o terreno mais alto da grade. `alto` é a altura da origem acima do tornozelo (acima de
-    qualquer degrau). `adiante` desloca a grade em x: a sola vai de −0,064 a +0,142 no frame do tornozelo e a grade, que
-    nasce centrada, sobe para cobri-la mais a frente.
+    `altura_pes`: o frame é o `ankle_roll_link`, `alto` é a altura da origem acima do tornozelo e `heights` é a folga do
+    tornozelo sobre o terreno mais alto da grade. A extensão em x e o `adiante` dessa grade estão em `sensores`.
 
-    `adiante` (m) soma ao x de todas as origens; com 0 a grade é a de sempre. Os pontos em z saem 0,002 + `alto`.
+    `adiante` (m) soma ao x de todas as origens; com 0 a grade é a de sempre, centrada no frame. Os pontos em z saem 0,002 + `alto`.
     """
     size: tuple[float, float] = (0.19, 0.19 / 3)  # x de −0,095 a +0,095 (sola de −0,104 a +0,102); y de −0,032 a +0,032 (meia largura 0,037)
     resolution: float = 0.095 / 3

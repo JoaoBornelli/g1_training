@@ -95,13 +95,17 @@ def n_vivo(perdeu) -> torch.Tensor:
     return 1.0 - perdeu.float()
 
 
-def n_altura_pe(h, v_xy, alvo, std, tanh_k) -> torch.Tensor:
+def n_altura_pe(h, v_xy, alvo, std, tanh_k, contato) -> torch.Tensor:
     """exp(−Σ_pés (h − alvo)²·tanh(k·‖v_xy‖)/std): o pé parado vale 1 e o pé que anda no ar é premiado (S §9.2).
 
-    h (E,2) altura do pé sobre o terreno; v_xy (E,2,2) velocidade horizontal dos tornozelos. O `tanh` faz o
-    termo valer zero para o pé parado no chão, que não precisa de altura (foot_clearance_reward).
+    h (E,2) altura do pé sobre o terreno; v_xy (E,2,2) velocidade horizontal dos tornozelos; contato (E,2) bool. O `tanh`
+    faz o termo valer zero para o pé parado no chão, que não precisa de altura (foot_clearance_reward). O pé em contato
+    não paga (T26): a grade de `altura_pes` olha à frente, e o pé apoiado num piso curto vê o espelho seguinte, com h
+    longe do alvo; esse custo entraria no mesmo `exp` e cortaria o gradiente do pé no balanço. O escorregão do pé
+    apoiado é do `escorrego`.
     """
     custo = (h - alvo).pow(2) * torch.tanh(tanh_k * v_xy.norm(dim=-1)) / std
+    custo = torch.where(contato, torch.zeros_like(custo), custo)
     return torch.exp(-custo.sum(-1))
 
 
@@ -659,6 +663,7 @@ def altura_pe(env, tarefas):
     """Altura do pé sobre o terreno (PD-21) e a velocidade horizontal dos tornozelos. ANDAR e CARREGAR.
     A altura é a folga do tornozelo sobre o terreno mais alto sob a sola e até `adiante_pe` à frente da ponta (T26): diante
     de um degrau de subida o alvo vale sobre o degrau de cima, e a folga fica negativa com o tornozelo abaixo dele.
+    O pé em contato não paga (T26): o pé apoiado num piso curto vê o espelho seguinte e custaria ao pé no balanço.
     F9 P4: zero com o comando do twist zero (o ANDAR parado final pagava 1,0/s com os pés parados).
     """
     robo = env.scene["robot"]
@@ -671,7 +676,8 @@ def altura_pe(env, tarefas):
     v = robo.data.body_link_vel_w[:, robo.find_bodies(_PES_CORPOS)[0], :2]  # (E,2,2): [lin, ang] → lin xy
     cmd = env.command_manager.get_command("twist")
     anda = cmd.norm(dim=-1) > 0
-    valor = n_altura_pe(h, v, R.alvo_pe, R.std_pe, R.tanh_pe) * _avanco(env)  # 27/11, T19: × o avanço, como o `passo`
+    contato = env.scene["pes_chao"].data.found > 0  # (E,2): o mesmo contato do `passo`
+    valor = n_altura_pe(h, v, R.alvo_pe, R.std_pe, R.tanh_pe, contato) * _avanco(env)  # 27/11, T19: × o avanço, como o `passo`
     return _fim(env, tarefas, torch.where(anda, valor, torch.zeros_like(valor)), paga=True)
 
 

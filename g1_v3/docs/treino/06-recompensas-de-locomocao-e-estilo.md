@@ -86,16 +86,16 @@ No reset de um env, o gerente grava `Episode_Reward/<termo>` = média do acumula
 ### 2.1 `_fim` e `mascara`
 
 - `mascara(env, tarefas)` devolve `(E,)` bool: `True` onde `env.v3_tarefa` está em `tarefas`. Ela é uma tabela booleana indexada por `v3_tarefa` (`curriculo.py:93-100`).
-- `_fim(env, tarefas, valor, paga=False)` faz duas trocas com `torch.where`, e nunca multiplica pela máscara (`recompensas.py:374-378`):
-  1. Com `paga=True`: onde `env.v3_perdeu` vale `True`, o valor vira 0 (`recompensas.py:376-377`).
-  2. Onde `mascara` vale `False`, o valor vira 0 (`recompensas.py:378`).
+- `_fim(env, tarefas, valor, paga=False)` faz duas trocas com `torch.where`, e nunca multiplica pela máscara (`recompensas.py:378-382`):
+  1. Com `paga=True`: onde `env.v3_perdeu` vale `True`, o valor vira 0 (`recompensas.py:380-381`).
+  2. Onde `mascara` vale `False`, o valor vira 0 (`recompensas.py:382`).
 - `env.v3_perdeu` vira `True` quando a cadeia detecta a caixa perdida num env cuja tarefa não é `ANDAR`, com `episode_length_buf > 0` e `Cadeia.caixa_perdida_vira_andar` = `True` (`knobs.py:161`; `comando.py:410-415`). Na mesma chamada a cadeia publica a tarefa `ANDAR` para esse env (`comando.py:421`). O env fica então em `ANDAR` com `v3_perdeu` = `True`. O valor volta a `False` no reset do episódio (`comando.py:652-654`). Os 18 termos usam `paga=True` só em `rastreio_linear`, `rastreio_angular`, `passo`, `altura_pe` e `postura_bracos`. O `vivo` zera pelo próprio núcleo (seção 4.4).
 
 ### 2.2 `por_restricao` e `restricao`
 
-- `por_restricao(env, ini, so=None)` devolve um fator `(E,)` (`recompensas.py:466-472`):
-  - `f = no_degrau(ini, 1,0, restricao, 1) = ini + (1,0 − ini) · restricao / 1` (`recompensas.py:469`, `balanceador.py:48-51`).
-  - Com `so` (o nome de uma tarefa), o fator vale só nos envs dessa tarefa, por `TAREFAS.index(so)`; nos outros vale 1 (`recompensas.py:470-471`). Sem `so`, o fator é igual para todos os envs. Dos 18 termos, só `postura_bracos`, `desvio_cintura` e `desvio_quadril` passam `so`, com `so="CARREGAR"` (`recompensas.py:735`, `recompensas.py:741`, `recompensas.py:747`). As cercas, do documento 07, passam `so="ANDAR"`.
+- `por_restricao(env, ini, so=None)` devolve um fator `(E,)` (`recompensas.py:470-476`):
+  - `f = no_degrau(ini, 1,0, restricao, 1) = ini + (1,0 − ini) · restricao / 1` (`recompensas.py:473`, `balanceador.py:48-51`).
+  - Com `so` (o nome de uma tarefa), o fator vale só nos envs dessa tarefa, por `TAREFAS.index(so)`; nos outros vale 1 (`recompensas.py:474-475`). Sem `so`, o fator é igual para todos os envs. Dos 18 termos, só `postura_bracos`, `desvio_cintura` e `desvio_quadril` passam `so`, com `so="CARREGAR"` (`recompensas.py:741`, `recompensas.py:747`, `recompensas.py:753`). As cercas, do documento 07, passam `so="ANDAR"`.
 - Os sete termos de estilo chamam `por_restricao` com `ini` = `Recompensa.estilo_inicio` = 0,25 (`knobs.py:264`). Quatro (`giro_xy`, `vel_junta`, `acel_junta`, `energia`) chamam sem `so`: o fator vai de 0,25 (`restricao` = 0) a 1,0 (`restricao` = 1) em todas as tarefas. `postura_bracos`, `desvio_cintura` e `desvio_quadril` chamam com `so="CARREGAR"`: no `CARREGAR` o fator é o mesmo, e no `ANDAR` vale 1, o peso cheio desde a iteração 0 (comentário em `knobs.py:264`).
 - `restricao()` é um escalar Python: o menor valor de `nivel/max_nivel` entre as 4 tarefas (`balanceador.py:347-350`).
   - `max_nivel` por tarefa (`balanceador.py:72-74`):
@@ -109,7 +109,7 @@ No reset de um env, o gerente grava `Episode_Reward/<termo>` = média do acumula
 
 ## 3. Tabela dos 18 termos
 
-Legenda do fator: `f_r` = `por_restricao(R.estilo_inicio)` = 0,25 + 0,75 · `restricao`, em [0,25; 1] (`recompensas.py:466-472`, `knobs.py:264`). Em `postura_bracos`, `desvio_cintura` e `desvio_quadril`, `f_r` vale só no `CARREGAR`; no `ANDAR` o fator vale 1.
+Legenda do fator: `f_r` = `por_restricao(R.estilo_inicio)` = 0,25 + 0,75 · `restricao`, em [0,25; 1] (`recompensas.py:470-476`, `knobs.py:264`). Em `postura_bracos`, `desvio_cintura` e `desvio_quadril`, `f_r` vale só no `CARREGAR`; no `ANDAR` o fator vale 1.
 `AC` = (`ANDAR`, `CARREGAR`) (`env_cfg.py:34`). `TODAS` = as quatro (`env_cfg.py:33`).
 
 | # | Termo | Tarefas (`env_cfg.py`) | Peso (knob = valor; `knobs.py`) | Sinal | Fator que multiplica o valor | Máximo ou mínimo por segundo |
@@ -142,23 +142,23 @@ Notas da tabela:
 
 | Leitura | De onde vem | Referência |
 |---|---|---|
-| `cmd` `(E,3)` = (vx, vy, wz) do comando `twist`, no frame da base | `command_manager.get_command("twist")` devolve `vel_command_b` do termo | `recompensas.py:398`, `mjlab/tasks/velocity/mdp/velocity_command.py:58-59` |
-| `v_xy`, `wz` instantâneos da base | `root_link_lin_vel_b[:, :2]` e `root_link_ang_vel_b[:, 2]`: velocidade do link raiz, girada para o frame da base | `recompensas.py:400`, `mjlab/entity/data.py:595-602` |
+| `cmd` `(E,3)` = (vx, vy, wz) do comando `twist`, no frame da base | `command_manager.get_command("twist")` devolve `vel_command_b` do termo | `recompensas.py:402`, `mjlab/tasks/velocity/mdp/velocity_command.py:58-59` |
+| `v_xy`, `wz` instantâneos da base | `root_link_lin_vel_b[:, :2]` e `root_link_ang_vel_b[:, 2]`: velocidade do link raiz, girada para o frame da base | `recompensas.py:404`, `mjlab/entity/data.py:595-602` |
 | `v_filt` `(E,3)`: velocidade filtrada [vx, vy, wz] | buffer do `TwistV3`, atualizado a cada passo no `_update_metrics` | `comando.py:723`, `comando.py:855`, `comando.py:859` |
 | `g_marcha` `(E,)` | buffer do `TwistV3`, atualizado a cada passo | `comando.py:726`, `comando.py:872` |
 | `v3_fase_marcha` `(E,)` em [0, 1) | buffer do env, escrito pelo `TwistV3` | `curriculo.py:81`, `comando.py:874` |
-| `contato` `(E,2)` = `pes_chao.data.found > 0` | sensor de contato: primário = os subárvores dos links `left_ankle_roll_link` e `right_ankle_roll_link`; sem secundário (qualquer contato conta); `found` > 0 significa pelo menos um contato | `cena.py:412-417`, `mjlab/sensor/contact_sensor.py:110` |
-| `h` `(E,2)` = `altura_pes.data.heights` | sensor de altura sobre o terreno (grupo de geoms 0) nos dois links de tornozelo: grade de 11 × 3 raios por pé (`PadraoSolaCfg`, resolução de 3 cm): x de −0,064 m (calcanhar) a 0,142 m + `Recompensa.adiante_pe` = 0,10 m (a ponta do pé e 10 cm à frente; os extremos da sola vêm de `cantos_sola` em `dados/referencias.npz`) e y de −0,03 a +0,03 m, no frame do tornozelo; origem 0,502 m acima do tornozelo; alinhada ao yaw; grupo de geom 0; redução pelo mínimo: `heights` é a folga do tornozelo sobre o ponto mais alto do terreno da grade, e fica negativa com o tornozelo abaixo do degrau à frente | `cena.py:420-428`, `cena.py:331-355`, `mjlab/sensor/terrain_height_sensor.py:34`, `mjlab/sensor/terrain_height_sensor.py:83-84` |
-| `h_pelve` `(E,)` = `altura_pelve.data.heights[:, 0]` | idem, no corpo `pelvis`: anel de 4 raios de raio 0,05 m | `cena.py:429` |
-| `dist` `(E,2,21)` = `sola.data.distances`; `acerto` = `dist >= 0` | sensor `sola`: 21 raios por pé, dentro da sola (7 em x de −0,095 a +0,095 m e 3 em y de −0,032 a +0,032 m em relação ao site `left_foot` ou `right_foot`, no centro da sola); a origem fica `alto_sola` = 0,05 m acima da face de baixo da sola e o raio desce na direção −z do site; alinhados à base (seguem a orientação da sola); grupo de geoms 0 (as cápsulas do pé são do grupo 3); `distances` < 0 marca o raio sem acerto | `cena.py:330-355`, `cena.py:433-437`, `recompensas.py:648-649` |
-| velocidade dos pés `(E,2,2)` | `body_link_vel_w[:, pés, :2]`: velocidade linear (x, y) no mundo da origem do link de cada tornozelo | `recompensas.py:671`, `mjlab/entity/data.py:292-298` |
+| `contato` `(E,2)` = `pes_chao.data.found > 0` | sensor de contato: primário = os subárvores dos links `left_ankle_roll_link` e `right_ankle_roll_link`; sem secundário (qualquer contato conta); `found` > 0 significa pelo menos um contato | `cena.py:410-415`, `mjlab/sensor/contact_sensor.py:110` |
+| `h` `(E,2)` = `altura_pes.data.heights` | sensor de altura sobre o terreno (grupo de geoms 0) nos dois links de tornozelo: grade de 11 × 3 raios por pé (`PadraoSolaCfg`, resolução de 3 cm): x de −0,064 m (calcanhar) a 0,142 m + `Recompensa.adiante_pe` = 0,10 m (a ponta do pé e 10 cm à frente; os extremos da sola vêm de `cantos_sola` em `dados/referencias.npz`) e y de −0,03 a +0,03 m, no frame do tornozelo; origem 0,502 m acima do tornozelo; alinhada ao yaw; grupo de geom 0; redução pelo mínimo: `heights` é a folga do tornozelo sobre o ponto mais alto do terreno da grade, e fica negativa com o tornozelo abaixo do degrau à frente | `cena.py:418-426`, `cena.py:331-353`, `mjlab/sensor/terrain_height_sensor.py:34`, `mjlab/sensor/terrain_height_sensor.py:83-84` |
+| `h_pelve` `(E,)` = `altura_pelve.data.heights[:, 0]` | idem, no corpo `pelvis`: anel de 4 raios de raio 0,05 m | `cena.py:427` |
+| `dist` `(E,2,21)` = `sola.data.distances`; `acerto` = `dist >= 0` | sensor `sola`: 21 raios por pé, dentro da sola (7 em x de −0,095 a +0,095 m e 3 em y de −0,032 a +0,032 m em relação ao site `left_foot` ou `right_foot`, no centro da sola); a origem fica `alto_sola` = 0,05 m acima da face de baixo da sola e o raio desce na direção −z do site; alinhados à base (seguem a orientação da sola); grupo de geoms 0 (as cápsulas do pé são do grupo 3); `distances` < 0 marca o raio sem acerto | `cena.py:330-353`, `cena.py:431-435`, `recompensas.py:652-653` |
+| velocidade dos pés `(E,2,2)` | `body_link_vel_w[:, pés, :2]`: velocidade linear (x, y) no mundo da origem do link de cada tornozelo | `recompensas.py:676`, `mjlab/entity/data.py:292-298` |
 | `joint_vel`, `joint_acc` `(E,29)` | `qvel` e `qacc` das 29 juntas | `mjlab/entity/data.py:374-381` |
 | `qfrc_actuator` `(E,29)` | força de atuador no espaço das juntas | `mjlab/entity/data.py:415-423` |
-| `joint_pos`, `joint_pos_limits` | posição das juntas e limites `(29,2)` do modelo | `recompensas.py:724-725` |
+| `joint_pos`, `joint_pos_limits` | posição das juntas e limites `(29,2)` do modelo | `recompensas.py:730-731` |
 | `projected_gravity_b` `(E,3)` | gravidade projetada no frame da base | `mjlab/entity/data.py:584-586` |
-| `action`, `prev_action` `(E,29)` | saída crua da política no passo corrente e no passo anterior | `recompensas.py:711`, `mjlab/managers/action_manager.py:113-123` |
+| `action`, `prev_action` `(E,29)` | saída crua da política no passo corrente e no passo anterior | `recompensas.py:717`, `mjlab/managers/action_manager.py:113-123` |
 
-A grade do `altura_pes` (x de −0,064 m a 0,142 m + `adiante_pe`, |y| ≤ 0,03 m, resolução de 3 cm, origem a 0,502 m do tornozelo) é literal de `cena.py:420-428`, salvo o `adiante_pe`, que é knob. Os anéis de `altura_pelve`, `altura_joelhos` e `altura_caixa` (`0,05` m e `0,03` m, 4 raios) são literais de `cena.py:429-432`. Eles não são knobs. O padrão da `sola` (7 × 3 raios, x de −0,095 a +0,095 m, y de −0,032 a +0,032 m) e os 2 mm entre o site e a face de baixo da sola são literais de `cena.py:330-355`; também não são knobs. A altura da origem sobre a face é o knob `alto_sola`.
+A grade do `altura_pes` (x de −0,064 m a 0,142 m + `adiante_pe`, |y| ≤ 0,03 m, resolução de 3 cm, origem a 0,502 m do tornozelo) é literal de `cena.py:418-426`, salvo o `adiante_pe`, que é knob. Os anéis de `altura_pelve`, `altura_joelhos` e `altura_caixa` (`0,05` m e `0,03` m, 4 raios) são literais de `cena.py:427-430`. Eles não são knobs. O padrão da `sola` (7 × 3 raios, x de −0,095 a +0,095 m, y de −0,032 a +0,032 m) e os 2 mm entre o site e a face de baixo da sola são literais de `cena.py:330-353`; também não são knobs. A altura da origem sobre a face é o knob `alto_sola`.
 
 ### 4.1 Comando que os termos leem
 
@@ -199,7 +199,7 @@ Para cada termo o texto dá: fórmula, entradas, peso, tarefas, máscaras, fator
 
 Esta seção e a 5.2 usam a mesma função `_rastreio`. Ela está descrita em detalhe na seção 6.
 
-- **Fórmula.** Invólucro: `_fim(env, tarefas, _rastreio_com_qualidade(env, True), paga=True)` (`recompensas.py:611-613`). Dentro dele: `r = _rastreio(env, True)`. Onde a tarefa é `CARREGAR`, o resultado é `aplica_qualidade(r, q)` = `q · relu(r) + min(r, 0)`. Nos outros envs é `r` (`recompensas.py:604-608`, `recompensas.py:319-321`).
+- **Fórmula.** Invólucro: `_fim(env, tarefas, _rastreio_com_qualidade(env, True), paga=True)` (`recompensas.py:615-617`). Dentro dele: `r = _rastreio(env, True)`. Onde a tarefa é `CARREGAR`, o resultado é `aplica_qualidade(r, q)` = `q · relu(r) + min(r, 0)`. Nos outros envs é `r` (`recompensas.py:608-612`, `recompensas.py:323-325`).
 - **Entradas.** `cmd[:, :2]`, `v_xy` (na tenda, só pela `v⊥`), `v_filt[:, :2]` (na projeção da tenda), `g_marcha`, e, no `CARREGAR`, a qualidade `q` (seção 6.4).
 - **Peso.** `Recompensa.rastreio_linear` = 2,0 (`knobs.py:237`).
 - **Tarefas.** `ANDAR` e `CARREGAR` (`env_cfg.py:43`).
@@ -215,30 +215,30 @@ Esta seção e a 5.2 usam a mesma função `_rastreio`. Ela está descrita em de
 
 ### 5.2 `rastreio_angular`
 
-- **Fórmula.** Igual à do `rastreio_linear`, com `_rastreio(env, False)` (`recompensas.py:616-618`). O canal usa `c = |cmd_z|`, `erro2 = (cmd_z − wz)²`, `v2 = wz²` (`recompensas.py:405-406`).
+- **Fórmula.** Igual à do `rastreio_linear`, com `_rastreio(env, False)` (`recompensas.py:620-622`). O canal usa `c = |cmd_z|`, `erro2 = (cmd_z − wz)²`, `v2 = wz²` (`recompensas.py:409-410`).
 - **Entradas.** `cmd[:, 2]`, `wz`, `v_filt[:, 2]`, `g_marcha`, `q` no `CARREGAR`.
 - **Peso.** `Recompensa.rastreio_angular` = 1,0 (`knobs.py:238`).
 - **Tarefas e máscaras.** Iguais às do `rastreio_linear` (`env_cfg.py:43`).
-- **Fatores.** `g_marcha`; `q` no `CARREGAR`. O fator da velocidade perpendicular vale 1 (`perp2` = 0, `recompensas.py:419`).
+- **Fatores.** `g_marcha`; `q` no `CARREGAR`. O fator da velocidade perpendicular vale 1 (`perp2` = 0, `recompensas.py:423`).
 - **Comando de giro no ANDAR de terreno.** Nos envs com `is_heading_env`, o `cmd_z` muda a cada passo: é o giro de alinhamento ao rumo (seção 4.1). O canal angular lê esse `cmd_z` do passo corrente, e o `v_filt` o segue com o filtro (`comando.py:944-949`).
 - **Vale zero quando.** Tarefa `PEGAR` ou `BOTAR`; `v3_perdeu`; canal comandado (`|cmd_z| ≥ 0,02`) com `p` ≤ 0 ou ≥ 2; `g_marcha` = 0; `q` = 0 no `CARREGAR`.
 - **Faixa.** Valor em [0, 1]; por segundo em [0, 1,0].
 
 ### 5.3 `passo`
 
-- **Fórmula.** Núcleo `n_passo(contato, fase, fase_apoio, on)` = `(contato == apoio).float()`, de forma `(E,2)`, com `apoio = (fases < fase_apoio) | ~on[:, None]` e `fases = [fase, (fase + 0,5) mod 1]` (`recompensas.py:75-82`). Fator da sola: `n_sola(contato, dist, acerto, alto, tol)` (`recompensas.py:85-90`), de forma `(E,2)`, com `folga = dist − alto_sola` (a folga da sola ao terreno, na direção da sola), `apoiado = acerto & (folga < tol_sola)` e `fator = where(contato, mean_raios(apoiado), 1)`. Invólucro: `_fim(env, tarefas, (n_passo(...) * n_sola(...)).sum(-1) * _avanco(env), paga=True)` (`recompensas.py:646-650`).
-- **Entradas.** `contato` do sensor `pes_chao`; `env.v3_fase_marcha`; `on = ‖cmd‖ > Comando.limiar_marcha` (`recompensas.py:646-647`). Para o fator, o sensor `sola`: `distances` (a distância da origem de cada raio ao terreno), reformatada para `(E,2,21)`, e `distances >= 0` (o raio acertou) (`recompensas.py:648-649`).
+- **Fórmula.** Núcleo `n_passo(contato, fase, fase_apoio, on)` = `(contato == apoio).float()`, de forma `(E,2)`, com `apoio = (fases < fase_apoio) | ~on[:, None]` e `fases = [fase, (fase + 0,5) mod 1]` (`recompensas.py:75-82`). Fator da sola: `n_sola(contato, dist, acerto, alto, tol)` (`recompensas.py:85-90`), de forma `(E,2)`, com `folga = dist − alto_sola` (a folga da sola ao terreno, na direção da sola), `apoiado = acerto & (folga < tol_sola)` e `fator = where(contato, mean_raios(apoiado), 1)`. Invólucro: `_fim(env, tarefas, (n_passo(...) * n_sola(...)).sum(-1) * _avanco(env), paga=True)` (`recompensas.py:650-654`).
+- **Entradas.** `contato` do sensor `pes_chao`; `env.v3_fase_marcha`; `on = ‖cmd‖ > Comando.limiar_marcha` (`recompensas.py:650-651`). Para o fator, o sensor `sola`: `distances` (a distância da origem de cada raio ao terreno), reformatada para `(E,2,21)`, e `distances >= 0` (o raio acertou) (`recompensas.py:652-653`).
 - **Peso.** `Recompensa.passo` = 0,5 (`knobs.py:245`). `Recompensa.alto_sola` = 0,05 m (`knobs.py:247`): a origem dos raios fica isto acima da face de baixo da sola. `Recompensa.tol_sola` = 0,005 m (`knobs.py:248`): um raio conta como apoiado se a folga da sola ao terreno, na direção da sola, fica abaixo disso.
 - **Tarefas.** `ANDAR` e `CARREGAR` (`env_cfg.py:43`).
 - **Máscaras.** `mascara(AC)`; `paga=True`.
-- **Fatores.** `_avanco` (seção 7.4): o valor `Σ_pés n_passo(...) · n_sola(...)` vale × `_avanco(env)` (`recompensas.py:650`). O fator da sola vale só no pé em contato. Raio sem acerto não conta como apoiado. O fator vale 1 com a sola chapada, no plano ou na rampa (as 21 folgas perto de 0), e no pé no ar; então o `passo` no plano é o do relógio sem fator. Na quina do degrau, com 6 dos 21 raios sobre o vão (folga de 0,08 m), o pé em contato vale 15/21.
+- **Fatores.** `_avanco` (seção 7.4): o valor `Σ_pés n_passo(...) · n_sola(...)` vale × `_avanco(env)` (`recompensas.py:654`). O fator da sola vale só no pé em contato. Raio sem acerto não conta como apoiado. O fator vale 1 com a sola chapada, no plano ou na rampa (as 21 folgas perto de 0), e no pé no ar; então o `passo` no plano é o do relógio sem fator. Na quina do degrau, com 6 dos 21 raios sobre o vão (folga de 0,08 m), o pé em contato vale 15/21.
 - **Vale zero quando.** Tarefa `PEGAR` ou `BOTAR`; `v3_perdeu`; nenhum dos dois pés bate com o alvo do relógio; nenhum raio da sola dos pés em contato fica apoiado.
 - **Faixa.** `n_passo` em {0, 1, 2}; `n_sola` em [0; 1] por pé; `_avanco` em [`piso_avanco`; 1] (seção 7.4). Por segundo, no máximo 1,0 (com `_avanco` = 1 e a sola toda apoiada).
 - Detalhe do relógio e do alvo na seção 7. O sensor `sola` são os 21 raios por pé descritos na seção 4.
 
 ### 5.4 `vivo`
 
-- **Fórmula.** Núcleo `n_vivo(perdeu) = 1 − perdeu.float()` (`recompensas.py:93-95`). Invólucro: `_fim(env, tarefas, n_vivo(env.v3_perdeu))`, sem `paga` (`recompensas.py:653-655`). O zero depois da perda vem do próprio núcleo.
+- **Fórmula.** Núcleo `n_vivo(perdeu) = 1 − perdeu.float()` (`recompensas.py:93-95`). Invólucro: `_fim(env, tarefas, n_vivo(env.v3_perdeu))`, sem `paga` (`recompensas.py:657-659`). O zero depois da perda vem do próprio núcleo.
 - **Entradas.** `env.v3_perdeu`.
 - **Peso.** `Recompensa.vivo` = 1,0 (`knobs.py:251`).
 - **Tarefas.** `ANDAR` e `CARREGAR` (`env_cfg.py:44`).
@@ -249,25 +249,25 @@ Esta seção e a 5.2 usam a mesma função `_rastreio`. Ela está descrita em de
 
 ### 5.5 `altura_pe`
 
-- **Fórmula.** Núcleo `n_altura_pe(h, v_xy, alvo, std, tanh_k)` = `exp(−Σ_pés [(h − alvo)² · tanh(tanh_k · ‖v_xy‖) / std])`, com `h` `(E,2)` e `v_xy` `(E,2,2)` (`recompensas.py:98-105`). A soma corre sobre os dois pés dentro do `exp`: o resultado é um número por env, e não um por pé. Invólucro: `h` = `altura_pes.heights` menos o desconto da pelve (abaixo). O `altura_pes.heights` é a folga do tornozelo sobre o terreno mais alto sob a sola e até `adiante_pe` = 0,10 m à frente da ponta do pé: diante de um degrau de subida o alvo vale sobre o degrau de cima, e `h` fica negativa com o tornozelo abaixo dele; no plano e na descida a folga é a de sempre; `valor = n_altura_pe(h, v, R.alvo_pe, R.std_pe, R.tanh_pe) · _avanco(env)`; depois `where(anda, valor, 0)`; depois `_fim(..., paga=True)` (`recompensas.py:668-675`).
-- **Desconto da pelve**. O corpo que balança para erguer o pé não rende; a perna que encurta rende. Passos (`recompensas.py:668-670`):
-  1. `q` = posição de `left_hip_pitch_link` e `right_hip_pitch_link` menos a posição da raiz, no mundo. `_QUADRIS_CORPOS` usa `preserve_order=True`, a mesma ordem esquerda/direita das colunas de `altura_pes` (comentário em `recompensas.py:37`; `recompensas.py:668`).
-  2. `z_pelve` = o z de `q` no frame da pelve (`quat_apply_inverse` com o quaternion da raiz) (`recompensas.py:669`).
-  3. `h = altura_pes.heights − (q_z − z_pelve)` (`recompensas.py:670`). O desconto vale 0 com a pelve nivelada e tem sinal.
-- **Entradas.** `h` do sensor `altura_pes`, já descontado; velocidade horizontal dos tornozelos; `cmd` do `twist`; `anda = cmd.norm(dim=-1) > 0` (`recompensas.py:671-673`).
+- **Fórmula.** Núcleo `n_altura_pe(h, v_xy, alvo, std, tanh_k, contato)` = `exp(−Σ_pés [(h − alvo)² · tanh(tanh_k · ‖v_xy‖) / std])`, com `h` `(E,2)`, `v_xy` `(E,2,2)` e `contato` `(E,2)` bool: o custo do pé em contato vale 0 (`recompensas.py:98-109`). A soma corre sobre os dois pés dentro do `exp`: o resultado é um número por env, e não um por pé. Invólucro: `h` = `altura_pes.heights` menos o desconto da pelve (abaixo). O `altura_pes.heights` é a folga do tornozelo sobre o terreno mais alto sob a sola e até `adiante_pe` = 0,10 m à frente da ponta do pé: diante de um degrau de subida o alvo vale sobre o degrau de cima, e `h` fica negativa com o tornozelo abaixo dele; no plano e na descida a folga é a de sempre; `contato = pes_chao.data.found > 0` (o mesmo do `passo`); `valor = n_altura_pe(h, v, R.alvo_pe, R.std_pe, R.tanh_pe, contato) · _avanco(env)`; depois `where(anda, valor, 0)`; depois `_fim(..., paga=True)` (`recompensas.py:673-681`).
+- **Desconto da pelve**. O corpo que balança para erguer o pé não rende; a perna que encurta rende. Passos (`recompensas.py:673-675`):
+  1. `q` = posição de `left_hip_pitch_link` e `right_hip_pitch_link` menos a posição da raiz, no mundo. `_QUADRIS_CORPOS` usa `preserve_order=True`, a mesma ordem esquerda/direita das colunas de `altura_pes` (comentário em `recompensas.py:37`; `recompensas.py:673`).
+  2. `z_pelve` = o z de `q` no frame da pelve (`quat_apply_inverse` com o quaternion da raiz) (`recompensas.py:674`).
+  3. `h = altura_pes.heights − (q_z − z_pelve)` (`recompensas.py:675`). O desconto vale 0 com a pelve nivelada e tem sinal.
+- **Entradas.** `h` do sensor `altura_pes`, já descontado; velocidade horizontal dos tornozelos; `cmd` do `twist`; `anda = cmd.norm(dim=-1) > 0` (`recompensas.py:676-678`).
 - **Peso.** `Recompensa.altura_pe` = 1,0 (`knobs.py:252`).
 - **Parâmetros.** `alvo_pe` = 0,12 m (`knobs.py:253`). `std_pe` = 0,0025 m², que divide o erro ao quadrado (`knobs.py:255`). `tanh_pe` = 2,0 (`knobs.py:256`). `adiante_pe` = 0,10 m (`knobs.py:254`): quanto o sensor `altura_pes` olha à frente da ponta do pé.
 - **σ.** `std_pe` já é σ², pois divide `(h − alvo)²`. Logo σ = √0,0025 = 0,05 m (derivado de `knobs.py:255`).
 - **Tarefas.** `ANDAR` e `CARREGAR` (`env_cfg.py:44`).
 - **Máscaras.** `mascara(AC)`; `paga=True`; `anda`.
-- **Fatores.** O `tanh(tanh_pe · ‖v_xy‖)` pesa o erro de cada pé pela velocidade horizontal dele: pé parado dá custo 0 e valor 1 para aquele pé. O `_avanco` multiplica o valor (seção 7.4).
+- **Fatores.** O `tanh(tanh_pe · ‖v_xy‖)` pesa o erro de cada pé pela velocidade horizontal dele: pé parado dá custo 0 e valor 1 para aquele pé. O pé em contato com o chão não paga: com a grade que olha à frente, o pé apoiado num piso curto vê o espelho seguinte, com `h` longe do alvo, e esse custo entraria no mesmo `exp` e cortaria o gradiente do pé no balanço; o escorregão do pé apoiado é do `escorrego`. O `_avanco` multiplica o valor (seção 7.4).
 - **Vale zero quando.** Tarefa `PEGAR` ou `BOTAR`; `v3_perdeu`; `‖cmd‖` = 0 exato (os 3 canais do `twist` em zero).
-- **Faixa.** `n_altura_pe` em (0, 1]; `_avanco` em [`piso_avanco`; 1]. Por segundo em (0, 1,0]. Com comando diferente de zero, dois pés parados dão `n_altura_pe` = 1. O código não tem portão de velocidade do pé.
+- **Faixa.** `n_altura_pe` em (0, 1]; `_avanco` em [`piso_avanco`; 1]. Por segundo em (0, 1,0]. Com comando diferente de zero, dois pés parados ou dois pés em contato dão `n_altura_pe` = 1. O código não tem portão de velocidade do pé.
 - Detalhe do alvo e do comando zero na seção 7.
 
 ### 5.6 `escorrego`
 
-- **Fórmula.** Núcleo `n_escorrego(v_xy, contato)` = `Σ_pés where(contato, ‖v_xy‖, 0)` (`recompensas.py:108-111`). Invólucro: `_fim(env, tarefas, n_escorrego(v, contato))` (`recompensas.py:678-683`).
+- **Fórmula.** Núcleo `n_escorrego(v_xy, contato)` = `Σ_pés where(contato, ‖v_xy‖, 0)` (`recompensas.py:112-115`). Invólucro: `_fim(env, tarefas, n_escorrego(v, contato))` (`recompensas.py:684-689`).
 - **Entradas.** Velocidade horizontal (x, y) no mundo da origem do link de cada tornozelo; `contato` do `pes_chao`.
 - **Peso.** `Recompensa.escorrego` = −0,2 (`knobs.py:257`).
 - **Tarefas.** `TODAS` (`env_cfg.py:44`).
@@ -277,7 +277,7 @@ Esta seção e a 5.2 usam a mesma função `_rastreio`. Ela está descrita em de
 
 ### 5.7 `vz`
 
-- **Fórmula.** Núcleo `n_vz(v_z) = v_z²` (`recompensas.py:114-116`). Invólucro: `_fim(env, tarefas, n_vz(root_link_lin_vel_w[:, 2]))` (`recompensas.py:686-688`).
+- **Fórmula.** Núcleo `n_vz(v_z) = v_z²` (`recompensas.py:118-120`). Invólucro: `_fim(env, tarefas, n_vz(root_link_lin_vel_w[:, 2]))` (`recompensas.py:692-694`).
 - **Entradas.** Componente z, no mundo, da velocidade linear do link raiz.
 - **Peso.** `Recompensa.vz` = −2,0 (`knobs.py:258`).
 - **Tarefas.** `TODAS` (`env_cfg.py:44`).
@@ -287,7 +287,7 @@ Esta seção e a 5.2 usam a mesma função `_rastreio`. Ela está descrita em de
 
 ### 5.8 `giro_xy`
 
-- **Fórmula.** Núcleo `n_giro_xy(g_xy) = ω_x² + ω_y²` (`recompensas.py:119-121`). Invólucro: `_fim(env, tarefas, n_giro_xy(root_link_ang_vel_b[:, :2]) + n_giro_xy(ω_tronco[:, :2])) · por_restricao(env, R.estilo_inicio)` (`recompensas.py:696`).
+- **Fórmula.** Núcleo `n_giro_xy(g_xy) = ω_x² + ω_y²` (`recompensas.py:123-125`). Invólucro: `_fim(env, tarefas, n_giro_xy(root_link_ang_vel_b[:, :2]) + n_giro_xy(ω_tronco[:, :2])) · por_restricao(env, R.estilo_inicio)` (`recompensas.py:702`).
 - **Entradas.** Componentes x e y, no frame da base, da velocidade angular do link raiz, somadas às do `torso_link` no frame dele. A velocidade do tronco vem do mundo e gira pelo quaternion do tronco.
 - **Peso.** `Recompensa.giro_xy` = −0,05 (`knobs.py:259`).
 - **Tarefas.** `TODAS` (`env_cfg.py:45`).
@@ -298,7 +298,7 @@ Esta seção e a 5.2 usam a mesma função `_rastreio`. Ela está descrita em de
 
 ### 5.9 `vel_junta`
 
-- **Fórmula.** Núcleo `n_vel_junta(qd) = Σ_j q̇_j²` sobre as 29 juntas (`recompensas.py:124-126`). Invólucro: `_fim(..., n_vel_junta(joint_vel)) · por_restricao(env, R.estilo_inicio)` (`recompensas.py:701`).
+- **Fórmula.** Núcleo `n_vel_junta(qd) = Σ_j q̇_j²` sobre as 29 juntas (`recompensas.py:128-130`). Invólucro: `_fim(..., n_vel_junta(joint_vel)) · por_restricao(env, R.estilo_inicio)` (`recompensas.py:707`).
 - **Entradas.** `joint_vel` `(E,29)`.
 - **Peso.** `Recompensa.vel_junta` = −0,001 (`knobs.py:260`).
 - **Tarefas.** `TODAS` (`env_cfg.py:45`).
@@ -308,7 +308,7 @@ Esta seção e a 5.2 usam a mesma função `_rastreio`. Ela está descrita em de
 
 ### 5.10 `acel_junta`
 
-- **Fórmula.** Núcleo `n_acel_junta(qdd) = Σ_j q̈_j²` (`recompensas.py:129-131`). Invólucro: `_fim(..., n_acel_junta(joint_acc)) · por_restricao(env, R.estilo_inicio)` (`recompensas.py:706`).
+- **Fórmula.** Núcleo `n_acel_junta(qdd) = Σ_j q̈_j²` (`recompensas.py:133-135`). Invólucro: `_fim(..., n_acel_junta(joint_acc)) · por_restricao(env, R.estilo_inicio)` (`recompensas.py:712`).
 - **Entradas.** `joint_acc` = `qacc` das 29 juntas (`mjlab/entity/data.py:379-381`).
 - **Peso.** `Recompensa.acel_junta` = −5e-8 (`knobs.py:261`).
 - **Tarefas.** `TODAS` (`env_cfg.py:45`).
@@ -318,7 +318,7 @@ Esta seção e a 5.2 usam a mesma função `_rastreio`. Ela está descrita em de
 
 ### 5.11 `taxa_acao`
 
-- **Fórmula.** Núcleo `n_taxa_acao(a, a_ant) = Σ (a − a_ant)²` sobre as 29 saídas (`recompensas.py:134-136`). Invólucro: `_fim(env, tarefas, n_taxa_acao(am.action, am.prev_action))` (`recompensas.py:709-712`).
+- **Fórmula.** Núcleo `n_taxa_acao(a, a_ant) = Σ (a − a_ant)²` sobre as 29 saídas (`recompensas.py:138-140`). Invólucro: `_fim(env, tarefas, n_taxa_acao(am.action, am.prev_action))` (`recompensas.py:715-718`).
 - **Entradas.** `action` e `prev_action` do gerente de ação: a saída crua da política, antes de escala e offset.
 - **Peso.** `Recompensa.taxa_acao` = −0,01 (`knobs.py:262`).
 - **Tarefas.** `TODAS` (`env_cfg.py:45`).
@@ -329,7 +329,7 @@ Esta seção e a 5.2 usam a mesma função `_rastreio`. Ela está descrita em de
 
 ### 5.12 `energia`
 
-- **Fórmula.** Núcleo `n_energia(tau, qd) = Σ_j |τ_j · q̇_j|` (`recompensas.py:139-141`). Invólucro: `_fim(..., n_energia(qfrc_actuator, joint_vel)) · por_restricao(env, R.estilo_inicio)` (`recompensas.py:719`).
+- **Fórmula.** Núcleo `n_energia(tau, qd) = Σ_j |τ_j · q̇_j|` (`recompensas.py:143-145`). Invólucro: `_fim(..., n_energia(qfrc_actuator, joint_vel)) · por_restricao(env, R.estilo_inicio)` (`recompensas.py:725`).
 - **Entradas.** `qfrc_actuator` `(E,29)` e `joint_vel` `(E,29)`.
 - **Peso.** `Recompensa.energia` = −2e-5 (`knobs.py:263`).
 - **Tarefas.** `TODAS` (`env_cfg.py:46`).
@@ -339,7 +339,7 @@ Esta seção e a 5.2 usam a mesma função `_rastreio`. Ela está descrita em de
 
 ### 5.13 `limite_junta`
 
-- **Fórmula.** Núcleo `n_limite_junta(q, lo, hi, mole)` = `potencial.excesso_de_junta(q, (lo + hi)/2, (hi − lo)/2, mole)` (`recompensas.py:144-146`). O `excesso_de_junta` é `Σ_j relu(|q_j − c_j|/m_j − mole) / (1 − mole)`, com `c` o centro e `m` a meia largura do curso (`potencial.py:70-76`, `potencial.py:78-86`). Invólucro: `_fim(env, tarefas, n_limite_junta(joint_pos, lim[..., 0], lim[..., 1], R.limite_mole))` (`recompensas.py:722-726`).
+- **Fórmula.** Núcleo `n_limite_junta(q, lo, hi, mole)` = `potencial.excesso_de_junta(q, (lo + hi)/2, (hi − lo)/2, mole)` (`recompensas.py:148-150`). O `excesso_de_junta` é `Σ_j relu(|q_j − c_j|/m_j − mole) / (1 − mole)`, com `c` o centro e `m` a meia largura do curso (`potencial.py:70-76`, `potencial.py:78-86`). Invólucro: `_fim(env, tarefas, n_limite_junta(joint_pos, lim[..., 0], lim[..., 1], R.limite_mole))` (`recompensas.py:728-732`).
 - **Entradas.** `joint_pos` e `joint_pos_limits` do modelo.
 - **Peso.** `Recompensa.limite_junta` = −5,0 (`knobs.py:266`).
 - **Parâmetro.** `Recompensa.limite_mole` = 0,95 (`knobs.py:267`). O denominador `1 − mole` vale 0,05.
@@ -350,9 +350,9 @@ Esta seção e a 5.2 usam a mesma função `_rastreio`. Ela está descrita em de
 
 ### 5.14 `postura_bracos`
 
-- **Fórmula.** `exp(−média_{j∈_BRACOS}((q_j − alvo_j)²) / σ²)`, com σ = `Recompensa.sigma_bracos` = 0,25 rad, igual nas 14 juntas (`knobs.py:269`). Não há núcleo `n_*`: o cálculo fica no invólucro, `_fim(env, tarefas, torch.exp(-e2 / R.sigma_bracos ** 2), paga=True) · por_restricao(env, R.estilo_inicio, so="CARREGAR")` (`recompensas.py:729-735`).
+- **Fórmula.** `exp(−média_{j∈_BRACOS}((q_j − alvo_j)²) / σ²)`, com σ = `Recompensa.sigma_bracos` = 0,25 rad, igual nas 14 juntas (`knobs.py:269`). Não há núcleo `n_*`: o cálculo fica no invólucro, `_fim(env, tarefas, torch.exp(-e2 / R.sigma_bracos ** 2), paga=True) · por_restricao(env, R.estilo_inicio, so="CARREGAR")` (`recompensas.py:735-741`).
 - **Juntas.** `_BRACOS` = índices das juntas cujo nome casa `shoulder|elbow|wrist`: 14 juntas, 7 por braço (`recompensas.py:38`, `knobs.py:31-41`).
-- **Alvo `_q_alvo`.** No `CARREGAR` (`env.v3_tarefa == CARREGAR`) o alvo é `q_com_caixa(env.v3_meia)`. Nos outros envs é `q_de_pe` (`recompensas.py:425-429`).
+- **Alvo `_q_alvo`.** No `CARREGAR` (`env.v3_tarefa == CARREGAR`) o alvo é `q_com_caixa(env.v3_meia)`. Nos outros envs é `q_de_pe` (`recompensas.py:429-433`).
   - `q_com_caixa(a)` interpola linearmente em `a` (meia aresta da caixa) entre 3 poses de referência do arquivo de referências (`alvos.py:84-85`, `alvos.py:90-95`).
   - `q_de_pe` é um vetor fixo `(29,)` do arquivo de referências (`alvos.py:65`).
   - O arquivo é `Contrato.referencias` = `g1_v3/dados/referencias.npz` (`knobs.py:73`). Os 29 números dele: Não determinado pelo código lido (o arquivo é binário).
@@ -365,23 +365,23 @@ Esta seção e a 5.2 usam a mesma função `_rastreio`. Ela está descrita em de
 
 ### 5.15 `desvio_cintura`
 
-- **Fórmula.** Núcleo `n_desvio(q, alvo, idx) = Σ_{j∈idx} |q_j − alvo_j|` (`recompensas.py:149-151`). Invólucro: `_fim(..., n_desvio(q, _q_alvo(env, q), _CINTURA)) · por_restricao(env, R.estilo_inicio, so="CARREGAR")` (`recompensas.py:738-741`).
+- **Fórmula.** Núcleo `n_desvio(q, alvo, idx) = Σ_{j∈idx} |q_j − alvo_j|` (`recompensas.py:153-155`). Invólucro: `_fim(..., n_desvio(q, _q_alvo(env, q), _CINTURA)) · por_restricao(env, R.estilo_inicio, so="CARREGAR")` (`recompensas.py:744-747`).
 - **Juntas.** `_CINTURA` = juntas cujo nome contém `waist`: 3 juntas (`waist_yaw`, `waist_roll`, `waist_pitch`) (`recompensas.py:39`, `knobs.py:36`).
-- **Alvo, tarefas, máscaras e fatores.** Os mesmos da `postura_bracos`, com `so="CARREGAR"` (`recompensas.py:741`).
+- **Alvo, tarefas, máscaras e fatores.** Os mesmos da `postura_bracos`, com `so="CARREGAR"` (`recompensas.py:747`).
 - **Peso.** `Recompensa.desvio_cintura` = −1,0 (`knobs.py:270`).
 - **Faixa.** Valor ≥ 0 (rad), sem teto. Por segundo ≤ 0.
 
 ### 5.16 `desvio_quadril`
 
-- **Fórmula.** Igual à do `desvio_cintura`, com `_QUADRIL` (`recompensas.py:744-747`).
+- **Fórmula.** Igual à do `desvio_cintura`, com `_QUADRIL` (`recompensas.py:750-753`).
 - **Juntas.** `_QUADRIL` = juntas cujo nome casa `hip_(roll|yaw)`: 4 juntas (roll e yaw, esquerda e direita) (`recompensas.py:40`).
-- **Alvo, tarefas, máscaras e fatores.** Os mesmos da `postura_bracos`, com `so="CARREGAR"` (`recompensas.py:747`).
+- **Alvo, tarefas, máscaras e fatores.** Os mesmos da `postura_bracos`, com `so="CARREGAR"` (`recompensas.py:753`).
 - **Peso.** `Recompensa.desvio_quadril` = −1,0 (`knobs.py:271`).
 - **Faixa.** Valor ≥ 0 (rad), sem teto. Por segundo ≤ 0.
 
 ### 5.17 `tronco_plano`
 
-- **Fórmula.** Núcleo `n_tronco_plano(g_xy) = ‖g_xy‖²` (`recompensas.py:154-156`). Invólucro: `_fim(env, tarefas, n_tronco_plano(projected_gravity_b[:, :2]) + n_tronco_plano(g_tronco[:, :2]))` (`recompensas.py:750-756`), com `g_tronco` a gravidade `(0, 0, −1)` girada pelo quaternion do `torso_link`.
+- **Fórmula.** Núcleo `n_tronco_plano(g_xy) = ‖g_xy‖²` (`recompensas.py:158-160`). Invólucro: `_fim(env, tarefas, n_tronco_plano(projected_gravity_b[:, :2]) + n_tronco_plano(g_tronco[:, :2]))` (`recompensas.py:756-762`), com `g_tronco` a gravidade `(0, 0, −1)` girada pelo quaternion do `torso_link`.
 - **Entradas.** Componentes x e y da gravidade projetada no frame da base, somadas às do frame do `torso_link`, com o mesmo peso.
 - **Peso.** `Recompensa.tronco_plano` = −20,0 (`knobs.py:272`).
 - **Tarefas.** `ANDAR` e `CARREGAR` (`env_cfg.py:48`).
@@ -391,7 +391,7 @@ Esta seção e a 5.2 usam a mesma função `_rastreio`. Ela está descrita em de
 
 ### 5.18 `altura_base`
 
-- **Fórmula.** Núcleo `n_altura_base(h_pelve, alvo) = (h_pelve − alvo)²` (`recompensas.py:159-161`). Invólucro: `_fim(env, tarefas, n_altura_base(h, R.alvo_base))` (`recompensas.py:759-762`).
+- **Fórmula.** Núcleo `n_altura_base(h_pelve, alvo) = (h_pelve − alvo)²` (`recompensas.py:163-165`). Invólucro: `_fim(env, tarefas, n_altura_base(h, R.alvo_base))` (`recompensas.py:765-768`).
 - **Entradas.** `h` = `altura_pelve.data.heights[:, 0]`, a altura da pelve sobre o terreno (seção 4).
 - **Peso.** `Recompensa.altura_base` = −10,0 (`knobs.py:273`).
 - **Parâmetro.** `Recompensa.alvo_base` = 0,78 m (`knobs.py:274`).
@@ -404,7 +404,7 @@ Esta seção e a 5.2 usam a mesma função `_rastreio`. Ela está descrita em de
 
 ### 6.1 Dois canais por termo
 
-O rastreio mede quanto a base cumpre o comando. A função `_rastreio(env, linear, normalizado=False)` devolve um valor `(E,)` e serve aos dois termos (`recompensas.py:387-422`).
+O rastreio mede quanto a base cumpre o comando. A função `_rastreio(env, linear, normalizado=False)` devolve um valor `(E,)` e serve aos dois termos (`recompensas.py:391-426`).
 
 | Item | Canal linear | Canal angular |
 |---|---|---|
@@ -412,21 +412,21 @@ O rastreio mede quanto a base cumpre o comando. A função `_rastreio(env, linea
 | `erro2` | `‖cmd_xy − v_xy‖²` (instantâneo) | `(cmd_z − wz)²` (instantâneo) |
 | `v2` | `‖v_xy‖²` (instantâneo); entra também na `v⊥` instantânea (seção 6.2) | `wz²` (instantâneo) |
 | `σ₀` (só no modo normalizado) | `Recompensa.sigma_zero_lin` = 0,10 (`knobs.py:242`) | `no_degrau(sigma_zero_ang_inicio, sigma_zero_ang, restricao, 1)` = 0,5 + (0,15 − 0,5) · `restricao` (`knobs.py:244`, `knobs.py:243`) |
-| Referências | `recompensas.py:402-404` | `recompensas.py:405-407` |
+| Referências | `recompensas.py:406-408` | `recompensas.py:409-411` |
 
 ### 6.2 Canal com comando
 
-O canal é comandado quando `c ≥ Comando.limiar_canal` = 0,02 (`knobs.py:138`, `recompensas.py:422`).
+O canal é comandado quando `c ≥ Comando.limiar_canal` = 0,02 (`knobs.py:138`, `recompensas.py:426`).
 
-Passos do cálculo (`recompensas.py:411-422`):
+Passos do cálculo (`recompensas.py:415-426`):
 1. `v̄ = twist.v_filt`. É a velocidade da base filtrada, com zero no reset do episódio (`comando.py:723`, `comando.py:887`).
-2. `den = max(c, limiar_canal)` (`recompensas.py:413`).
-3. Linear: `proj = (v̄_xy · cmd_xy) / den`. É a componente de `v̄` ao longo do comando, em m/s. Como `c ≥ limiar_canal` neste ramo, `den = c` e `proj = v̄ · ĉ` (`recompensas.py:415`).
-   `perp2 = max(‖v_xy‖² − (v_xy · cmd_xy / den)², 0)`: o quadrado da componente perpendicular ao comando, da velocidade **instantânea** `v_xy`. A projeção `proj` da tenda usa a filtrada (`recompensas.py:417`).
-4. Angular: `proj = v̄_z · sinal(cmd_z)`; `perp2 = 0` (`recompensas.py:419`).
+2. `den = max(c, limiar_canal)` (`recompensas.py:417`).
+3. Linear: `proj = (v̄_xy · cmd_xy) / den`. É a componente de `v̄` ao longo do comando, em m/s. Como `c ≥ limiar_canal` neste ramo, `den = c` e `proj = v̄ · ĉ` (`recompensas.py:419`).
+   `perp2 = max(‖v_xy‖² − (v_xy · cmd_xy / den)², 0)`: o quadrado da componente perpendicular ao comando, da velocidade **instantânea** `v_xy`. A projeção `proj` da tenda usa a filtrada (`recompensas.py:421`).
+4. Angular: `proj = v̄_z · sinal(cmd_z)`; `perp2 = 0` (`recompensas.py:423`).
 5. Fração entregue `p = proj / den`. No linear, `p = (v̄ · ĉ)/‖c‖`; no angular, `p = ω̄ / c_z` em módulo.
-6. `tenda = clamp(1 − |1 − p|, 0, 1) · exp(−perp2 / σ²)`, com `σ = Recompensa.sigma_rastreio` = 0,5 (`knobs.py:239`, `recompensas.py:420`). No canal linear, `perp2` é o da instantânea do passo 3. O fator `1` e o `1` de `1 − |1 − p|` são constantes do código.
-7. Valor final do canal: `tenda · g_marcha` (`recompensas.py:422`).
+6. `tenda = clamp(1 − |1 − p|, 0, 1) · exp(−perp2 / σ²)`, com `σ = Recompensa.sigma_rastreio` = 0,5 (`knobs.py:239`, `recompensas.py:424`). No canal linear, `perp2` é o da instantânea do passo 3. O fator `1` e o `1` de `1 − |1 − p|` são constantes do código.
+7. Valor final do canal: `tenda · g_marcha` (`recompensas.py:426`).
 
 Valores da tenda (derivados da fórmula): `p = 0` vale 0; `p = 1` vale 1; `p = 2` vale 0; `p < 0` e `p > 2` valem 0. Vale em qualquer tamanho de comando.
 
@@ -434,26 +434,26 @@ A velocidade perpendicular instantânea multiplica a tenda por `exp(−perp2/σ�
 
 ### 6.3 Canal sem comando
 
-Quando `c < limiar_canal`, o valor é `exp(−erro2 / σ²)` com `σ = sigma_rastreio` = 0,5 (`recompensas.py:422`). Ele usa a velocidade instantânea, e não `v_filt`. Ele não usa `g_marcha`, nem a velocidade perpendicular. Parado, o valor é 1; com deriva `v`, é `exp(−v²/0,25)`.
+Quando `c < limiar_canal`, o valor é `exp(−erro2 / σ²)` com `σ = sigma_rastreio` = 0,5 (`recompensas.py:426`). Ele usa a velocidade instantânea, e não `v_filt`. Ele não usa `g_marcha`, nem a velocidade perpendicular. Parado, o valor é 1; com deriva `v`, é `exp(−v²/0,25)`.
 
 Com os dois canais sem comando, o rastreio paga até 2,0 + 1,0 = 3,0 por segundo parado (derivado dos pesos `knobs.py:237-238`).
 
 ### 6.4 Qualidade no `CARREGAR`
 
-A qualidade `q` entra só onde `env.v3_tarefa == CARREGAR` (`recompensas.py:607-608`). Ela escala só a parte positiva: `q · relu(r) + min(r, 0)`. Como `r ≥ 0`, o resultado é `q · r` (`recompensas.py:319-321`).
+A qualidade `q` entra só onde `env.v3_tarefa == CARREGAR` (`recompensas.py:611-612`). Ela escala só a parte positiva: `q · relu(r) + min(r, 0)`. Como `r ≥ 0`, o resultado é `q · r` (`recompensas.py:323-325`).
 
-Fórmula (`recompensas.py:312-316`, `recompensas.py:586-601`):
+Fórmula (`recompensas.py:316-320`, `recompensas.py:590-605`):
 `q = núcleo(d_transporte; tol) · rampa(incl; incl_lim, Alvos.delta_incl_graus) · (contatos das palmas) / 2`
 
 | Parcela | Definição | Referência |
 |---|---|---|
 | `núcleo(d; σ)` | `exp(−(d/σ)²)` | `potencial.py:15-20` |
-| `d_transporte` | `‖posição da caixa − alvo de transporte‖`. Na célula `terreno` do `CARREGAR`: alvo = pelve + `caixa_transporte_b` girado pelo rumo da pelve. Fora dela: o alvo da caixa do índice `P3` (`alvo_da_caixa_w`) | `recompensas.py:593-598` |
-| `tol` | `tol_transporte_p3` efetivo da zona: `Alvos.tol_transporte_p3` = 0,05 m no valor final e 0,20 m no valor largo; `tol = 0,05 + z_P3 · (0,20 − 0,05)`, com `z_P3` em [0, 1], refeito uma vez por iteração | `knobs.py:187`, `knobs.py:215`, `comando.py:429-442`, `recompensas.py:601` |
+| `d_transporte` | `‖posição da caixa − alvo de transporte‖`. Na célula `terreno` do `CARREGAR`: alvo = pelve + `caixa_transporte_b` girado pelo rumo da pelve. Fora dela: o alvo da caixa do índice `P3` (`alvo_da_caixa_w`) | `recompensas.py:597-602` |
+| `tol` | `tol_transporte_p3` efetivo da zona: `Alvos.tol_transporte_p3` = 0,05 m no valor final e 0,20 m no valor largo; `tol = 0,05 + z_P3 · (0,20 − 0,05)`, com `z_P3` em [0, 1], refeito uma vez por iteração | `knobs.py:187`, `knobs.py:215`, `comando.py:429-442`, `recompensas.py:605` |
 | `rampa(x; x_lim, Δ)` | `clamp(1 − (x − x_lim)/Δ, 0, 1)` | `potencial.py:23-29` |
-| `incl` | inclinação da caixa em graus (`inclinacao_da_caixa`: ângulo entre a face mais vertical e a vertical) | `recompensas.py:599`, `alvos.py:131-135` |
-| `incl_lim` | `por_degrau(Alvos.incl_inicio_graus, Alvos.incl_fim_graus)` = 30° → 15° com o degrau do `CARREGAR`; `Alvos.delta_incl_graus` = 15° | `recompensas.py:475-477`, `knobs.py:204-206`, `balanceador.py:48-51` |
-| contatos das palmas | número de sensores `palma_E` e `palma_D` com `found > 0` (0, 1 ou 2); `/2` leva a [0, 1] | `recompensas.py:495-497`, `recompensas.py:316` |
+| `incl` | inclinação da caixa em graus (`inclinacao_da_caixa`: ângulo entre a face mais vertical e a vertical) | `recompensas.py:603`, `alvos.py:131-135` |
+| `incl_lim` | `por_degrau(Alvos.incl_inicio_graus, Alvos.incl_fim_graus)` = 30° → 15° com o degrau do `CARREGAR`; `Alvos.delta_incl_graus` = 15° | `recompensas.py:479-481`, `knobs.py:204-206`, `balanceador.py:48-51` |
+| contatos das palmas | número de sensores `palma_E` e `palma_D` com `found > 0` (0, 1 ou 2); `/2` leva a [0, 1] | `recompensas.py:499-501`, `recompensas.py:320` |
 
 O degrau (`v3_degrau`) do `CARREGAR` vai de 0 a `Balanceador.degraus` = 5 (`knobs.py:407`). A cadeia o publica a cada troca de tarefa, em `_publica` (`comando.py:513-519`).
 
@@ -477,7 +477,7 @@ O filtro de `v̄` usa o mesmo `τ`: `v_filt ← v_filt + (1 − exp(−dt/τ)) �
 
 ### 6.6 Modo normalizado
 
-`_rastreio(env, linear, normalizado=True)` chama `potencial.rastreio_normalizado(erro2, c, v2, σ, σ₀, limiar, piso)` (`recompensas.py:408-410`). Ele não usa `v_filt`, nem `g_marcha`, nem `q`.
+`_rastreio(env, linear, normalizado=True)` chama `potencial.rastreio_normalizado(erro2, c, v2, σ, σ₀, limiar, piso)` (`recompensas.py:412-414`). Ele não usa `v_filt`, nem `g_marcha`, nem `q`.
 
 Fórmula (`potencial.py:88-106`):
 - `c_n = max(c, limiar)`.
@@ -492,7 +492,7 @@ Valores dos knobs:
 - `limiar` = `Comando.limiar_canal` = 0,02 (`knobs.py:138`).
 - `piso` = `Recompensa.piso_rastreio` = −1,0 (`knobs.py:240`).
 
-Quem usa o modo normalizado: o termo `progresso`, em `recompensas.py:890`. Ele monta o sinal `comandado` = `g_marcha · (com_lin · clamp(r_lin, 0, 1) + com_ang · clamp(r_ang, 0, 1)) / max(com_lin + com_ang, 1)`, a média dos canais comandados (`com_lin`: `‖cmd_xy‖ ≥ Comando.limiar_canal`; `com_ang`: `|cmd_z| ≥ Comando.limiar_canal`), ou o sinal de deriva `clamp((1 + r_lin)(1 + r_ang), 0, 1)` quando nenhum canal é comandado (`recompensas.py:889-894`). O sinal é multiplicado por `rampa(d_transporte; Recompensa.qualidade_larga)` = `rampa(d; 0,05; 0,25)` (`knobs.py:357`, `recompensas.py:895`). O sinal só altera `v3_h` onde `carrega` vale `True` (`recompensas.py:896-897`). Os termos `rastreio_linear` e `rastreio_angular` nunca usam o modo normalizado.
+Quem usa o modo normalizado: o termo `progresso`, em `recompensas.py:896`. Ele monta o sinal `comandado` = `g_marcha · (com_lin · clamp(r_lin, 0, 1) + com_ang · clamp(r_ang, 0, 1)) / max(com_lin + com_ang, 1)`, a média dos canais comandados (`com_lin`: `‖cmd_xy‖ ≥ Comando.limiar_canal`; `com_ang`: `|cmd_z| ≥ Comando.limiar_canal`), ou o sinal de deriva `clamp((1 + r_lin)(1 + r_ang), 0, 1)` quando nenhum canal é comandado (`recompensas.py:895-900`). O sinal é multiplicado por `rampa(d_transporte; Recompensa.qualidade_larga)` = `rampa(d; 0,05; 0,25)` (`knobs.py:357`, `recompensas.py:901`). O sinal só altera `v3_h` onde `carrega` vale `True` (`recompensas.py:902-903`). Os termos `rastreio_linear` e `rastreio_angular` nunca usam o modo normalizado.
 
 ## 7. O relógio de marcha, `passo` e `altura_pe`
 
@@ -525,17 +525,17 @@ O pé em contato vale ainda × `n_sola`, a fração da sola apoiada (seção 5.3
 ### 7.3 Alvo de altura do `altura_pe`
 
 - O alvo é `Recompensa.alvo_pe` = 0,12 m de altura do link do tornozelo sobre o terreno mais alto sob a sola e até `adiante_pe` à frente da ponta, depois do desconto da pelve da seção 5.5 (`knobs.py:253`).
-- O erro de cada pé é `(h − 0,12)²`, dividido por `std_pe` = 0,0025 m² e multiplicado por `tanh(tanh_pe · ‖v_xy‖)` com `tanh_pe` = 2,0 (`knobs.py:255-256`, `recompensas.py:104`).
+- O erro de cada pé no ar é `(h − 0,12)²` (o pé em contato tem custo 0), dividido por `std_pe` = 0,0025 m² e multiplicado por `tanh(tanh_pe · ‖v_xy‖)` com `tanh_pe` = 2,0 (`knobs.py:255-256`, `recompensas.py:107`).
 - Com velocidade horizontal igual a 0, o custo do pé é 0. Com `‖v_xy‖` = 0,5 m/s, `tanh(1,0)` ≈ 0,76 (derivado de `knobs.py:256`).
-- O valor é `exp(−custo_pé0 − custo_pé1)` (`recompensas.py:105`), vezes `_avanco` (`recompensas.py:674`).
-- O termo vale 0 em todo env cuja norma do comando seja exatamente 0 (`recompensas.py:672-675`). Esse limite (`> 0`) difere do limite do relógio (`> limiar_marcha`). Um comando de norma entre 0 e 0,1 paga `altura_pe` e mantém o relógio parado.
+- O valor é `exp(−custo_pé0 − custo_pé1)` (`recompensas.py:109`), vezes `_avanco` (`recompensas.py:680`).
+- O termo vale 0 em todo env cuja norma do comando seja exatamente 0 (`recompensas.py:677-681`). Esse limite (`> 0`) difere do limite do relógio (`> limiar_marcha`). Um comando de norma entre 0 e 0,1 paga `altura_pe` e mantém o relógio parado.
 - Altura do `h` com o pé apoiado no chão: Não determinado pelo código lido (depende da geometria do link do tornozelo no modelo). O comentário do knob diz que o sensor mede o tornozelo, a 3,5 cm do chão no apoio (`knobs.py:253`). O código não mede esse número.
 
 ### 7.4 O avanço, fator do `passo` e do `altura_pe`
 
-`_avanco(env)` devolve `(E,)`: `piso + (1 − piso) · p` (`recompensas.py:621-630`).
-- `p` é a tenda da fração entregue do comando, já × `g_marcha` (`_rastreio`, seção 6): a do canal linear se `‖cmd_xy‖ ≥ Comando.limiar_canal`; senão a do canal angular se `|cmd_z| ≥ Comando.limiar_canal`; sem comando, `p` = 1 (`recompensas.py:627-628`). A qualidade `q` do `CARREGAR` não entra. O `_rastreio` lê `v_filt` e `g_marcha` do passo anterior (seção 1.3).
-- `piso = no_degrau(1,0; piso_avanco; nivel("ANDAR"); max_nivel["ANDAR"])` = 1,0 + (`piso_avanco` − 1,0) · nível/7, com `Recompensa.piso_avanco` = 0,25 (`recompensas.py:629`, `knobs.py:246`). O piso segue o nível do `ANDAR`, também nos envs do `CARREGAR`.
+`_avanco(env)` devolve `(E,)`: `piso + (1 − piso) · p` (`recompensas.py:625-634`).
+- `p` é a tenda da fração entregue do comando, já × `g_marcha` (`_rastreio`, seção 6): a do canal linear se `‖cmd_xy‖ ≥ Comando.limiar_canal`; senão a do canal angular se `|cmd_z| ≥ Comando.limiar_canal`; sem comando, `p` = 1 (`recompensas.py:631-632`). A qualidade `q` do `CARREGAR` não entra. O `_rastreio` lê `v_filt` e `g_marcha` do passo anterior (seção 1.3).
+- `piso = no_degrau(1,0; piso_avanco; nivel("ANDAR"); max_nivel["ANDAR"])` = 1,0 + (`piso_avanco` − 1,0) · nível/7, com `Recompensa.piso_avanco` = 0,25 (`recompensas.py:633`, `knobs.py:246`). O piso segue o nível do `ANDAR`, também nos envs do `CARREGAR`.
 - Piso por nível do ANDAR (derivado da fórmula): 0 → 1,00; 1 → 0,89; 2 → 0,79; 4 → 0,57; 7 → 0,25. No nível 0 o `_avanco` vale 1 e não corta nada.
 - Efeito: marchar no lugar com comando dá `p` = 0 e `_avanco` = piso. Entregar o comando dá `p` = 1 e `_avanco` = 1. No nível 7, o `passo` no lugar paga no máximo 1,0 × 0,25 = 0,25 por segundo (derivado).
 - Motivo do piso (comentário do knob, `knobs.py:246`): com piso 0 uma corrida do zero nasce morta, porque `passo`, `g_marcha` e rastreio dependeriam um do outro.
@@ -548,7 +548,7 @@ O pé em contato vale ainda × `n_sola`, a fração da sola apoiada (seção 5.3
 |---|---|---|---|
 | `rastreio_linear` | 2,0 | peso do `rastreio_linear` | `knobs.py:237` |
 | `rastreio_angular` | 1,0 | peso do `rastreio_angular` | `knobs.py:238` |
-| `sigma_rastreio` | 0,5 | σ do rastreio (tenda, canal sem comando, modo normalizado) e da conta de deriva do segmento em `TwistV3` | `knobs.py:239`; `recompensas.py:409`, `recompensas.py:420`, `recompensas.py:422`; `comando.py:788` |
+| `sigma_rastreio` | 0,5 | σ do rastreio (tenda, canal sem comando, modo normalizado) e da conta de deriva do segmento em `TwistV3` | `knobs.py:239`; `recompensas.py:413`, `recompensas.py:424`, `recompensas.py:426`; `comando.py:788` |
 | `piso_rastreio` | −1,0 | piso do modo normalizado | `knobs.py:240` |
 | `sigma_zero_lin` | 0,10 | σ₀ linear do modo normalizado | `knobs.py:242` |
 | `sigma_zero_ang` | 0,15 | σ₀ angular final do modo normalizado | `knobs.py:243` |
@@ -622,12 +622,12 @@ Os campos `L_min` (0,20) e `fator_T` (0,8; 1,4) existem em `Recompensa` (`knobs.
 
 ## 9. Outros comportamentos do código dentro do assunto
 
-1. **Zero por `torch.where`, e não por produto.** Os termos mascaram com `torch.where`. Isso impede que um NaN de um env fora da tarefa chegue à soma (`recompensas.py:374-378`). O gerente ainda troca NaN e infinito por 0 em cada termo (`mjlab/managers/reward_manager.py:129`).
-2. **Ordem do fator de restrição.** O fator `por_restricao` multiplica o resultado de `_fim`, que já tem zero fora das tarefas (`recompensas.py:696`).
+1. **Zero por `torch.where`, e não por produto.** Os termos mascaram com `torch.where`. Isso impede que um NaN de um env fora da tarefa chegue à soma (`recompensas.py:378-382`). O gerente ainda troca NaN e infinito por 0 em cada termo (`mjlab/managers/reward_manager.py:129`).
+2. **Ordem do fator de restrição.** O fator `por_restricao` multiplica o resultado de `_fim`, que já tem zero fora das tarefas (`recompensas.py:702`).
 3. **Os 7 termos com `f_r`.** São `giro_xy`, `vel_junta`, `acel_junta`, `energia`, `postura_bracos`, `desvio_cintura` e `desvio_quadril`. Todos usam `ini` = `estilo_inicio` = 0,25. Os três últimos o aplicam só no `CARREGAR` (`so="CARREGAR"`); no `ANDAR` o fator vale 1. Os 11 termos restantes não têm esse fator (`passo` e `altura_pe` têm o `_avanco`, seção 7.4): `rastreio_linear`, `rastreio_angular`, `passo`, `vivo`, `altura_pe`, `escorrego`, `vz`, `taxa_acao`, `limite_junta`, `tronco_plano`, `altura_base`.
-4. **`passo` e `rastreio` compartilham o relógio.** O núcleo `n_passo` é chamado pelo termo `passo` e pelo `TwistV3._update_metrics`, com o mesmo contato, a mesma fase e o mesmo `on` (`recompensas.py:650`, `comando.py:869`). O `acerto` que gera `g_marcha` é a média dos dois pés do `n_passo`. O `passo` paga `Σ_pés n_passo · n_sola`: com a sola dos pés em contato toda apoiada, isso é o dobro do `acerto`; com parte da sola fora do apoio, o `passo` fica abaixo do dobro e o `acerto` não muda.
+4. **`passo` e `rastreio` compartilham o relógio.** O núcleo `n_passo` é chamado pelo termo `passo` e pelo `TwistV3._update_metrics`, com o mesmo contato, a mesma fase e o mesmo `on` (`recompensas.py:654`, `comando.py:869`). O `acerto` que gera `g_marcha` é a média dos dois pés do `n_passo`. O `passo` paga `Σ_pés n_passo · n_sola`: com a sola dos pés em contato toda apoiada, isso é o dobro do `acerto`; com parte da sola fora do apoio, o `passo` fica abaixo do dobro e o `acerto` não muda.
 5. **Termo com peso zero não roda.** O gerente pula uma função cujo peso vale 0 (`mjlab/managers/reward_manager.py:122-124`). Os buffers `g_marcha`, `v_filt` e `v3_fase_marcha` são escritos em `TwistV3._update_metrics`, que roda a cada passo do env sem depender do peso de nenhum termo (`comando.py:811-878`).
-6. **Dois alvos de postura.** `_q_alvo` troca `q_de_pe` por `q_com_caixa(a)` só na tarefa `CARREGAR`. `postura_bracos`, `desvio_*` e `rastreio_*` leem a tarefa corrente do env, e não o índice do alvo (`recompensas.py:425-429`).
+6. **Dois alvos de postura.** `_q_alvo` troca `q_de_pe` por `q_com_caixa(a)` só na tarefa `CARREGAR`. `postura_bracos`, `desvio_*` e `rastreio_*` leem a tarefa corrente do env, e não o índice do alvo (`recompensas.py:429-433`).
 7. **Ordem de dois pés.** No `n_passo`, a posição 0 do tensor `(E,2)` recebe `fase` e a posição 1 recebe `fase + 0,5` (`recompensas.py:80`). Qual pé é a posição 0 é Não determinado pelo código lido (ver seção 10).
 8. **O ator vê o relógio.** A observação `fase=True` entrega seno e cosseno de `2π · v3_fase_marcha` e `v3_marcha_on` (`observacoes.py:313`, `observacoes.py:318`). `TwistV3.reset` não zera `v3_fase_marcha` nem `v3_marcha_on`: o próximo `_update_metrics` os reescreve (`comando.py:880-896`, `comando.py:874-875`).
 9. **Gravidade e `tronco_plano`.** O valor depende só da inclinação da base e do tronco, e não do rumo (yaw), pois usa só as componentes x e y da gravidade no frame de cada corpo.

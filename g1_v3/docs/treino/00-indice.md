@@ -112,7 +112,7 @@ Notação: `02 §5.8` = documento 02, seção 5.8.
 | zona | Um número em [0, 1] por etapa. Com z = 1 o critério de fecho é largo; com z = 0 é o final. | `knobs.py:212-221`; `balanceador.py:107` |
 | degrau de refino | Um inteiro por tarefa, de 0 a `Balanceador.degraus`. Ele leva as perturbações e certas regras do valor inicial ao final. | `balanceador.py:48-51`; `balanceador.py:340`; `knobs.py:407` |
 | degrau global | O menor degrau de refino entre as quatro tarefas. | `balanceador.py:343-345` |
-| `restricao` | O menor valor de `nível / nível máximo` entre as quatro tarefas. Ela escala o estilo (os desvios, só no CARREGAR) e as cercas (só no ANDAR). | `balanceador.py:347-350`; `recompensas.py:466-472` |
+| `restricao` | O menor valor de `nível / nível máximo` entre as quatro tarefas. Ela escala o estilo (os desvios, só no CARREGAR) e as cercas (só no ANDAR). | `balanceador.py:347-350`; `recompensas.py:470-476` |
 | trava (de DR) | Um bit que liga uma randomização e nunca desliga: `portao0`, `vies`, `subida`. | `balanceador.py:199-204` |
 | iteração | O bloco de `Balanceador.passos_por_iteracao` passos de ambiente. Também é a unidade do fecho do currículo. | `knobs.py:408`; `curriculo.py:119-122`; `tarefa.py` (`num_steps_per_env`) |
 | fecho da iteração | O método que atualiza todo o estado do currículo uma vez por iteração. | `balanceador.py:155-197` |
@@ -125,21 +125,21 @@ Notação: `02 §5.8` = documento 02, seção 5.8.
 | visita (de coluna) | Um episódio que cumpre as três condições: era ANDAR em terreno (coluna ≠ 0); tinha passos (`episode_length_buf` > 0); e o comando pediu ≥ `Terreno.dist_travessia`, ou o episódio acabou em queda, ou a base passou dessa distância. A coluna conta uma visita. | `eventos.py:155-156` |
 | travessia | Uma visita em que a base passou de `Terreno.dist_travessia` (3,5 m, `knobs.py:448`) da origem da célula. O episódio acaba nela, como `time_out`. O episódio acaba nela, como `time_out`. | `eventos.py:143-160`; `terminacoes.py:58-72` |
 | rumo | O alvo de giro do ANDAR de terreno: o múltiplo de π/2 mais próximo do rumo de partida. O fabricante calcula o wz por ele. | `comando.py:933-938`; `comando.py:944-948` |
-| Φ | O potencial de proximidade ao alvo corrente. Ele paga renda no `progresso`. | `potencial.py:15-37`; `recompensas.py:299-304` |
+| Φ | O potencial de proximidade ao alvo corrente. Ele paga renda no `progresso`. | `potencial.py:15-37`; `recompensas.py:303-308` |
 | σ | A escala de distância do Φ, fixada na abertura de cada etapa. | `comando.py:360-363`; `knobs.py:209` |
-| pressa (`h`) | O fator em [0, 1] que decai com o tempo e recarrega com melhora do Φ; multiplica a parcela da etapa. | `recompensas.py:307-309` |
-| conquista | O prêmio de uma etapa fechada no `progresso`. | `recompensas.py:299-304`; `knobs.py:349` |
+| pressa (`h`) | O fator em [0, 1] que decai com o tempo e recarrega com melhora do Φ; multiplica a parcela da etapa. | `recompensas.py:311-313` |
+| conquista | O prêmio de uma etapa fechada no `progresso`. | `recompensas.py:303-308`; `knobs.py:349` |
 | termo `cadeia` | O comando que mede a cena, abre etapas, avança o trecho e publica a tarefa. | `comando.py:282-670` |
 | termo `twist` | O comando que sorteia e guarda a velocidade pedida e mede a nota do segmento. | `comando.py:690-944` |
 | segmento | O intervalo entre duas mudanças do comando do `twist`. Ele recebe uma nota ao fechar. | `comando.py:736-752`; `comando.py:760-795` |
 | âncora | O instante e a pose de referência da deriva do segmento: `ancora_s` depois da abertura e depois de cada empurrão. | `comando.py:221-224`; `knobs.py:145` |
-| canal (com ou sem comando) | O rastreio trata linear e giro em canais. Abaixo de `Comando.limiar_canal` o canal é "sem comando". | `knobs.py:138`; `recompensas.py:387-422` |
+| canal (com ou sem comando) | O rastreio trata linear e giro em canais. Abaixo de `Comando.limiar_canal` o canal é "sem comando". | `knobs.py:138`; `recompensas.py:391-426` |
 | fração entregue | A velocidade filtrada da base sobre o comando, com constante `Comando.tau_fracao`. | `comando.py:855-859`; `knobs.py:136` |
 | relógio de marcha | A fase de 0,8 s que só anda com comando acima de `Comando.limiar_marcha`. | `comando.py:870-874`; `knobs.py:139-141` |
 | `g_marcha` | O acerto filtrado do relógio de marcha, em [0, 1]. Ele multiplica o rastreio. | `comando.py:870-872` |
-| regime (do freio) | Parado, andando ou correndo, pelo total do comando. Cada regime tem um teto de velocidade de junta. | `recompensas.py:929-941`; `knobs.py:311-331` |
-| cerca | Um termo de custo que vale 0 dentro de um limite de postura e cresce fora dele. | `recompensas.py:164-206` |
-| máscara | A seleção das tarefas em que um termo vale; fora delas o valor é 0. | `curriculo.py:93-100`; `recompensas.py:374-378` |
+| regime (do freio) | Parado, andando ou correndo, pelo total do comando. Cada regime tem um teto de velocidade de junta. | `recompensas.py:935-947`; `knobs.py:311-331` |
+| cerca | Um termo de custo que vale 0 dentro de um limite de postura e cresce fora dele. | `recompensas.py:168-210` |
+| máscara | A seleção das tarefas em que um termo vale; fora delas o valor é 0. | `curriculo.py:93-100`; `recompensas.py:378-382` |
 | buffer `v3_*` | Um tensor por env que o env guarda (tarefa, fatia, alvo, pulsos, relógios). | `curriculo.py:39-91` |
 | pulso | Um buffer que vale True por um passo (`v3_perdeu_agora`). | `comando.py:412`; `terminacoes.py:75-84` |
 | episódio de terreno | Um episódio que o `fatia` sorteia com terreno (probabilidade = fração da célula `terreno`). | `eventos.py:36-40`; `eventos.py:133-175` |
@@ -165,7 +165,7 @@ O treino rodando é `container/entrada.sh`, que chama `python -m g1_v3.train`. E
 | `dados/gera_capsulas.py`, `dados/gera_mid360.py`, `dados/gera_referencias.py` | Geradores dos arquivos `.npz`. O treino lê os `.npz`, e não os geradores. | `dados/gera_capsulas.py:1`; `observacoes.py:66`; `curriculo.py:20`; `knobs.py:73` |
 | `container/treino_runpod.ipynb`, `container/treino_kaggle.ipynb` | Notebooks de lançamento. Eles escolhem as variáveis e chamam `entrada.sh`. | `container/treino_runpod.ipynb` (célula que roda `entrada.sh`) |
 
-Os `.npz` de `dados/` fazem parte do treino: `referencias.npz` (`knobs.py:73`, `knobs.py:591`), `capsulas.npz` (`observacoes.py:66`) e `mid360_passos.npz` (`cena.py:465`, `curriculo.py:20`).
+Os `.npz` de `dados/` fazem parte do treino: `referencias.npz` (`knobs.py:73`, `knobs.py:591`), `capsulas.npz` (`observacoes.py:66`) e `mid360_passos.npz` (`cena.py:463`, `curriculo.py:20`).
 
 ### Funções de módulos de treino sem chamador no treino
 

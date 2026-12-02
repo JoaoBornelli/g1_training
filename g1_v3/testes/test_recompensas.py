@@ -99,6 +99,11 @@ class TestContatoForaTropeco(unittest.TestCase):
     def test_forca_abaixo_do_limiar_nao_conta(self):
         self.assertEqual(self.conta((0.5, 0.0, 0.0), (0.0, 0.0, 0.0)), [0.0])
 
+    def test_a_forca_vertical_do_pe_apoiado_e_negativa_e_nao_conta(self):
+        # a força do pé no chão no `pes_chao` tem F_z < 0 (−290 N medido no env real): o |F_z| entra na razão
+        self.assertEqual(self.conta((5.0, 0.0, -100.0), (0.0, 0.0, 0.0)), [0.0])
+        self.assertEqual(self.conta((5.0, 0.0, -0.5), (0.0, 0.0, 0.0)), [1.0])
+
     def test_os_dois_pes_tropecando_contam_2(self):
         self.assertEqual(self.conta((5.0, 0.0, 0.5), (0.0, 6.0, 0.5)), [2.0])
 
@@ -112,18 +117,33 @@ class TestVivo(unittest.TestCase):
         self.assertEqual(recompensas.n_vivo(torch.tensor([True, False])).tolist(), [0.0, 1.0])
 
 
+SEM_CONTATO = torch.zeros(1, 2, dtype=torch.bool)
+
+
 class TestAlturaPe(unittest.TestCase):
+    def test_o_pe_em_contato_tem_custo_zero_mesmo_longe_do_alvo_e_com_velocidade(self):
+        # T26: o pé apoiado vê o espelho seguinte (h longe do alvo) e não paga; o pé no ar paga como antes
+        h = t(-0.10, -0.10).reshape(1, 2)
+        v = torch.ones(1, 2, 2, dtype=F)
+        no_ar = recompensas.n_altura_pe(h, v, R.alvo_pe, R.std_pe, R.tanh_pe, SEM_CONTATO).item()
+        apoiado = recompensas.n_altura_pe(h, v, R.alvo_pe, R.std_pe, R.tanh_pe, torch.ones(1, 2, dtype=torch.bool)).item()
+        so_esquerdo = recompensas.n_altura_pe(h, v, R.alvo_pe, R.std_pe, R.tanh_pe, torch.tensor([[True, False]])).item()
+        self.assertLess(no_ar, 1e-6)
+        self.assertAlmostEqual(apoiado, 1.0, places=6)
+        self.assertGreater(so_esquerdo, 1e3 * no_ar)
+        self.assertLess(so_esquerdo, 0.5)
+
     def test_pes_parados_dao_1(self):
         h = t(0.0, 0.0).reshape(1, 2)
         v = torch.zeros(1, 2, 2, dtype=F)
-        out = recompensas.n_altura_pe(h, v, R.alvo_pe, R.std_pe, R.tanh_pe)
+        out = recompensas.n_altura_pe(h, v, R.alvo_pe, R.std_pe, R.tanh_pe, SEM_CONTATO)
         self.assertAlmostEqual(out.item(), 1.0, places=5)
 
     def test_pe_5_cm_abaixo_do_alvo_no_balanco_paga_bem_menos_que_no_alvo(self):
         # T17: com σ ≈ 22 cm o pé 5 cm abaixo do alvo pagava 0,96; com σ = 5 cm paga ~0,37 (um pé no ar a 1 m/s, o outro parado)
         v = torch.tensor([[[1.0, 0.0], [0.0, 0.0]]], dtype=F)
-        baixo = recompensas.n_altura_pe(t(R.alvo_pe - 0.05, 0.0).reshape(1, 2), v, R.alvo_pe, R.std_pe, R.tanh_pe).item()
-        alto = recompensas.n_altura_pe(t(R.alvo_pe, 0.0).reshape(1, 2), v, R.alvo_pe, R.std_pe, R.tanh_pe).item()
+        baixo = recompensas.n_altura_pe(t(R.alvo_pe - 0.05, 0.0).reshape(1, 2), v, R.alvo_pe, R.std_pe, R.tanh_pe, SEM_CONTATO).item()
+        alto = recompensas.n_altura_pe(t(R.alvo_pe, 0.0).reshape(1, 2), v, R.alvo_pe, R.std_pe, R.tanh_pe, SEM_CONTATO).item()
         self.assertAlmostEqual(alto, 1.0, places=5)
         self.assertLess(baixo, 0.5)
 

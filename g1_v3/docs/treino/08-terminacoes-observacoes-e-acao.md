@@ -290,7 +290,7 @@ Termos exclusivos do crítico, em ordem (`observacoes.py:405-418`):
 | 16 | `niveis` | 1501–1504 | 4 | 0 | 1,0 | `nível / nível máximo` de ANDAR, PEGAR, CARREGAR e BOTAR; o mesmo valor em todos os envs (`observacoes.py:327-335`). |
 | 17 | `degrau` | 1505 | 1 | 0 | 1,0 | `v3_degrau / 5` (`observacoes.py:338-340`). |
 | 18 | `massa` | 1506 | 1 | 0 | 1,0 | `v3_massa / 5` (kg ÷ 5) (`observacoes.py:343-345`). |
-| 19 | `forca_caixa` | 1507 | 1 | 0 | 1,0 | Soma dos módulos das 12 fatias de força de `caixa_robo`, ÷ 100 N (`observacoes.py:348-356`; `metricas.py:338-345`). |
+| 19 | `forca_caixa` | 1507 | 1 | 0 | 1,0 | Soma dos módulos das 12 fatias de força de `caixa_robo`, ÷ 100 N (`observacoes.py:348-356`; `metricas.py:339-346`). |
 | 20 | `privilegiados` | 1508–1511 | 4 | 0 | 1,0 | `[v3_marcha_on, v3_h, lacuna, z]` (`observacoes.py:315-318`). |
 | 21 | `tarefa_critico` | 1512–1517 | 6 | 0 | 1,0 | One-hot de `v3_tarefa` (`um_de_seis`). Fica por último. |
 
@@ -302,7 +302,7 @@ Conteúdo dos termos do crítico:
 
 - `alvo_macro` (`observacoes.py:282-295`): 11 canais. Os canais 0 a 6 são o índice de `ALVOS` (P0 a B3). O canal 7 é "pega fechada", o 8 é "bota fechada", o 9 é "perda" e o 10 é "nenhum". O slot sai desta prioridade, da menor para a maior: o índice do alvo; −1 vira "nenhum" (10); o índice P3 com `v3_pega_fechada` vira 7; `v3_bota_fechada` vira 8; `v3_perdeu` vira 9. O último vencedor fica.
 - `privilegiados` (`observacoes.py:315-318`): o canal 0 é `v3_marcha_on` (1 se `‖comando‖ > limiar_marcha`, avaliado no `_update_metrics` do `twist` antes da reamostragem do comando no mesmo passo, `comando.py:863, 874`). O canal 1 é `v3_h`. O canal 2 é a lacuna `relu(v3_phi_melhor − max(v3_phi, 0))`. O canal 3 é o `z` da etapa corrente em `v3_cur.z`, e 0 se não há alvo. Não determinado pelo código lido: como `Curriculo.z`, `v3_h` e `v3_phi_melhor` evoluem (código de `balanceador.py` e `recompensas.py` fora do que foi lido para este assunto).
-- `referencia` (`observacoes.py:116-130, 321-324`): o termo chama `recompensas.ref_do_alvo` com o índice do alvo corrente. A altura `h` do topo da laje é `v3_topo_destino` nos alvos B1 e B2 e `v3_topo` nos outros (`recompensas.py:509-519`). As palmas-alvo vêm de `alvos.palmas_alvo_caixa`, no frame da caixa, com 0 nos alvos P3, B1 e B3 e fora de alvo (`alvos.py:138-154`). A pelve de referência vale `ref.pelve_z(h, a)` nos alvos P0, P1, P2, B1 e B2, `ref.pelve_com_caixa(a)` no P3, `ref.pelve_de_pe` no B3 e 0 nos demais. O tronco vale `ref.tronco(h, a)` nos mesmos alvos de IK e 0 nos demais. Não determinado pelo código lido: os valores numéricos de `Referencias.pelve_z`, `pelve_com_caixa` e `tronco` (classe `alvos.Referencias`, calculada a partir de `referencias.npz`).
+- `referencia` (`observacoes.py:116-130, 321-324`): o termo chama `recompensas.ref_do_alvo` com o índice do alvo corrente. A altura `h` do topo da laje é `v3_topo_destino` nos alvos B1 e B2 e `v3_topo` nos outros (`recompensas.py:513-523`). As palmas-alvo vêm de `alvos.palmas_alvo_caixa`, no frame da caixa, com 0 nos alvos P3, B1 e B3 e fora de alvo (`alvos.py:138-154`). A pelve de referência vale `ref.pelve_z(h, a)` nos alvos P0, P1, P2, B1 e B2, `ref.pelve_com_caixa(a)` no P3, `ref.pelve_de_pe` no B3 e 0 nos demais. O tronco vale `ref.tronco(h, a)` nos mesmos alvos de IK e 0 nos demais. Não determinado pelo código lido: os valores numéricos de `Referencias.pelve_z`, `pelve_com_caixa` e `tronco` (classe `alvos.Referencias`, calculada a partir de `referencias.npz`).
 
 ### 4.6 O que o ator não vê e o crítico vê
 
@@ -438,11 +438,11 @@ A duração da rajada, `Estimador.rajada_s` = (0,3; 1,0) s (`knobs.py:475`), nã
 
 ### 5.4 O lidar e o mapa (termo `mapa`)
 
-O lidar está ligado. `Percepcao.ligada` = `True` (`knobs.py:490`). A task `Mjlab-G1-V3` usa `make_env_cfg()` com `ATIVO` (`tarefa.py:23, 58-64`). Com `ligada` verdadeiro, a cena ganha o sensor `lidar` (`cena.py:459-469`) e a observação inclui o `mapa` nos dois grupos (`observacoes.py:401-402`).
+O lidar está ligado. `Percepcao.ligada` = `True` (`knobs.py:490`). A task `Mjlab-G1-V3` usa `make_env_cfg()` com `ATIVO` (`tarefa.py:23, 58-64`). Com `ligada` verdadeiro, a cena ganha o sensor `lidar` (`cena.py:457-467`) e a observação inclui o `mapa` nos dois grupos (`observacoes.py:401-402`).
 
-A task `Mjlab-G1-V3-SemPercepcao` usa `ligada=False` (`tarefa.py:26, 53-54, 66-72`). Nela o sensor sai da cena (`cena.py:459-460`), o `mapa` sai dos dois grupos, o vetor do ator tem 575 números e o do crítico, 636.
+A task `Mjlab-G1-V3-SemPercepcao` usa `ligada=False` (`tarefa.py:26, 53-54, 66-72`). Nela o sensor sai da cena (`cena.py:457-458`), o `mapa` sai dos dois grupos, o vetor do ator tem 575 números e o do crítico, 636.
 
-**O sensor** (`cena.py:463-468`): `RayCastSensorCfg` ancorado no site `mid360` do `torso_link` (posição `Percepcao.mid360_pos`, `knobs.py:508`; quaternion `Percepcao.mid360_quat`, `knobs.py:509`; site criado em `cena.py:165`). Os raios têm `ray_alignment="base"`, `max_distance` = `Percepcao.alcance[1]` = 6,0 m (`knobs.py:497`), grupos de geom (0, 1, 3) (terreno, mobília, almofadas) e `exclude_parent_body=True`.
+**O sensor** (`cena.py:461-466`): `RayCastSensorCfg` ancorado no site `mid360` do `torso_link` (posição `Percepcao.mid360_pos`, `knobs.py:508`; quaternion `Percepcao.mid360_quat`, `knobs.py:509`; site criado em `cena.py:165`). Os raios têm `ray_alignment="base"`, `max_distance` = `Percepcao.alcance[1]` = 6,0 m (`knobs.py:497`), grupos de geom (0, 1, 3) (terreno, mobília, almofadas) e `exclude_parent_body=True`.
 
 **O padrão de raios** (`PadraoMid360`, `percepcao_lidar.py:18-29`): `dados/mid360_passos.npz` tem direções de forma (200, 205, 3). A cada passo, `direcoes(passo)` devolve o trecho `passo mod 200`, com `passo = common_step_counter`, e a observação copia `direcoes(passo + 1)` para o sensor, para o `sense` seguinte (`observacoes.py:222-223`). Há, portanto, 205 raios por passo. O knob `Percepcao.raios_por_passo` (205, `knobs.py:496`) não é lido por nenhuma instrução; o número de raios sai do arquivo.
 
@@ -466,7 +466,7 @@ A task `Mjlab-G1-V3-SemPercepcao` usa `ligada=False` (`tarefa.py:26, 53-54, 66-7
 
 **Valores**: a altura é o `h` da célula, limitado a ±`Percepcao.altura_clip` = ±1,0 m (`knobs.py:494`). A confiança é `σ_ref² / (σ_ref² + P)`, com `Percepcao.sigma_ref` = 0,05 m (`knobs.py:502`). A célula nunca vista vale 0 na altura e 0 na confiança (`percepcao_lidar.py:197-199`).
 
-O ator recebe o mapa com atraso (`mapa` está em `_ATRASO`, seção 4.4) e sem ruído adicional do gerente de observação. O crítico recebe o mesmo mapa, sem atraso. O knob `Percepcao.limiar_visto` (0,5, `knobs.py:510`) não entra na observação. Ele alimenta a função de métrica `fracao_mapa_visto` (`metricas.py:555`) e o exportador de cena (`exporta_cena.py:582`).
+O ator recebe o mapa com atraso (`mapa` está em `_ATRASO`, seção 4.4) e sem ruído adicional do gerente de observação. O crítico recebe o mesmo mapa, sem atraso. O knob `Percepcao.limiar_visto` (0,5, `knobs.py:510`) não entra na observação. Ele alimenta a função de métrica `fracao_mapa_visto` (`metricas.py:556`) e o exportador de cena (`exporta_cena.py:582`).
 
 O mapa interno não gira. O recorte lê o mapa nos eixos do rumo da base: `_no_mapa` gira os centros das 441 células do recorte pelo rumo `psi` acumulado e soma o resto `o` (`percepcao_lidar.py:127-130, 194`).
 
@@ -575,8 +575,8 @@ Condição, por env, com a tarefa do env (`terminacoes.py:35-50`, `86-112`):
 Como cada variável é medida (`terminacoes.py:96-107`):
 
 - `inclinação` = `acos(clamp(−projected_gravity_b[z], −1; 1))`, o ângulo do eixo z da base com a vertical, em rad (`terminacoes.py:97`). A leitura é a do estado corrente.
-- `z_pelve` é o z do frame da pelve (`frame_pos_w`) do sensor `altura_pelve` (`terminacoes.py:99-100`). O sensor lança 4 raios num anel de raio 0,05 m para baixo, só contra o terreno (grupo 0), e devolve a menor folga entre o frame e o terreno (`cena.py:429`; `sensor/terrain_height_sensor.py:34-37, 64, 83-84`). `z_chão_pelve` = `z_pelve − folga` (`terminacoes.py:101`), ou seja, o ponto mais alto do terreno sob o anel. A altura é, assim, medida contra o terreno e não contra a origem do mundo. Um raio sem acerto vale `max_distance` = 10,0 m (`mjlab/sensor/raycast_sensor.py:404`). Se todos os raios do frame erram, a folga vale o z do frame limitado a [0; 10] m. Um acerto pela face de baixo da geometria dá folga 0 (`terrain_height_sensor.py:69-80`).
-- O joelho: o sensor `altura_joelhos` tem dois frames (os joelhos) com 4 raios num anel de raio 0,03 m cada (`cena.py:430-431`). O código escolhe o joelho de menor folga (`argmin`) e usa o z dele e o z de chão dele (`terminacoes.py:103-107`).
+- `z_pelve` é o z do frame da pelve (`frame_pos_w`) do sensor `altura_pelve` (`terminacoes.py:99-100`). O sensor lança 4 raios num anel de raio 0,05 m para baixo, só contra o terreno (grupo 0), e devolve a menor folga entre o frame e o terreno (`cena.py:427`; `sensor/terrain_height_sensor.py:34-37, 64, 83-84`). `z_chão_pelve` = `z_pelve − folga` (`terminacoes.py:101`), ou seja, o ponto mais alto do terreno sob o anel. A altura é, assim, medida contra o terreno e não contra a origem do mundo. Um raio sem acerto vale `max_distance` = 10,0 m (`mjlab/sensor/raycast_sensor.py:404`). Se todos os raios do frame erram, a folga vale o z do frame limitado a [0; 10] m. Um acerto pela face de baixo da geometria dá folga 0 (`terrain_height_sensor.py:69-80`).
+- O joelho: o sensor `altura_joelhos` tem dois frames (os joelhos) com 4 raios num anel de raio 0,03 m cada (`cena.py:428-429`). O código escolhe o joelho de menor folga (`argmin`) e usa o z dele e o z de chão dele (`terminacoes.py:103-107`).
 
 Os 4 raios, a seleção do joelho e o uso do terreno só valem para os sensores de altura, que são lidos do `sense` do passo anterior (seção 2).
 
@@ -611,14 +611,14 @@ O pulso `v3_perdeu_agora` é escrito pela cadeia como (`comando.py:59-65, 406-41
 | `arremesso` | `v3_pegou` E `‖v_caixa − v_base‖ > Terminacao.v_solta` E fora do alvo de soltura | 1,2 m/s (`knobs.py:386`) |
 | `fora_da_laje` | alvo entre P0 e P2 E o centro da caixa fora da laje | fora = `|x|` ou `|y|` no frame da laje > `Cena.prateleira_meia_xy` = 0,30 m (`knobs.py:89`; `comando.py:334-335`) |
 
-- `altura_caixa` é a folga mínima do frame do corpo `box` contra o terreno, 4 raios num anel de 0,05 m (`cena.py:432`; `comando.py:336`).
+- `altura_caixa` é a folga mínima do frame do corpo `box` contra o terreno, 4 raios num anel de 0,05 m (`cena.py:430`; `comando.py:336`).
 - "Fora do alvo de soltura" é: `‖caixa − v3_alvo_w‖ > Alvos.raio_b1` = 0,10 m (`knobs.py:191`) no BOTAR; verdadeiro nas outras tarefas (`comando.py:408-409`).
 - A condição `episode_length_buf > 0` (`comando.py:411`) evita uma perda falsa no primeiro passo do episódio, quando `altura_caixa` ainda tem o valor do fim do episódio anterior.
-- O sensor `altura_caixa` mede só contra o terreno (grupo de geoms 0, `cena.py:358-368`). Ele não mede contra a laje, que está no grupo de geoms 1 (`Cena.grupo_mobilia` = 1, `knobs.py:88`; `cena.py:118-128`).
+- O sensor `altura_caixa` mede só contra o terreno (grupo de geoms 0, `cena.py:356-366`). Ele não mede contra a laje, que está no grupo de geoms 1 (`Cena.grupo_mobilia` = 1, `knobs.py:88`; `cena.py:118-128`).
 
 Os sensores de altura da caixa só atualizam no `sense`. Com o ramo `caiu`, o pulso sai um passo depois do que a física indica (`comando.py:395-401`).
 
-Com a chave em `True` ou `False`, o passo seguinte à detecção paga o termo de recompensa `perda_caixa`, em todas as tarefas (`env_cfg.py:53`). Com a chave em `False`, o passo paga também o termo `terminacao` (seção 6.7). O valor é `v3_perdeu_agora × Recompensa.perda_caixa` = 240,0 (`knobs.py:373`), com o peso fixo −1,0 (`env_cfg.py:57`) e o fator `step_dt`: −240,0 × 0,02 = −4,8 (`recompensas.py:322-324, 968-970`). A perda alimenta ainda uma correção da recompensa no algoritmo (seção 6.8). Não depende do degrau do refino. Não é fim de tempo.
+Com a chave em `True` ou `False`, o passo seguinte à detecção paga o termo de recompensa `perda_caixa`, em todas as tarefas (`env_cfg.py:53`). Com a chave em `False`, o passo paga também o termo `terminacao` (seção 6.7). O valor é `v3_perdeu_agora × Recompensa.perda_caixa` = 240,0 (`knobs.py:373`), com o peso fixo −1,0 (`env_cfg.py:57`) e o fator `step_dt`: −240,0 × 0,02 = −4,8 (`recompensas.py:326-328, 968-970`). A perda alimenta ainda uma correção da recompensa no algoritmo (seção 6.8). Não depende do degrau do refino. Não é fim de tempo.
 
 ### 6.5 `chegada`
 
@@ -628,9 +628,9 @@ Condição, só no BOTAR (`terminacoes.py:128-151`):
 primeiro_contato(apoio_caixa)  E  ( −v3_vz_caixa_ant  >  limite_do_degrau )
 ```
 
-- `apoio_caixa` é o sensor de contato entre o geom da caixa e o geom da laje, com `track_air_time=True` (`cena.py:389-395`). `compute_first_contact(dt=step_dt)` devolve verdadeiro no passo em que o contato nasce, e o código lê a coluna 0 (`terminacoes.py:148`).
+- `apoio_caixa` é o sensor de contato entre o geom da caixa e o geom da laje, com `track_air_time=True` (`cena.py:387-393`). `compute_first_contact(dt=step_dt)` devolve verdadeiro no passo em que o contato nasce, e o código lê a coluna 0 (`terminacoes.py:148`).
 - `v3_vz_caixa_ant` é a velocidade vertical da caixa no fim do passo anterior, escrita pela cadeia (`comando.py:630`). É negativa na descida; `−vz > limite` mede uma descida rápida.
-- `limite_do_degrau` = `por_degrau(env, 1,0; 0,25)` = `no_degrau(Terminacao.chegada[0]; Terminacao.chegada[1]; v3_degrau; 5)` (`terminacoes.py:149`; `recompensas.py:460-463`; `Terminacao.chegada` = (1,0; 0,25) m/s, `knobs.py:387`).
+- `limite_do_degrau` = `por_degrau(env, 1,0; 0,25)` = `no_degrau(Terminacao.chegada[0]; Terminacao.chegada[1]; v3_degrau; 5)` (`terminacoes.py:149`; `recompensas.py:464-467`; `Terminacao.chegada` = (1,0; 0,25) m/s, `knobs.py:387`).
 
 O `v3_degrau` é o degrau da tarefa do env, gravado quando o trecho abre (`comando.py:509-519`). Valores do limite:
 
@@ -667,7 +667,7 @@ Se qualquer terminação vale no passo, `reset_buf` vale verdadeiro para o env e
 6. as recompensas, as métricas, o currículo, os comandos, os eventos e as terminações;
 7. `episode_length_buf` volta a 0.
 
-**O termo de recompensa `terminacao`** vale em todas as tarefas (`env_cfg.py:53`). A função `n_terminacao` devolve `(terminado & ~tempo_esgotado).float()` (`recompensas.py:225-227`, `968-971`). O peso é `Recompensa.terminacao` = −300,0 (`knobs.py:372`). O mjlab multiplica a recompensa por `step_dt` (`scale_rewards_by_dt` = `True`, `manager_based_rl_env.py:157`; `reward_manager.py:118, 127`). A terminação paga, então, −300,0 × 0,02 = −6,0 no passo em que ela dispara.
+**O termo de recompensa `terminacao`** vale em todas as tarefas (`env_cfg.py:53`). A função `n_terminacao` devolve `(terminado & ~tempo_esgotado).float()` (`recompensas.py:229-231`, `968-971`). O peso é `Recompensa.terminacao` = −300,0 (`knobs.py:372`). O mjlab multiplica a recompensa por `step_dt` (`scale_rewards_by_dt` = `True`, `manager_based_rl_env.py:157`; `reward_manager.py:118, 127`). A terminação paga, então, −300,0 × 0,02 = −6,0 no passo em que ela dispara.
 
 Nenhuma terminação por `time_out` recebe essa cobrança. Se um env cai no mesmo passo em que o tempo acaba, `time_outs` vale verdadeiro e `terminado & ~tempo_esgotado` vale falso, e o passo não paga a queda.
 

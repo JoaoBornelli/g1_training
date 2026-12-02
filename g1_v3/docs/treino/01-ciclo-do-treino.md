@@ -140,7 +140,7 @@ A função `step(action)` executa os itens abaixo, nesta ordem (`mjlab/envs/mana
 | 3b | Escreve a cena | `scene.write_data_to_sim()`. | `manager_based_rl_env.py:424` |
 | 3c | Passo da física | `sim.step()`, com o passo de `Contrato.dt_fisica` = 0,005 s (`knobs.py:54`). | `manager_based_rl_env.py:425`, `mjlab/sim/sim.py:492-498` |
 | 3d | Atualiza a cena | `scene.update(dt=physics_dt)`. | `manager_based_rl_env.py:426` |
-| 3e | Métricas por subpasso | `metrics_manager.compute_substep()`. Nenhum termo de `metricas.termos` usa `per_substep`, então a chamada não faz nada. | `manager_based_rl_env.py:427`, `mjlab/managers/metrics_manager.py:135-145`, `metricas.py:532-570` |
+| 3e | Métricas por subpasso | `metrics_manager.compute_substep()`. Nenhum termo de `metricas.termos` usa `per_substep`, então a chamada não faz nada. | `manager_based_rl_env.py:427`, `mjlab/managers/metrics_manager.py:135-145`, `metricas.py:533-571` |
 | 4 | Contadores | `episode_length_buf += 1` e `common_step_counter += 1`. | `manager_based_rl_env.py:430-431` |
 | 5 | Terminações | `termination_manager.compute()`. Calcula `reset_buf`, `reset_terminated` e `reset_time_outs`. | `manager_based_rl_env.py:436-438` |
 | 6 | Recompensas | `reward_manager.compute(dt=step_dt)`. | `manager_based_rl_env.py:440` |
@@ -413,13 +413,13 @@ A recompensa do passo é a soma dos termos. O PPO recebe esse total (`manager_ba
 
 O `make_env_cfg` monta um `RewardTermCfg` por termo, com `func = recompensas.<nome>`, `weight` = campo de mesmo nome em `Recompensa` e `params = {"tarefas": ...}` (`env_cfg.py:131-134`). Duas exceções: `progresso` tem peso 1,0 e `perda_caixa` tem peso −1,0, fixos no cfg (`env_cfg.py:57`).
 
-Os termos que usam `_fim` valem 0 fora das suas tarefas. `_fim` aplica `torch.where(mascara, valor, 0)` (`recompensas.py:374-378`), com a máscara de `curriculo.mascara(env, tarefas)`: True onde `v3_tarefa` está em `tarefas` (`curriculo.py:93-100`). Com `paga=True`, `_fim` também zera o valor nos envs com `v3_perdeu` True (`recompensas.py:376-377`). Os termos `perda_caixa` e `terminacao` chamam `_fim` sem `paga` (`recompensas.py:991,979`).
+Os termos que usam `_fim` valem 0 fora das suas tarefas. `_fim` aplica `torch.where(mascara, valor, 0)` (`recompensas.py:378-382`), com a máscara de `curriculo.mascara(env, tarefas)`: True onde `v3_tarefa` está em `tarefas` (`curriculo.py:93-100`). Com `paga=True`, `_fim` também zera o valor nos envs com `v3_perdeu` True (`recompensas.py:380-381`). Os termos `perda_caixa` e `terminacao` chamam `_fim` sem `paga` (`recompensas.py:997,985`).
 
-⚠ Divergência: o docstring de `n_terminacao` diz peso −200 no knob; o código lê `Recompensa.terminacao` = −300,0 (`recompensas.py:226`, `knobs.py:372`).
+⚠ Divergência: o docstring de `n_terminacao` diz peso −200 no knob; o código lê `Recompensa.terminacao` = −300,0 (`recompensas.py:230`, `knobs.py:372`).
 
 Os grupos de tarefas são `TODAS` = (ANDAR, PEGAR, CARREGAR, BOTAR), `ANDAR_CARREGAR`, `PEGAR_BOTAR` e `PEGAR_CARREGAR_BOTAR` (`env_cfg.py:33-36`).
 
-Exemplos de escala. Qualquer terminação que não é `time_out` (`queda`, `caixa_perdida`, `chegada` ou `batente`) paga `1 × (−300) × 0,02` = −6,0 no passo em que dispara (`terminacao` = −300,0, `knobs.py:372`; valor 1 quando `terminated` é True e `time_outs` é False; se as duas valem True no mesmo passo, o valor é 0, `recompensas.py:225-227,976-979`). A perda da caixa paga `240 × (−1,0) × 0,02` = −4,8, no passo em que o pulso `v3_perdeu_agora` é lido (`perda_caixa` = 240,0, `knobs.py:373`, `recompensas.py:324-326,971-973`).
+Exemplos de escala. Qualquer terminação que não é `time_out` (`queda`, `caixa_perdida`, `chegada` ou `batente`) paga `1 × (−300) × 0,02` = −6,0 no passo em que dispara (`terminacao` = −300,0, `knobs.py:372`; valor 1 quando `terminated` é True e `time_outs` é False; se as duas valem True no mesmo passo, o valor é 0, `recompensas.py:229-231,982-985`). A perda da caixa paga `240 × (−1,0) × 0,02` = −4,8, no passo em que o pulso `v3_perdeu_agora` é lido (`perda_caixa` = 240,0, `knobs.py:373`, `recompensas.py:328-330,977-979`).
 
 Os 33 termos, na ordem do dicionário (`env_cfg.py:42-54`):
 
@@ -470,7 +470,7 @@ O episódio de um env acaba quando `reset_buf` é True, ou seja, quando algum te
 | `time_out` | truncamento (`time_out=True`) | todas, sem máscara | `episode_length_buf >= max_episode_length` ou `v3_fim` True ou travessia. A travessia vale só no ANDAR em terreno (`v3_fatia` = ANDAR e coluna ≠ 0): a distância no plano xy entre o `pose_ult` do `twist` e a origem da célula passa de `Terreno.dist_travessia` = 3,5 m (`knobs.py:448`), com `episode_length_buf > 2`. O término sai um passo depois da posição que passou, porque o `pose_ult` é o do passo anterior. `max_episode_length` vale 1000 no treino. | `terminacoes.py:53-72`, `env_cfg.py:138` |
 | `queda` | terminação | todas | Por tarefa (abaixo). | `terminacoes.py:35-50,86-112`, `env_cfg.py:140` |
 | `caixa_perdida` | terminação | PEGAR, CARREGAR, BOTAR | `v3_perdeu_agora` True e `Cadeia.caixa_perdida_vira_andar` False. O valor é True (`knobs.py:161`), então o termo vale sempre False no cfg atual. | `terminacoes.py:75-83,115-125`, `env_cfg.py:141-142` |
-| `chegada` | terminação | BOTAR | Primeiro contato do sensor `apoio_caixa` e `−v3_vz_caixa_ant > limite`. O limite vale `1,0 + (0,25 − 1,0) × v3_degrau / 5` m/s (`Terminacao.chegada` = (1,0; 0,25), `knobs.py:387`; `Balanceador.degraus` = 5, `knobs.py:407`). | `terminacoes.py:128-151`, `recompensas.py:460-463`, `balanceador.py:48-51`, `env_cfg.py:144` |
+| `chegada` | terminação | BOTAR | Primeiro contato do sensor `apoio_caixa` e `−v3_vz_caixa_ant > limite`. O limite vale `1,0 + (0,25 − 1,0) × v3_degrau / 5` m/s (`Terminacao.chegada` = (1,0; 0,25), `knobs.py:387`; `Balanceador.degraus` = 5, `knobs.py:407`). | `terminacoes.py:128-151`, `recompensas.py:464-467`, `balanceador.py:48-51`, `env_cfg.py:144` |
 | `batente` | terminação | todas | Alguma das 29 juntas com `\|q − centro\| / meio > Terminacao.batente_frac` (1,0, `knobs.py:389`; `centro` e `meio` são a média e a meia diferença de `joint_pos_limits`, `terminacoes.py:177-180`), ou `\|hip_yaw\|` de qualquer perna maior que `Terminacao.hip_yaw_max` (1,0 rad, `knobs.py:388`), e `v3_degrau >= Refino.degrau_batente` (1, `knobs.py:554`; `v3_degrau` é o degrau da tarefa publicada, `comando.py:513-519`). Os comparadores dos limites são estritos (`>`); o do degrau é `>=`. | `terminacoes.py:154-183`, `potencial.py:70-75`, `env_cfg.py:146` |
 
 A condição de `queda`, por tarefa (`terminacoes.py:35-50`). A inclinação é `incl = acos(clamp(−projected_gravity_b[z], −1, 1))` (`terminacoes.py:97`).
@@ -485,7 +485,7 @@ O `z` de chão vem do terreno sob a pelve e sob os joelhos, pelos sensores `altu
 
 Cada termo aplica a máscara de tarefas com `torch.where` (`terminacoes.py:111-112,124-125,150-151,182-183`).
 
-O PPO trata `time_out` e as outras terminações de forma diferente (seção 10.2). A recompensa `terminacao` paga só nas terminações que não são `time_out` (`recompensas.py:225-227`).
+O PPO trata `time_out` e as outras terminações de forma diferente (seção 10.2). A recompensa `terminacao` paga só nas terminações que não são `time_out` (`recompensas.py:229-231`).
 
 ## 9. O currículo dentro do ciclo
 
@@ -760,7 +760,7 @@ O `Logger` do rsl_rl acumula e agrega em quatro níveis.
 
 ### 16.3 Os termos de `metricas.py`
 
-O `metricas.termos(k)` monta 32 termos de métrica (`metricas.py:522-571`). Uma métrica não tem peso e não é multiplicada por `dt`. O `MetricsManager` não escreve no buffer de recompensa (`mjlab/managers/metrics_manager.py:147-173`). Ela é calculada uma vez por passo de controle, depois das recompensas, e o reset vem em seguida (seção 5, itens 7 e 8). Nenhum termo usa `per_substep`.
+O `metricas.termos(k)` monta 32 termos de métrica (`metricas.py:523-572`). Uma métrica não tem peso e não é multiplicada por `dt`. O `MetricsManager` não escreve no buffer de recompensa (`mjlab/managers/metrics_manager.py:147-173`). Ela é calculada uma vez por passo de controle, depois das recompensas, e o reset vem em seguida (seção 5, itens 7 e 8). Nenhum termo usa `per_substep`.
 
 O `reduce` define o que vira `Episode_Metrics/<termo>` no reset do env (`metrics_manager.py:107-133`):
 
@@ -777,25 +777,25 @@ Nos termos com `reduce="last"` e a marca "flag", o `__call__` devolve 1 se o epi
 | Termo | `reduce` | O que mede, por passo | Referência |
 |---|---|---|---|
 | `tempo_de_voo` | `mean` | Média, sobre os pés com `current_air_time > 0`, do tempo no ar, em s. 0 sem pé no ar. | `metricas.py:93-101` |
-| `pico_de_altura` | `mean` | Classe. Guarda o maior valor de `altura_pes` de cada pé enquanto o pé está sem contato: a folga do tornozelo sobre o terreno mais alto sob a sola e até `adiante_pe` à frente da ponta (com um degrau à frente ela pode ficar negativa, e o pico não desce de 0). No passo do primeiro contato, devolve a média dos picos dos pés que pousaram e zera o pico. Nos outros passos devolve 0. | `metricas.py:104-133` |
-| `velocidade_de_escorrego` | `mean` | Média, sobre os pés com contato, da norma xy da velocidade do sítio do pé (`left_foot`, `right_foot`), em m/s. | `metricas.py:136-142` |
-| `velocidade_de_junta` | `mean` | Raiz do valor quadrático médio de `joint_vel` das 29 juntas. | `metricas.py:145-149` |
-| `fracao_do_curso` | `max` | Maior `\|q − centro\| / meio` sobre as 29 juntas, com os limites duros do modelo (1,0 é o batente). | `metricas.py:152-165`, `potencial.py:70-75` |
-| `forca_de_pouso` | `mean` | Média, sobre os pés no passo do primeiro contato, da norma da força do contato, em N. 0 nos outros passos. | `metricas.py:168-173` |
-| `passo_medio` | `last` | Classe. Média corrente, desde o reset, do comprimento do passo no toque, em m. Só conta toque com a norma xy do comando maior ou igual a `Comando.limiar_canal` = 0,02 (`knobs.py:138`). O comprimento vem de `recompensas.comprimento_do_passo`. | `metricas.py:176-219`, `metricas.py:549-553` |
-| `fracao_mapa_visto` | `mean` | Fração das confianças do mapa (a segunda metade do vetor `v3_mapa_obs`, de 882 canais, `knobs.py:62`; são 441) acima de `Percepcao.limiar_visto` = 0,5 (`knobs.py:510`). 0 sem mapa. | `metricas.py:222-232`, `metricas.py:554-555` |
-| `phi_P0`, `phi_P1`, `phi_P2`, `phi_P3`, `phi_B1`, `phi_B2`, `phi_B3` | `last` | Classe, flag "teve o alvo". Soma o potencial `v3_phi` nos passos em que `v3_alvo_idx` é o alvo e a tarefa tem caixa (PEGAR, CARREGAR ou BOTAR). `Episodio/phi_<alvo>` = média desse potencial no episódio. | `metricas.py:245-270,558-559` |
-| `tempo_P0` ... `tempo_B3` (7 termos) | `last` | Classe, flag "teve o alvo". Conta os passos em que `v3_alvo_idx` é o alvo e a tarefa tem caixa. `Episodio/tempo_<alvo>` = passos × `step_dt`, em s. | `metricas.py:273-294,558-560` |
-| `inclinacao_caixa_p3` | `max` | Inclinação da caixa, em rad, no passo em que o alvo é P3. 0 nos outros passos. | `metricas.py:329-335,561` |
-| `forca_robo_caixa` | `mean` | Soma dos módulos das forças do sensor `caixa_robo`, em N. | `metricas.py:338-345,562` |
-| `deslocamento_caixa_laje` | `max` | Classe. Deslocamento xy da caixa desde a posição do primeiro passo com alvo P0, nos passos com alvo P0, P1 ou P2, em m. 0 fora deles. | `metricas.py:348-373,563` |
-| `velocidade_de_chegada` | `last` | Classe, flag "teve toque" (`v3_v_chegada >= 0`). `Episodio/velocidade_de_chegada` = `v3_v_chegada`, a velocidade de descida da caixa no primeiro contato com a laje no BOTAR, em m/s. | `metricas.py:376-395,564` |
-| `deslocamento_depois_do_apoio` | `last` | Classe, flag "teve apoio". Maior deslocamento xy da caixa em relação a `v3_ponto_apoio` nos passos com alvo B2 ou B3 e sem `v3_perdeu`. `Episodio/deslocamento_depois_do_apoio` = esse maior valor, em m. | `metricas.py:398-424,565` |
-| `idade_leituras` | `mean` | Idade, em s, da leitura do estimador da caixa (coluna 7 de `saida_b`). 0 onde a tarefa não tem caixa. 0 se o estimador ou a odometria não existem. | `metricas.py:494-507,566` |
-| `fracao_avisos` | `mean` | O latch `v3_aviso` como 0 ou 1. A média do episódio é a fração dos passos com o aviso ligado. | `metricas.py:510-519,567` |
-| `fracao_fora_da_plataforma` | `last` | Classe, flag "teve passo de evento". Evento: tarefa CARREGAR, fatia B e episódio de terreno (`terrain_types > 0`). Conta os passos em que o chão sob a pelve difere do z da origem em mais de 1 cm. `Episodio/fracao_fora_da_plataforma` = passos fora ÷ passos do evento. | `metricas.py:427-456,568` |
-| `aceleracao_da_caixa` | `last` | Classe, flag "teve passo preso". Média do custo de sacudida nos passos em que o alvo está no grupo de alvos com a caixa presa (`recompensas._CAIXA_ALVO`). `Episodio/aceleracao_da_caixa` = essa média. | `metricas.py:459-491,569` |
-| `erro_p3` | `last` | Classe, flag "teve o P3". Média, nos passos com alvo P3 e tarefa com caixa, de três erros em m: vertical (−z do erro da caixa ao alvo), lateral (componente lateral absoluta, no frame do rumo) e da pelve (diferença absoluta entre a altura da pelve e `pelve_com_caixa`). Sai em `Episodio/erro_p3_vertical`, `Episodio/erro_p3_lateral` e `Episodio/erro_p3_pelve`. | `metricas.py:297-326,570` |
+| `pico_de_altura` | `mean` | Classe. Guarda o maior valor de `altura_pes` de cada pé enquanto o pé está sem contato: a folga do tornozelo sobre o terreno mais alto sob a sola e até `adiante_pe` à frente da ponta (com um degrau à frente ela pode ficar negativa, e o pico não desce de 0). No passo do primeiro contato, devolve a média dos picos dos pés que pousaram e zera o pico. Nos outros passos devolve 0. | `metricas.py:104-134` |
+| `velocidade_de_escorrego` | `mean` | Média, sobre os pés com contato, da norma xy da velocidade do sítio do pé (`left_foot`, `right_foot`), em m/s. | `metricas.py:137-143` |
+| `velocidade_de_junta` | `mean` | Raiz do valor quadrático médio de `joint_vel` das 29 juntas. | `metricas.py:146-150` |
+| `fracao_do_curso` | `max` | Maior `\|q − centro\| / meio` sobre as 29 juntas, com os limites duros do modelo (1,0 é o batente). | `metricas.py:153-166`, `potencial.py:70-75` |
+| `forca_de_pouso` | `mean` | Média, sobre os pés no passo do primeiro contato, da norma da força do contato, em N. 0 nos outros passos. | `metricas.py:169-174` |
+| `passo_medio` | `last` | Classe. Média corrente, desde o reset, do comprimento do passo no toque, em m. Só conta toque com a norma xy do comando maior ou igual a `Comando.limiar_canal` = 0,02 (`knobs.py:138`). O comprimento vem de `recompensas.comprimento_do_passo`. | `metricas.py:177-220`, `metricas.py:550-554` |
+| `fracao_mapa_visto` | `mean` | Fração das confianças do mapa (a segunda metade do vetor `v3_mapa_obs`, de 882 canais, `knobs.py:62`; são 441) acima de `Percepcao.limiar_visto` = 0,5 (`knobs.py:510`). 0 sem mapa. | `metricas.py:223-233`, `metricas.py:555-556` |
+| `phi_P0`, `phi_P1`, `phi_P2`, `phi_P3`, `phi_B1`, `phi_B2`, `phi_B3` | `last` | Classe, flag "teve o alvo". Soma o potencial `v3_phi` nos passos em que `v3_alvo_idx` é o alvo e a tarefa tem caixa (PEGAR, CARREGAR ou BOTAR). `Episodio/phi_<alvo>` = média desse potencial no episódio. | `metricas.py:246-271,559-560` |
+| `tempo_P0` ... `tempo_B3` (7 termos) | `last` | Classe, flag "teve o alvo". Conta os passos em que `v3_alvo_idx` é o alvo e a tarefa tem caixa. `Episodio/tempo_<alvo>` = passos × `step_dt`, em s. | `metricas.py:274-295,559-561` |
+| `inclinacao_caixa_p3` | `max` | Inclinação da caixa, em rad, no passo em que o alvo é P3. 0 nos outros passos. | `metricas.py:330-336,562` |
+| `forca_robo_caixa` | `mean` | Soma dos módulos das forças do sensor `caixa_robo`, em N. | `metricas.py:339-346,563` |
+| `deslocamento_caixa_laje` | `max` | Classe. Deslocamento xy da caixa desde a posição do primeiro passo com alvo P0, nos passos com alvo P0, P1 ou P2, em m. 0 fora deles. | `metricas.py:349-374,564` |
+| `velocidade_de_chegada` | `last` | Classe, flag "teve toque" (`v3_v_chegada >= 0`). `Episodio/velocidade_de_chegada` = `v3_v_chegada`, a velocidade de descida da caixa no primeiro contato com a laje no BOTAR, em m/s. | `metricas.py:377-396,565` |
+| `deslocamento_depois_do_apoio` | `last` | Classe, flag "teve apoio". Maior deslocamento xy da caixa em relação a `v3_ponto_apoio` nos passos com alvo B2 ou B3 e sem `v3_perdeu`. `Episodio/deslocamento_depois_do_apoio` = esse maior valor, em m. | `metricas.py:399-425,566` |
+| `idade_leituras` | `mean` | Idade, em s, da leitura do estimador da caixa (coluna 7 de `saida_b`). 0 onde a tarefa não tem caixa. 0 se o estimador ou a odometria não existem. | `metricas.py:495-508,567` |
+| `fracao_avisos` | `mean` | O latch `v3_aviso` como 0 ou 1. A média do episódio é a fração dos passos com o aviso ligado. | `metricas.py:511-520,568` |
+| `fracao_fora_da_plataforma` | `last` | Classe, flag "teve passo de evento". Evento: tarefa CARREGAR, fatia B e episódio de terreno (`terrain_types > 0`). Conta os passos em que o chão sob a pelve difere do z da origem em mais de 1 cm. `Episodio/fracao_fora_da_plataforma` = passos fora ÷ passos do evento. | `metricas.py:428-457,569` |
+| `aceleracao_da_caixa` | `last` | Classe, flag "teve passo preso". Média do custo de sacudida nos passos em que o alvo está no grupo de alvos com a caixa presa (`recompensas._CAIXA_ALVO`). `Episodio/aceleracao_da_caixa` = essa média. | `metricas.py:460-492,570` |
+| `erro_p3` | `last` | Classe, flag "teve o P3". Média, nos passos com alvo P3 e tarefa com caixa, de três erros em m: vertical (−z do erro da caixa ao alvo), lateral (componente lateral absoluta, no frame do rumo) e da pelve (diferença absoluta entre a altura da pelve e `pelve_com_caixa`). Sai em `Episodio/erro_p3_vertical`, `Episodio/erro_p3_lateral` e `Episodio/erro_p3_pelve`. | `metricas.py:298-327,571` |
 
 Dois comentários sobre a leitura dos termos de classe com flag. O termo roda no passo da terminação, e o reset vem em seguida. Então o último passo do episódio entra na conta (seção 5, itens 7 e 8). O `reset` do termo loga o valor do episódio e só depois zera o estado (`metricas.py:81-90`), e a métrica de classe roda dentro do `metrics_manager.reset`, que precede o reset dos comandos (`manager_based_rl_env.py:575,581`). Por isso `velocidade_de_chegada` lê `v3_v_chegada` do episódio que fecha, e não o valor reiniciado em −1 pelo reset do comando.
 

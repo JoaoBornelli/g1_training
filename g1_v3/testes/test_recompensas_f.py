@@ -258,7 +258,7 @@ class F9AlturaPeComComando(unittest.TestCase):
     # Quadris no frame da pelve (g1.xml, esquerdo e direito): só o teste os fixa; o código os tira da posição do corpo.
     _P_QUADRIL = torch.tensor([[[0.0, 0.064452, -0.1027], [0.0, -0.064452, -0.1027]]])
 
-    def _env(self, cmd, nivel=0, v_med=(0.0, 0.0, 0.0), g=0.0, roll=0.0, folga=None, v_pe=0.0):
+    def _env(self, cmd, nivel=0, v_med=(0.0, 0.0, 0.0), g=0.0, roll=0.0, folga=None, v_pe=0.0, contato=(False, False)):
         # 27/11, T19: o valor × `_avanco` (o `_rastreio` lê `v_filt` e `g_marcha` do twist; o nível do ANDAR dá o piso)
         # 27/11, T20 §11.2: a pelve gira `roll` em torno de x; a posição mundial dos quadris vem da rotação do frame da pelve
         quat = torch.tensor([[math.cos(roll / 2), math.sin(roll / 2), 0.0, 0.0]])
@@ -274,7 +274,8 @@ class F9AlturaPeComComando(unittest.TestCase):
                                      find_bodies=lambda nomes, preserve_order=False: ([0, 1], None))
         twist = types.SimpleNamespace(v_filt=torch.tensor([v_med], dtype=torch.float32), g_marcha=torch.tensor([g]))
         return types.SimpleNamespace(
-            device="cpu", scene={"altura_pes": pes, "robot": robo},
+            device="cpu", scene={"altura_pes": pes, "robot": robo,
+                                 "pes_chao": types.SimpleNamespace(data=types.SimpleNamespace(found=torch.tensor([contato], dtype=torch.float32)))},
             command_manager=types.SimpleNamespace(get_command=lambda nome: cmd, get_term=lambda nome: twist),
             v3_cur=types.SimpleNamespace(nivel=lambda tarefa: nivel, max_nivel={"ANDAR": 7}, restricao=lambda: 1.0),
             v3_tarefa=t(TAREFAS.index("ANDAR"), torch.long), v3_perdeu=torch.zeros(1, dtype=torch.bool))
@@ -298,6 +299,19 @@ class F9AlturaPeComComando(unittest.TestCase):
         # comando zero segue zero (F9 P4), mesmo no nível máximo
         self.assertAlmostEqual(float(recompensas.altura_pe(self._env(torch.zeros(1, 3), nivel=7), tarefas)[0]), 0.0, places=6)
 
+    def test_o_pe_em_contato_nao_paga_e_o_pe_no_ar_paga(self):
+        # T26: os dois pés a 10 cm do alvo e com velocidade; o par no ar paga o custo, o par em contato não paga nada
+        # (custo 0, valor 1), e só o pé no ar entra no custo. Falha se o contato for ignorado.
+        cmd = torch.tensor([[0.5, 0.0, 0.0]])
+        tarefas = ("ANDAR", "CARREGAR")
+        folga = [R.alvo_pe - 0.10, R.alvo_pe - 0.10]
+        no_ar = float(recompensas.altura_pe(self._env(cmd, folga=folga, v_pe=1.0), tarefas)[0])
+        apoiados = float(recompensas.altura_pe(self._env(cmd, folga=folga, v_pe=1.0, contato=(True, True)), tarefas)[0])
+        um = float(recompensas.altura_pe(self._env(cmd, folga=folga, v_pe=1.0, contato=(True, False)), tarefas)[0])
+        self.assertLess(no_ar, 0.01)
+        self.assertAlmostEqual(apoiados, 1.0, places=6)
+        self.assertAlmostEqual(um, no_ar ** 0.5, places=5)  # um pé só: o custo cai à metade, o exp à raiz
+
     def test_pelve_nivelada_pe_no_ar_na_altura_do_alvo_paga_o_maximo(self):
         # T20 §11.2: sem inclinação o desconto é 0 e a altura usada é a do sensor (guarda: passa também em 9653467)
         env = self._env(torch.tensor([[0.5, 0.0, 0.0]]), folga=[R.alvo_pe, R.alvo_pe], v_pe=1.0)
@@ -318,7 +332,8 @@ class F9AlturaPeComComando(unittest.TestCase):
         # o inverso: pés no alvo cru com a pelve inclinada pagam menos, no valor da altura descontada
         env = self._env(cmd, roll=roll, folga=[R.alvo_pe, R.alvo_pe], v_pe=1.0)
         h = torch.tensor([[R.alvo_pe - desc[0], R.alvo_pe - desc[1]]])
-        esperado = recompensas.n_altura_pe(h, torch.tensor([[[1.0, 0.0]] * 2]), R.alvo_pe, R.std_pe, R.tanh_pe)
+        esperado = recompensas.n_altura_pe(h, torch.tensor([[[1.0, 0.0]] * 2]), R.alvo_pe, R.std_pe, R.tanh_pe,
+                                          torch.zeros(1, 2, dtype=torch.bool))
         self.assertAlmostEqual(float(recompensas.altura_pe(env, tarefas)[0]), float(esperado[0]), places=5)
         self.assertLess(float(esperado[0]), 0.9)
 

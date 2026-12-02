@@ -436,7 +436,7 @@ O terreno é construído uma vez, na criação da entidade (`mjlab/terrains/terr
 | Linhas (`num_rows`) | `Terreno.linhas` = 13 | `knobs.py:435`; `cena.py:275` |
 | Colunas | 9: uma por tipo, na ordem de `sub_terrains` (`curriculum` = True ignora `num_cols`) | `cena.py:262-276`; `mjlab/terrains/terrain_generator.py:157-158` |
 | Tamanho da célula | `Terreno.tamanho` = (8,0; 8,0) m | `knobs.py:436`; `cena.py:275` |
-| Borda da grade | `Terreno.borda` = 20,0 m de largura em volta de toda a grade. A altura da borda é `TerrainGeneratorCfg.border_height` = 1,0 m (padrão do mjlab, que `cena.py` não passa), com centro em z = −0,5 m. | `knobs.py:453`; `cena.py:276`; `mjlab/terrains/terrain_generator.py:104-107`, `:334-354` |
+| Borda da grade | `Terreno.borda` = 20,0 m de largura em volta de toda a grade. A altura da borda é `TerrainGeneratorCfg.border_height` = 1,0 m (padrão do mjlab, que `cena.py` não passa), com centro em z = −0,5 m. | `knobs.py:453`; `cena.py:276`; `mjlab/terrains/terrain_generator.py:104-107`, `:334-352` |
 | Proporção de cada coluna | Não usada para sortear a coluna: o env escolhe a coluna pelo evento `fatia` (Seção 4.4). No modo `curriculum`, a proporção só distribui os envs entre as colunas na criação (cada tipo tem `proportion` = 1,0, o padrão). | `mjlab/terrains/terrain_generator.py:61-66`; `mjlab/terrains/terrain_entity.py:146-148`, `:350-355` |
 | Dificuldade da linha `L` | `t = L / 12` (`t = L / max(num_rows − 1, 1)`), `difficulty_range` = (0,0; 1,0) | `mjlab/terrains/terrain_generator.py:122`, `:253-257` |
 | Posição da célula | A grade fica centrada na origem do mundo. A linha avança em x, a coluna em y. | `mjlab/terrains/terrain_generator.py:269-283` |
@@ -512,7 +512,7 @@ O ANDAR vai até a linha 12 (`t` = 1,0) em todas as colunas de 1 a 8.
 
 As posições iniciais de `box` e `table` valem até o primeiro reset. Os z iniciais (0,65 e 0,53, mais 20,0 de `Cena.estaciona_z`) saem de `geometria_de_repouso`: topo = `Cena.prateleira_topo_teto` = 0,55 m; centro da laje = 0,55 − 0,02; caixa = 0,55 + 0,10 (`cena.py:281-290`; `knobs.py:95`).
 
-O geom da caixa e o da laje caem no grupo de geom 1, que não é o chão (grupo 0). Os sensores de altura leem só o grupo 0 (`cena.py:95-103`, `:358-368`).
+O geom da caixa e o da laje caem no grupo de geom 1, que não é o chão (grupo 0). Os sensores de altura leem só o grupo 0 (`cena.py:95-103`, `:356-366`).
 
 ### 8.3 O robô (`cena.robot_cfg`, `cena.py:202-234`)
 
@@ -536,31 +536,31 @@ O geom da caixa e o da laje caem no grupo de geom 1, que não é o chão (grupo 
 | 7 | `.*_(shoulder_.*|elbow|wrist_roll)_joint` | 40,0 | 1,0 |
 | 8 | `.*_wrist_(pitch|yaw)_joint` | 40,0 | 1,0 |
 
-### 8.4 Sensores (`cena.sensores`, `cena.py:371-469`)
+### 8.4 Sensores (`cena.sensores`, `cena.py:369-467`)
 
-`env_cfg.py:95` troca a lista de sensores do molde pela desta função. São 11 sensores fixos, 7 de altura, sola e contato e, com `Percepcao.ligada` = True (`knobs.py:490`), mais o lidar: 19 no total (calculado de `cena.py:457-469`).
+`env_cfg.py:95` troca a lista de sensores do molde pela desta função. São 11 sensores fixos, 7 de altura, sola e contato e, com `Percepcao.ligada` = True (`knobs.py:490`), mais o lidar: 19 no total (calculado de `cena.py:455-467`).
 
 | Sensor | Tipo | Primário | Secundário | Campos e redução | Linha |
 |---|---|---|---|---|---|
-| `palma_E`, `palma_D` | contato | geom do pad de palma do robô | geom `box_geom` | `found`, `force`; `netforce`; 1 slot | `cena.py:376-381` |
-| `dorso_E`, `dorso_D` | contato | geom do pad de dorso | geom `box_geom` | só `found`; sem redução; 1 slot | `cena.py:383-388` |
-| `apoio_caixa` | contato | geom `box_geom` | geom `table_geom` | `found`, `force`; `netforce`; 1 slot; `track_air_time` True | `cena.py:389-395` |
-| `corpo_prateleira` | contato | `pelvis_collision`, `torso_collision`, `.*_hip_collision`, `.*_thigh_collision` | `table_geom` | `found`, `force`; `netforce`; 1 slot | `cena.py:45`, `:396-401` |
-| `palma_prateleira` | contato | `.*_palm_pad` | `table_geom` | idem | `cena.py:46`, `:396-401` |
-| `dorso_prateleira` | contato | `.*_hand_back_pad` | `table_geom` | idem | `cena.py:47`, `:396-401` |
-| `caixa_robo` | contato | geom `box_geom` | subárvore da pelve do robô | `force`, `found`; `maxforce`; 12 slots | `cena.py:403-406` |
-| `auto_colisao` | contato | subárvore da pelve | subárvore da pelve | `found`, `force`; sem redução; 1 slot; histórico de 4 | `cena.py:407-410` |
-| `pes_chao` | contato | subárvore de `left_ankle_roll_link` e de `right_ankle_roll_link` | nenhum (qualquer contato conta) | `found`, `force`; `netforce`; 1 slot; `track_air_time` True | `cena.py:411-417` |
-| `altura_pes` | altura do terreno | corpos `left_ankle_roll_link`, `right_ankle_roll_link` | — | grade de 11 × 3 raios por pé (`PadraoSolaCfg`, resolução de 3 cm): x de −0,064 m (calcanhar) a 0,142 m + `Recompensa.adiante_pe` = 0,10 m (a ponta do pé e 10 cm à frente; os extremos da sola vêm de `cantos_sola` em `dados/referencias.npz`) e y de −0,03 a +0,03 m, no frame do tornozelo; origem 0,502 m acima do tornozelo; alinhada ao yaw; grupo de geom 0; redução pelo mínimo: `heights` é a folga do tornozelo sobre o ponto mais alto do terreno da grade, e fica negativa com o tornozelo abaixo do degrau à frente | `cena.py:420-428`, `:331-355`; `knobs.py:254` |
-| `altura_pelve` | altura do terreno | corpo `pelvis` | — | anel de 0,05 m, 4 amostras | `cena.py:429` |
-| `altura_joelhos` | altura do terreno | corpos `left_knee_link`, `right_knee_link` | — | anel de 0,03 m, 4 amostras | `cena.py:430-431` |
-| `altura_caixa` | altura do terreno | corpo `box` | — | anel de 0,05 m, 4 amostras | `cena.py:432` |
-| `sola` | altura do terreno; o `passo` lê a distância de cada raio (`distances`) | sites `left_foot`, `right_foot` (o centro da sola, 2 mm abaixo da face de baixo), nessa ordem | — | 21 raios por pé (`PadraoSolaCfg`), todos dentro da sola: 7 em x, de −0,095 a +0,095 m, e 3 em y, de −0,032 a +0,032 m, em relação ao site; origem `Recompensa.alto_sola` = 0,05 m acima da face de baixo da sola (z = +0,052 m no frame do site); direção −z do site; alinhados à base, então os raios seguem a orientação da sola; grupo de geom 0 (as cápsulas do pé são do grupo 3); o `passo` conta o raio como apoiado quando a folga `distância − alto_sola` fica abaixo de `Recompensa.tol_sola` = 0,005 m (`recompensas.n_sola`) | `cena.py:433-437`, `:330-355`; `knobs.py:247-248` |
-| `nao_pes_chao` | contato | cada corpo do robô, menos `.*_ankle_roll_link` | corpo `terrain` | `found`, `force`; `netforce`; 1 slot | `cena.py:442-448` |
-| `caixa_faces` | contato | geom `box_geom` | subárvore da pelve | `found`, `force`, `normal`, `tangent`; `maxforce`; 12 slots; referencial global | `cena.py:450-455` |
-| `lidar` | raios | site `mid360` do robô | — | padrão de raios dado pelas direções do primeiro passo de `mid360_passos.npz` (o número de raios é o do arquivo, que o código lido não mostra; `Percepcao.raios_por_passo` = 205, `knobs.py:496`); alinhado à base; alcance máximo `Percepcao.alcance[1]` = 6,0 m; grupos de geom 0, 1 e 3; exclui o corpo pai | `cena.py:313-327`, `:463-468`; `knobs.py:497` |
+| `palma_E`, `palma_D` | contato | geom do pad de palma do robô | geom `box_geom` | `found`, `force`; `netforce`; 1 slot | `cena.py:374-379` |
+| `dorso_E`, `dorso_D` | contato | geom do pad de dorso | geom `box_geom` | só `found`; sem redução; 1 slot | `cena.py:381-386` |
+| `apoio_caixa` | contato | geom `box_geom` | geom `table_geom` | `found`, `force`; `netforce`; 1 slot; `track_air_time` True | `cena.py:387-393` |
+| `corpo_prateleira` | contato | `pelvis_collision`, `torso_collision`, `.*_hip_collision`, `.*_thigh_collision` | `table_geom` | `found`, `force`; `netforce`; 1 slot | `cena.py:45`, `:394-399` |
+| `palma_prateleira` | contato | `.*_palm_pad` | `table_geom` | idem | `cena.py:46`, `:394-399` |
+| `dorso_prateleira` | contato | `.*_hand_back_pad` | `table_geom` | idem | `cena.py:47`, `:394-399` |
+| `caixa_robo` | contato | geom `box_geom` | subárvore da pelve do robô | `force`, `found`; `maxforce`; 12 slots | `cena.py:401-404` |
+| `auto_colisao` | contato | subárvore da pelve | subárvore da pelve | `found`, `force`; sem redução; 1 slot; histórico de 4 | `cena.py:405-408` |
+| `pes_chao` | contato | subárvore de `left_ankle_roll_link` e de `right_ankle_roll_link` | nenhum (qualquer contato conta) | `found`, `force`; `netforce`; 1 slot; `track_air_time` True | `cena.py:409-415` |
+| `altura_pes` | altura do terreno | corpos `left_ankle_roll_link`, `right_ankle_roll_link` | — | grade de 11 × 3 raios por pé (`PadraoSolaCfg`, resolução de 3 cm): x de −0,064 m (calcanhar) a 0,142 m + `Recompensa.adiante_pe` = 0,10 m (a ponta do pé e 10 cm à frente; os extremos da sola vêm de `cantos_sola` em `dados/referencias.npz`) e y de −0,03 a +0,03 m, no frame do tornozelo; origem 0,502 m acima do tornozelo; alinhada ao yaw; grupo de geom 0; redução pelo mínimo: `heights` é a folga do tornozelo sobre o ponto mais alto do terreno da grade, e fica negativa com o tornozelo abaixo do degrau à frente | `cena.py:418-426`, `:331-353`; `knobs.py:254` |
+| `altura_pelve` | altura do terreno | corpo `pelvis` | — | anel de 0,05 m, 4 amostras | `cena.py:427` |
+| `altura_joelhos` | altura do terreno | corpos `left_knee_link`, `right_knee_link` | — | anel de 0,03 m, 4 amostras | `cena.py:428-429` |
+| `altura_caixa` | altura do terreno | corpo `box` | — | anel de 0,05 m, 4 amostras | `cena.py:430` |
+| `sola` | altura do terreno; o `passo` lê a distância de cada raio (`distances`) | sites `left_foot`, `right_foot` (o centro da sola, 2 mm abaixo da face de baixo), nessa ordem | — | 21 raios por pé (`PadraoSolaCfg`), todos dentro da sola: 7 em x, de −0,095 a +0,095 m, e 3 em y, de −0,032 a +0,032 m, em relação ao site; origem `Recompensa.alto_sola` = 0,05 m acima da face de baixo da sola (z = +0,052 m no frame do site); direção −z do site; alinhados à base, então os raios seguem a orientação da sola; grupo de geom 0 (as cápsulas do pé são do grupo 3); o `passo` conta o raio como apoiado quando a folga `distância − alto_sola` fica abaixo de `Recompensa.tol_sola` = 0,005 m (`recompensas.n_sola`) | `cena.py:431-435`, `:330-353`; `knobs.py:247-248` |
+| `nao_pes_chao` | contato | cada corpo do robô, menos `.*_ankle_roll_link` | corpo `terrain` | `found`, `force`; `netforce`; 1 slot | `cena.py:440-446` |
+| `caixa_faces` | contato | geom `box_geom` | subárvore da pelve | `found`, `force`, `normal`, `tangent`; `maxforce`; 12 slots; referencial global | `cena.py:448-453` |
+| `lidar` | raios | site `mid360` do robô | — | padrão de raios dado pelas direções do primeiro passo de `mid360_passos.npz` (o número de raios é o do arquivo, que o código lido não mostra; `Percepcao.raios_por_passo` = 205, `knobs.py:496`); alinhado à base; alcance máximo `Percepcao.alcance[1]` = 6,0 m; grupos de geom 0, 1 e 3; exclui o corpo pai | `cena.py:313-327`, `:461-466`; `knobs.py:497` |
 
-A tupla `alturas` tem 7 elementos, os 6 de altura e contato mais a `sola` (`cena.py:458`), e o lidar entra à parte (`cena.py:469`).
+A tupla `alturas` tem 7 elementos, os 6 de altura e contato mais a `sola` (`cena.py:456`), e o lidar entra à parte (`cena.py:467`).
 
 O molde do mjlab (sensores `terrain_scan`, `foot_height_scan`, `feet_ground_contact`, `self_collision`) não sobrevive: a atribuição `cfg.scene.sensors = ...` o substitui inteiro (`env_cfg.py:95`).
 
