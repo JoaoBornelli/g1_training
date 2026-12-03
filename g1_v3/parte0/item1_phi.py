@@ -95,7 +95,7 @@ def pontos_de(tr) -> dict:
 
 def _distancia(tr, alvo, refs):
     """d na medida do alvo corrente (E4): palmas (média das duas) em P0–P2; distância da caixa
-    ao alvo em P3 (11/11) com a pelve; no B1 (03/12, T28), hypot(‖caixa − alvo‖/raio_b1, d_palma/afasta_b1) (o roteiro não
+    ao alvo em P3 (11/11) com a pelve; no B1 (03/12, T28), hypot(‖caixa − alvo‖/raio_b1, d_palma/(2·afasta_b1)) (o roteiro não
     mede apoio nem velocidade: déficit e ‖v‖ = 0); em B3, √((Δpelve/0,03)² + (Δtronco/5°)²)."""
     idx = tr["indice"]
     rel = tr["palmas"] - tr["caixa"][:, None, :]
@@ -106,7 +106,7 @@ def _distancia(tr, alvo, refs):
     d_pose = np.hypot((tr["pelve"] - refs["pelve_pe"]) / K.tol_pelve_b3,
                       np.degrees(tr["tronco"] - refs["tronco"][idx]) / K.tol_tronco_b3_graus)
     d_p3 = np.hypot(d_caixa, (tr["pelve"] - refs["pelve_pe"]) * (K.tol_transporte_p3 / K.tol_pelve_p3))
-    d_b1 = np.hypot(d_caixa / K.raio_b1, d_palma / K.afasta_b1)
+    d_b1 = np.hypot(d_caixa / K.raio_b1, d_palma / (2 * K.afasta_b1))
     return np.where(np.isin(idx, PALMA), d_palma,
                     np.where(idx == NOMES.index("P3"), d_p3, np.where(idx == NOMES.index("B1"), d_b1, d_pose)))
 

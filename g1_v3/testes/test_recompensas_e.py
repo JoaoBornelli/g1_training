@@ -153,7 +153,7 @@ class TestDistancia(unittest.TestCase):
         self.assertAlmostEqual(self._d_b(5, dpalmas=2 * K.tol_palmas_b3), 2.0, places=6)
 
     def test_b1_e_adimensional_pelo_raio_e_soma_o_deficit_de_apoio(self):
-        # 13/11, A3; 03/12, T28: d_B1 = hypot(‖caixa − alvo‖/raio_b1, deficit, ‖v‖/v_ref_b1, d_palma/afasta_b1). Palmas no alvo,
+        # 13/11, A3; 03/12, T28: d_B1 = hypot(‖caixa − alvo‖/raio_b1, deficit, ‖v‖/v_ref_b1, d_palma/(2·afasta_b1)). Palmas no alvo,
         # parada: déficit 0 dá d_caixa/raio_b1 (0,05/0,10 = 0,5); déficit 1 soma 1 em quadratura
         self.assertAlmostEqual(self._d_b(4, deficit=0.0, caixa_x=0.05), 0.05 / K.raio_b1, places=6)
         self.assertAlmostEqual(self._d_b(4, deficit=1.0, caixa_x=0.05), math.hypot(0.05 / K.raio_b1, 1.0), places=6)
@@ -170,13 +170,15 @@ class TestDistancia(unittest.TestCase):
                                math.sqrt((0.04 / K.raio_b1) ** 2 + 1.0 + (0.1 / K.v_ref_b1) ** 2), places=6)
 
     def test_b1_com_o_apoio_pleno_pede_as_palmas_afastadas(self):
-        # 03/12, T28: o alvo das palmas no B1 se afasta com o apoio (s = 1 − déficit). Com s = 1 (déficit 0) e as palmas
-        # encostadas (o alvo de s = 0) o d é afasta_b1/afasta_b1 = 1; com as palmas a afasta_b1 da face vale 0
-        encostadas = self._d_b(4, deficit=0.0, palmas_s=0.0)
+        # 03/12, T28: o alvo das palmas no B1 se afasta com o apoio (s = 1 − déficit) e as palmas entram na escala 2·afasta_b1.
+        # Caixa no ponto, parada, palmas na face (alvo de s = 0): no ar (déficit 1) o d é 1; pousada (déficit 0, s = 1) o erro
+        # das palmas é afasta_b1 e o d vale 0,5 (o pouso com as palmas fechadas baixa o d); com as palmas afastadas vale 0
+        no_ar = self._d_b(4, deficit=1.0)
+        pousada = self._d_b(4, deficit=0.0, palmas_s=0.0)
         afastadas = self._d_b(4, deficit=0.0)
-        self.assertAlmostEqual(encostadas, 1.0, places=6)
+        self.assertAlmostEqual(no_ar, 1.0, places=6)
+        self.assertAlmostEqual(pousada, 0.5, places=6)
         self.assertAlmostEqual(afastadas, 0.0, places=6)
-        self.assertGreater(encostadas, afastadas)
 
     def test_velocidade_so_vale_no_b1(self):
         # 03/12, T28: P0, P3 e B3 ignoram a velocidade da caixa
@@ -253,10 +255,9 @@ class TestProgresso(unittest.TestCase):
         antes, depois = r(3, "PEGAR", False, 1.0, [1.0, 1.0, 1.0]), r(3, "PEGAR", True, 1.0, [1.0, 1.0, 1.0])
         self.assertAlmostEqual(depois, 24.0 + 2 * 3.0, places=4)
         self.assertGreaterEqual(depois - antes, 3.0 - 1e-4)
-        # B1 → B3 (03/12, T28: o B2 saiu): o B1 soma as palmas e o peso pago no lugar da pega (24 + 3 + 2·2 = 31); o B3 não soma
-        # nenhuma (30 + 3·Φ_B3)
+        # B1 → B3 (03/12, T28: o B2 saiu): o B1 não soma conquista (24 + 3 = 27); o B3 também não (30 + 3·Φ_B3)
         antes, depois = r(4, "BOTAR", True, 1.0, [1.0, 1.0, 1.0]), r(5, "BOTAR", True, phi0, [1.0, 1.0, 1.0])
-        self.assertAlmostEqual(antes, 24.0 + 3.0 + 2 * 2.0, places=4)
+        self.assertAlmostEqual(antes, 24.0 + 3.0, places=4)
         self.assertGreater(depois, antes)
 
     def test_h_so_multiplica_a_etapa(self):
@@ -356,7 +357,7 @@ class TestEtapaDoProgresso(unittest.TestCase):
 
     def test_conquistas_so_somam_onde_a_pega_tem_de_continuar(self):
         # 18/11, T10: com Φ 0, q_palmas 0,3, q_pega 0,9 e (T14, 24/11) o peso pago c · q = 0,5 · 0,9 = 0,45, cada caso paga 6·n (h = 1) mais
-        # as conquistas do lugar: palmas + peso pago no B1 (03/12, T28: o aperto só paga com a caixa no ar), 2·(0,3 + 0,45) = 1,5;
+        # as conquistas do lugar: o B1 não paga conquista (03/12, T28);
         # palmas + pega + peso no P3 e no CARREGAR (ou no PEGAR) com a pega fechada: 2·(0,3 + 0,9 + 0,45) = 3,3. B3 e o resto
         # não pagam conquista. (alvo, tarefa, perdeu, bota_fechada, pega_fechada,
         # renda[, almofadas em contato])
@@ -368,7 +369,7 @@ class TestEtapaDoProgresso(unittest.TestCase):
                  (2, "CARREGAR", False, False, False, 0.0), (2, "PEGAR", True, False, False, 0.0),
                  (3, "PEGAR", False, False, False, 21.3, (False, False)), (3, "PEGAR", False, False, False, 21.3),
                  (3, "PEGAR", False, False, True, 27.3), (3, "CARREGAR", False, False, True, 27.3),
-                 (4, "BOTAR", False, False, True, 25.5), (5, "BOTAR", False, False, True, 30.0),
+                 (4, "BOTAR", False, False, True, 24.0), (5, "BOTAR", False, False, True, 30.0),
                  (-1, "CARREGAR", False, False, False, 0.0),
                  (3, "ANDAR", True, False, False, 0.0), (-1, "ANDAR", False, True, True, 36.0)]
         n = len(casos)
@@ -387,9 +388,9 @@ class TestEtapaDoProgresso(unittest.TestCase):
             self.assertAlmostEqual(float(r[i]), c[5], places=4, msg=str(c))
 
     def test_phi_do_p3_paga_vezes_o_peso_pago_e_o_do_b1_nao(self):
-        # 23/11, T14; 24/11: no P3 o Φ pago é Φ · c · q (e o peso soma 2·c·q, com q a pega firme); no B1 o Φ paga inteiro e a
-        # coluna da pega é a do peso pago (03/12, T28). Φ 0,8, palmas 0, pega q = 0,5, h = 1: P3 paga 18 + 3·0,8·cq + 2·(q + cq);
-        # B1 (com a pega feita) paga 24 + 3·0,8 + 2·cq. Com c = 1 e q = 0 (caixa escorada, sem aperto) o P3 paga só 18. `v3_phi`
+        # 23/11, T14; 24/11: no P3 o Φ pago é Φ · c · q (e o peso soma 2·c·q, com q a pega firme); no B1 o Φ paga inteiro e
+        # nenhuma conquista (03/12, T28). Φ 0,8, palmas 0, pega q = 0,5, h = 1: P3 paga 18 + 3·0,8·cq + 2·(q + cq);
+        # B1 (com a pega feita) paga 24 + 3·0,8. Com c = 1 e q = 0 (caixa escorada, sem aperto) o P3 paga só 18. `v3_phi`
         # guarda o Φ cru (as métricas `phi_<alvo>` o leem)
         for c, q in ((0.0, 0.5), (0.5, 0.5), (1.0, 0.5), (1.0, 0.0)):
             casos = [(3, "PEGAR", False), (4, "BOTAR", True)]  # (alvo, tarefa, pega fechada)
@@ -405,7 +406,7 @@ class TestEtapaDoProgresso(unittest.TestCase):
                 r = recompensas.progresso(env, TODAS_TAREFAS)
             with self.subTest(c=c, q=q):
                 self.assertAlmostEqual(float(r[0]), 18.0 + 3 * 0.8 * c * q + 2.0 * (q + c * q), places=4)
-                self.assertAlmostEqual(float(r[1]), 24.0 + 3 * 0.8 + 2.0 * c * q, places=4)
+                self.assertAlmostEqual(float(r[1]), 24.0 + 3 * 0.8, places=4)
                 self.assertEqual(env.v3_phi.tolist(), [torch.tensor(0.8).item()] * 2)
 
     def test_carregar_com_sinal_zero_paga_renda_zero_no_primeiro_passo_do_trecho(self):
@@ -423,12 +424,11 @@ class TestEtapaDoProgresso(unittest.TestCase):
         self.assertEqual(float(env.v3_h[0]), 0.0)
         self.assertEqual(float(r[0]), 0.0)
 
-    def test_b1_com_a_laje_no_peso_nao_paga_a_pega_firme(self):
-        # 03/12, T28: no B1 a coluna da pega é a do peso pago c · q. Com o apoio = peso (c = 0) e a pega firme q = 1 ela vale 0:
-        # o aperto só paga com a caixa no ar. Φ 0, palmas 0: só a etapa, 24 (antes, 24 + 2·1)
-        self.assertAlmostEqual(_renda_progresso(4, "BOTAR", True, 0.0, [0.0, 1.0, 0.0]), 24.0, places=4)
-        # com a caixa no ar (c = 1) a coluna paga: 24 + 2·1
-        self.assertAlmostEqual(_renda_progresso(4, "BOTAR", True, 0.0, [0.0, 1.0, 1.0]), 26.0, places=4)
+    def test_b1_nao_paga_conquistas(self):
+        # 03/12, T28: a máscara `mantem` não cobre o B1: com as três conquistas cheias a soma paga 0 e a renda é só a etapa (24).
+        # O P3, no mesmo estado, paga as três (18 + 2·3)
+        self.assertAlmostEqual(_renda_progresso(4, "BOTAR", True, 0.0, [1.0, 1.0, 1.0]), 24.0, places=4)
+        self.assertAlmostEqual(_renda_progresso(3, "PEGAR", False, 0.0, [1.0, 1.0, 1.0]), 18.0 + 2 * 3.0, places=4)
 
     def test_o_fator_de_inclinacao_multiplica_a_soma_das_conquistas_e_nao_o_phi_do_p3(self):
         # 03/12, T28: Φ 0,8, conquistas [0,2; 0,4; 0,3] (palmas, pega, peso pago c · q), h = 1, no P3 (PEGAR, caixa na mão): a soma

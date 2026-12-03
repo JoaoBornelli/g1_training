@@ -460,7 +460,7 @@ Freio:
 |---|---|
 | P0, P1, P2 | Média, sobre as duas palmas, da distância entre `palmas_c` e `palmas_alvo_caixa(idx, a, k, s)` no frame da caixa. |
 | P3 | `hypot(norm(caixa − alvo), Δpelve · tol_transporte_p3 / tol_pelve_p3)`. A razão usa os valores finais (0,05 / 0,03). |
-| B1 | `hypot(norm(caixa − alvo)/raio_b1, deficit, norm(v_caixa)/v_ref_b1, d_palma/afasta_b1)`, adimensional como o do B3, com `deficit = relu(1 − apoio_N / (apoio_b1_mg · peso_N))`, `d_palma` = a média das duas palmas até `palmas_alvo_caixa(B1, a, k, s)` e `s = 1 − deficit`. `Alvos.v_ref_b1` = 0,10 m/s (`knobs.py:193`); `Alvos.afasta_b1` = 0,05 m (`knobs.py:196`). |
+| B1 | `hypot(norm(caixa − alvo)/raio_b1, deficit, norm(v_caixa)/v_ref_b1, d_palma/(2·afasta_b1))`, adimensional como o do B3, com `deficit = relu(1 − apoio_N / (apoio_b1_mg · peso_N))`, `d_palma` = a média das duas palmas até `palmas_alvo_caixa(B1, a, k, s)` e `s = 1 − deficit`. As palmas entram na escala `2·afasta_b1`: com as palmas fechadas e a caixa no ponto, o d vale 1 com a caixa no ar, 0,5 pousada e 0 com as palmas afastadas. `Alvos.v_ref_b1` = 0,10 m/s (`knobs.py:193`); `Alvos.afasta_b1` = 0,05 m (`knobs.py:196`). |
 | B3 | `sqrt((Δpelve / tol_pelve_b3)² + (Δtronco / tol_tronco_b3_graus)² + (dpalmas / tol_palmas_b3)²)`. Adimensional. |
 
 No Φ (`_phi_env`, `recompensas.py:540-595`) a referência da pelve e do tronco é `ref_do_alvo(idx)`: pelve e tronco da grade (IK) para P0, P1, P2 e B1; `pelve_com_caixa(a)` e tronco 0 para P3; `pelve_de_pe` e tronco 0 para B3 (`observacoes.py:116-131`).
@@ -522,13 +522,13 @@ com `Recompensa.renda_etapa` = 6,0 (`knobs.py:345`), `renda_phi` = 3,0 (`knobs.p
 (`recompensas.py:896-899`). `c` = `clamp(1 − apoio_N/peso_N, 0, 1)`, o peso nas mãos; `q` = a pega firme (`recompensas.py:587-589,877`).
 
 Conquistas, cada uma em [0; 1] (`recompensas.py:581-589`):
-1. Palmas nas faces: `1 − tanh(d_faces / (largura_tanh · sigma_palmas))`, com `Recompensa.sigma_palmas` = 0,08 m (`knobs.py:350`); `d_faces` = a média de distância das palmas ao alvo das palmas do B1, com o `s` do passo, quando o índice é o B1, e ao alvo do P2 nos outros índices.
+1. Palmas nas faces: `1 − tanh(d_faces / (largura_tanh · sigma_palmas))`, com `Recompensa.sigma_palmas` = 0,08 m (`knobs.py:350`); `d_faces` = a média de distância das palmas ao alvo das palmas do P2, em todo índice.
 2. Pega firme `maos`: `tanh(min(F_esq; F_dir) / F_pega)`, com `F_pega = margem_pega · massa · g / (2·μ)`. `Recompensa.margem_pega` = 2,5 (`knobs.py:371`); μ = `DR.atrito_pad[0]` = 0,6 (`knobs.py:530`). As forças vêm das faces ±y da caixa (`forcas_por_face`, `recompensas.py:363-374`).
 3. Peso pago: `c · maos`.
 
 A soma das conquistas leva o fator de inclinação `f_incl` = `1 − tanh(incl/escala_incl_graus)` (1 fora dos alvos P2, P3 e B1).
 
-Soma (`recompensas.py:919-928`): as conquistas só pagam quando `mantem = ~sem_caixa & ~bota_fechada & (fecho_pega | alvo em (P3, B1) | alvo == P2)` (`_CAIXA_ALVO` = P3, B1; `recompensas.py:58`). O valor pago é `(conquistas[0] + pega + conquistas[2]·com_peso) · f_incl`. `pega` = `conquistas[2]` no B1 (o aperto só paga com a caixa no ar) e `conquistas[1]·almofadas` nos outros alvos. `almofadas` = fração de palmas com contato no P2, 1 nos outros; `com_peso` = 1 no P3 e depois do fecho do P3, 0 nos outros.
+Soma (`recompensas.py:920-930`): as conquistas só pagam quando `mantem = ~sem_caixa & ~bota_fechada & (fecho_pega | alvo == P3 | alvo == P2)`. O B1 não está na máscara: ele não paga conquistas (o d e o Φ do B1 já pagam o pouso e a soltura). O valor pago é `(conquistas[0] + conquistas[1]·almofadas + conquistas[2]·com_peso) · f_incl`. `almofadas` = fração de palmas com contato no P2, 1 nos outros; `com_peso` = 1 no P3 e depois do fecho do P3, 0 nos outros. `_CAIXA_ALVO` (P3, B1) não entra na máscara; ela serve à `sacudida`, ao `aperto` e às métricas.
 
 Fator h (`recompensas.py:900-914`):
 - Etapas P0 a B3 com Φ pago: `h ← min(1; h·exp(−dt/tau_renda) + recarga_renda · relu(Φ_pago_etapa − phi_melhor))`. `Recompensa.tau_renda` = 3,0 s (`knobs.py:353`); `recarga_renda` = 5,0 (`knobs.py:354`). `v3_phi_melhor` guarda o maior Φ da etapa.
@@ -778,7 +778,7 @@ Todos os valores são os de `knobs.py`.
 | `v_ref_b1` | 0,10 m/s | Escala da velocidade da caixa no d do B1 (adimensional). |
 | `tempo_b1` | 0,3 s | Permanência do B1 (zona 0,1). |
 | `v_parada` | 0,05 m/s | Caixa parada no fecho do B1. Sem zona. |
-| `afasta_b1` | 0,05 m | Afastamento das palmas no fecho do B1 (zona 0,02) e no alvo das palmas do B1 usado no d: o alvo se afasta da face com o apoio `s`. |
+| `afasta_b1` | 0,05 m | Afastamento das palmas no fecho do B1 (zona 0,02) e no alvo das palmas do B1 usado no d: o alvo se afasta da face com o apoio `s`, e o erro das palmas entra no d dividido por `2·afasta_b1`. |
 | `palma_z_frac` | 0,5 | z do alvo das palmas no P0, P1, P2 e B1: `palma_z_frac · a` acima do centro da caixa. |
 | `tol_pelve_b3` | 0,03 m | Pelve no B3 (zona 0,06). Também escala do d do B3. |
 | `tol_tronco_b3_graus` | 5,0 graus | Tronco no B3 (zona 10,0). Também escala do d do B3. |

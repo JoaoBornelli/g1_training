@@ -70,7 +70,7 @@ Grupos de índices que os termos usam (`recompensas.py:54-59`):
 
 | grupo | alvos | usado por |
 |---|---|---|
-| `_CAIXA_ALVO` | P3, B1 | máscara `presa` de `sacudida` e `aperto`; conquistas do `progresso` |
+| `_CAIXA_ALVO` | P3, B1 | máscara `presa` de `sacudida` e `aperto`; métricas |
 | `_P3_B1` | P3, B1 | caixa entra no CoM de `cerca_com` |
 | `_JANELA_PEGA` | P1, P2, P3, B1 | janela em que `contato_fora` ignora a caixa |
 | `_INCL` | P2, P3, B1 | portão `incl` |
@@ -501,7 +501,7 @@ O Φ de um alvo mede a proximidade ao alvo corrente, em [0, 1]. O valor vem de `
 |---|---|
 | P0, P1, P2 | média, sobre as duas palmas, de `‖palma − palma_alvo‖` no frame da caixa |
 | P3 | `hypot(‖caixa − alvo_P3‖, Δpelve · tol_transporte_p3/tol_pelve_p3)` |
-| B1 | `hypot(‖caixa − alvo_B1‖/raio_b1, déficit_apoio, ‖v_caixa‖/v_ref_b1, d_palma/afasta_b1)`, com `d_palma` a média das duas palmas até o `palma_alvo` do B1 com `s = 1 − déficit_apoio` |
+| B1 | `hypot(‖caixa − alvo_B1‖/raio_b1, déficit_apoio, ‖v_caixa‖/v_ref_b1, d_palma/(2·afasta_b1))`, com `d_palma` a média das duas palmas até o `palma_alvo` do B1 com `s = 1 − déficit_apoio`; a escala `2·afasta_b1` faz o d cair de 1 (caixa no ar) a 0,5 (pousada) e a 0 (palmas afastadas) com as palmas fechadas |
 | B3 | `√((Δpelve/tol_pelve_b3)² + (Δtronco/tol_tronco_b3_graus)² + (dpalmas/tol_palmas_b3)²)` |
 | −1 | 0 |
 
@@ -552,7 +552,7 @@ Taxa = `6,0 · etapa · h + 3,0 · Φ_pago + 2,0 · conquistas` (todas as taxas 
 | alvo P2 | 2 | `12,0 · h` | `3,0 · Φ` | `2,0 · f_incl · (c0 + c1 · almofadas)` | 19,0 |
 | alvo P3 (antes do fecho) | 3 | `18,0 · h` | `3,0 · Φ · c2` | `2,0 · f_incl · (c0 + c1 + c2)` | 27,0 |
 | P3 fechado (PEGAR depois do fecho, CARREGAR) | 4 | `24,0 · h_ef` | 0 | `2,0 · f_incl · (c0 + c1 + c2)` | 30,0 |
-| alvo B1 | 4 | `24,0 · h` | `3,0 · Φ` | `2,0 · f_incl · (c0 + c2)` | 31,0 |
+| alvo B1 | 4 | `24,0 · h` | `3,0 · Φ` | 0 | 27,0 |
 | alvo B3 | 5 | `30,0 · h` | `3,0 · Φ` | 0 | 33,0 |
 | B3 fechado (`v3_bota_fechada`) | 6 | 36,0 | 0 | 0 | 36,0 |
 | `v3_perdeu`, ou sem pega fechada fora do PEGAR, ou PEGAR sem alvo | 0 | 0 | 0 | 0 | 0 |
@@ -598,14 +598,14 @@ Há três conquistas, cada uma em [0, 1], calculadas por `_phi_env` em todo env 
 
 | conquista | fórmula | knobs |
 |---|---|---|
-| `c0` palmas nas faces | `1 − tanh(d_faces / (largura_tanh · sigma_palmas))`, com `d_faces` a média das duas distâncias palma–`palma_alvo` no frame da caixa: o do B1, com o `s` do passo, quando o índice é o B1, e o do P2 nos outros índices | `Recompensa.sigma_palmas` = 0,08 m (`knobs.py:350`); `Alvos.largura_tanh` = 2,0 |
+| `c0` palmas nas faces | `1 − tanh(d_faces / (largura_tanh · sigma_palmas))`, com `d_faces` a média das duas distâncias palma–`palma_alvo` do P2 no frame da caixa, em todo índice | `Recompensa.sigma_palmas` = 0,08 m (`knobs.py:350`); `Alvos.largura_tanh` = 2,0 |
 | `c1` pega firme (`maos`) | `tanh(min(F_esq, F_dir) / F_pega)`, com `F_pega = margem_pega · v3_massa · g / (2 · atrito_pad[0])` | `Recompensa.margem_pega` = 2,5 (`knobs.py:371`); `DR.atrito_pad[0]` = 0,6 (`knobs.py:530`) |
 | `c2` peso nas mãos × pega firme | `clamp(1 − apoio_N/peso_N, 0, 1) · c1` | `apoio_N` e `peso_N` como em 6.3 |
 
 `F_esq` e `F_dir` vêm de `forcas_por_face` (seção 4.12).
 
-O `progresso` paga `2,0 · f_incl · (c0 · [mantém] + pega · [mantém] + c2 · com_peso · [mantém])` (`recompensas.py:919-927`), com `pega` = `c2` no B1 (o aperto só paga com a caixa no ar) e `c1 · almofadas` nos outros alvos:
-- `mantém` = `~sem_caixa & ~bota_fechada & (fecho_pega | alvo em {P3, B1} | alvo == P2)`. Fora disso as conquistas valem 0.
+O `progresso` paga `2,0 · f_incl · (c0 · [mantém] + c1 · almofadas · [mantém] + c2 · com_peso · [mantém])` (`recompensas.py:920-930`):
+- `mantém` = `~sem_caixa & ~bota_fechada & (fecho_pega | alvo == P3 | alvo == P2)`. Fora disso as conquistas valem 0: o B1, o B3 e os alvos P0 e P1 não pagam conquistas.
 - `f_incl` = `1 − tanh(incl/escala_incl_graus)` (`recompensas.py:283`), devolvido por `_phi_env`; vale 1 fora dos alvos P2, P3 e B1. O Φ do P3 leva o mesmo fator pelo portão `incl` e usa `c2` cru.
 - `almofadas` = a fração das duas almofadas de palma (`palma_E`, `palma_D`) em contato com a caixa (`found > 0`), média das duas, no alvo P2; 1 nos outros alvos (`recompensas.py:500-502`, `recompensas.py:920`).
 - `com_peso` = 1 no alvo P3 e depois do fecho do P3 (`no_p3 | fecho_pega`); 0 nos outros (`recompensas.py:921`).

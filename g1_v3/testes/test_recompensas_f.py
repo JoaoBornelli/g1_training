@@ -198,14 +198,12 @@ class F9PortaoDoTronco(unittest.TestCase):
     def test_conquista_das_palmas_pela_distancia_as_faces(self):
         # 18/11, T10: palmas no centro da caixa de meia aresta 0,10: a + palma_face de cada alvo do P2 (0,145 m com a T11a) e, desde a
         # T28, palma_z_frac · a acima do centro (0,05 m). q = 1 − tanh(hypot(0,145; 0,05) / (2 · 0,08)), em qualquer alvo (o
-        # `progresso` decide onde soma). No B1 o alvo se afasta com o apoio (s): sem apoio (s = 0) é o do P2; com o apoio
-        # `apoio_b1_mg` · peso (s = 1) soma `afasta_b1` ao y
+        # `progresso` decide onde soma). O alvo é sempre o do P2, também no B1, com ou sem apoio (o B1 não paga conquistas)
         z = A.palma_z_frac * 0.1
         esperado = 1 - math.tanh(math.hypot(0.1 + A.palma_face, z) / (A.largura_tanh * R.sigma_palmas))
         for alvo in (0, P3, B1):
             self.assertAlmostEqual(self._portoes(alvo, 0.0, 0.0)["palmas"].item(), esperado, places=5)
-        com_apoio = 1 - math.tanh(math.hypot(0.1 + A.palma_face + A.afasta_b1, z) / (A.largura_tanh * R.sigma_palmas))
-        self.assertAlmostEqual(self._portoes(B1, 0.0, 0.0, apoio_N=A.apoio_b1_mg * 9.81)["palmas"].item(), com_apoio, places=4)
+        self.assertAlmostEqual(self._portoes(B1, 0.0, 0.0, apoio_N=A.apoio_b1_mg * 9.81)["palmas"].item(), esperado, places=5)
 
     def test_maos_nao_zera_o_phi_do_p2_sem_forca(self):
         # 13/11, A1: o P2 sai do portão `maos` (a palma é puxada à face até o contato). 18/11, T10: o P3 também; sem

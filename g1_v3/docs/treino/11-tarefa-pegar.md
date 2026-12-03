@@ -690,11 +690,11 @@ Os portões do Φ para P0..P3 (`recompensas.py:264-288`, `565-570`):
 
 `F_esq` e `F_dir` somam, nas 12 fatias do sensor `caixa_faces`, a componente normal do contato das faces ±y da caixa. A face +y é a da palma esquerda. As faces ±x e ±z não entram (`recompensas.py:363-374`).
 
-Combinação em `progresso` (`recompensas.py:918-928`):
+Combinação em `progresso` (`recompensas.py:920-930`):
 
 `C = mantem · (c₀ + c₁·almofadas + c₂·com_peso) · f_incl`
 
-- `mantem = ~sem_caixa & ~v3_bota_fechada & (fecho_pega | idx ∈ {P3, B1} | idx == P2)`. Em P0 e P1 `mantem` vale False: sem conquista.
+- `mantem = ~sem_caixa & ~v3_bota_fechada & (fecho_pega | idx == P3 | idx == P2)`. Em P0, P1 e B1 `mantem` vale False: sem conquista.
 - `almofadas` = fração das duas palmas em contato (`_contato_palmas`) em P2, e 1,0 nos outros casos.
 - `com_peso` = 1 em P3 e depois do fecho do P3, senão 0.
 - `f_incl` = `1 − tanh(incl/escala_incl_graus)` (`recompensas.py:891`, `:926-927`): o `_phi_env` o devolve junto com o Φ e as conquistas.

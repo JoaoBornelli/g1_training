@@ -284,7 +284,7 @@ class TestCriterioEfetivo(unittest.TestCase):
         faces = types.SimpleNamespace(data=types.SimpleNamespace(
             normal=torch.zeros(1, 12, 3), force=torch.zeros(1, 12, 3), found=torch.zeros(1, 12)))
         peso = 1.0 * 9.81
-        # 03/12, T28: o d do B1 é adimensional (palmas até o alvo/afasta_b1): as palmas ficam no alvo do B1 com o s do passo
+        # 03/12, T28: o d do B1 é adimensional (palmas até o alvo/(2·afasta_b1)): as palmas ficam no alvo do B1 com o s do passo
         # (0,65 do peso no apoio, apoio_b1_mg 0,8 → s = 0,8125), na caixa a 1 m
         y, z = 0.1 + A.palma_face + 0.8125 * A.afasta_b1, 1.0 + A.palma_z_frac * 0.1
         robo.data.site_pos_w = torch.tensor([[[0.0, y, z], [0.0, -y, z]]])

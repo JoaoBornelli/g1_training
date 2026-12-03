@@ -193,7 +193,7 @@ class Alvos:  # S §8.2; PD-23
     v_ref_b1: float = 0.10  # 03/12, T28: escala da velocidade da caixa no d do B1, adimensional como o do B3 (m/s)
     tempo_b1: float = 0.3  # S §8.2: tempo de permanência no B1 (s)
     v_parada: float = 0.05  # PD-39: caixa parada no B1, ‖v_caixa‖ abaixo disto (m/s)
-    afasta_b1: float = 0.05  # S §8.2: afastamento das palmas da face no B1 (m); o alvo das palmas se afasta com o apoio (s = apoio/peso)
+    afasta_b1: float = 0.05  # S §8.2: afastamento das palmas da face no B1 (m); o alvo das palmas se afasta com o apoio (s = apoio/peso); no d do B1 as palmas entram na escala 2·afasta_b1
     palma_z_frac: float = 0.5  # 03/12, T28: z do alvo das palmas = palma_z_frac · a acima do centro da caixa (P0, P1, P2 e B1); a pega acima do CoM estabiliza a caixa pendurada
     tol_pelve_b3: float = Detector.tol_pelve  # S §8.2; I §4.2: a mesma tolerância do detector (m)
     tol_tronco_b3_graus: float = Detector.tol_tronco_graus  # S §8.2; I §4.2: a mesma do detector (graus)
@@ -343,9 +343,9 @@ class Recompensa:  # S §9.1–9.4, §10, §11.4, §19; PD-45, PD-49
     # de cada etapa sempre subir a renda (proposta-renda-em-escada.md §3).
     renda_phi: float = 3.0
     renda_etapa: float = 6.0
-    # 18/11, T10: conquistas mantidas (palmas nas faces e pega firme), somadas no P3, no B1 e no CARREGAR (T11b: e no P2; T14: a terceira, o peso nas mãos vezes a pega firme, só no P3 e depois do fecho do P3). Como portão, a
+    # 18/11, T10: conquistas mantidas (palmas nas faces e pega firme), somadas no P3 e no CARREGAR (T11b: e no P2; 03/12, T28: o B1 não paga conquistas; T14: a terceira, o peso nas mãos vezes a pega firme, só no P3 e depois do fecho do P3). Como portão, a
     # pega zerava o Φ inteiro com uma palma fora (model_9150: 71 a 78 % dos passos do P3 sem palma na caixa, Φ 0,03).
-    # renda_conquista < 2,3: o fecho do B1 perde as duas e a abertura do B3 tem de pagar mais (30 + 3·0,54 > 24 + 3 + 2·w)
+    # 03/12, T28: o B1 não paga conquistas, e a abertura do B3 paga mais que ele (30 + 3·0,54 > 24 + 3)
     renda_conquista: float = 2.0
     sigma_palmas: float = 0.08  # escala da distância das palmas às faces (m); q = 1 − tanh(d / (largura_tanh·σ)); sem medida
     # 13/11, M5: a renda da etapa (6·etapa·h) cai com τ = 3 s sem progresso do Φ; cada ganho de Φ sobre o melhor da etapa recarrega h
@@ -355,7 +355,7 @@ class Recompensa:  # S §9.1–9.4, §10, §11.4, §19; PD-45, PD-49
     # 13/11, M5: qualidade larga da caixa no CARREGAR (m: x_lim e Δ da rampa): vale 1 até 5 cm e 0 a 30 cm do alvo de transporte;
     # sem ela, 30·h pagaria andar com a caixa torta (o núcleo estreito σ 0,05 m fica só no rastreio fino)
     qualidade_larga: tuple = (0.05, 0.25)
-    # custos: negativos, o peso do cfg é este knob; o fator d/5 do degrau mora no termo (30/10, P2; §6.9)
+    # custos: negativos, o peso do cfg é este knob; o fator d/5 do degrau vale só para o `aperto` (30/10, P2; §6.9); a `sacudida` vale cheia
     sacudida: float = -0.05  # S §8.2, §11.5; Parte 0, item 15 (report §6); D7
     # caso 9 (30/10, dono): forma linear. Teto da (2b) por s: w < 0,53; a (1) dá 0,071 (parte0/saida/item3_escada.txt, registro histórico; o script saiu em 10/11).
     aperto: float = -0.05
