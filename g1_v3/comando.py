@@ -21,7 +21,7 @@ from mjlab.tasks.velocity.mdp import UniformVelocityCommand, UniformVelocityComm
 from mjlab.utils.lab_api.math import quat_apply, quat_apply_inverse, wrap_to_pi
 
 from g1_v3 import alvos, balanceador, estimador, eventos, recompensas
-from g1_v3.alvos import B1, B2, B3, P0, P1, P2, P3
+from g1_v3.alvos import B1, B3, P0, P1, P2, P3
 from g1_v3.curriculo import garante_v3
 from g1_v3.knobs import ALVOS, ATIVO, TAREFAS, Alvos, Cadeia, Comando, Estimador
 from g1_v3.observacoes import z_pe_min
@@ -40,12 +40,12 @@ A, T, CENA = ATIVO.alvos, ATIVO.terminacao, ATIVO.cena
 
 def ok_agora_pegar(indice, d_palmas, contatos, apoio, subida, d_transporte, d_pelve, invariantes, k) -> torch.Tensor:
     """(E,) bool: a condição de cada alvo de PEGAR, `& (invariantes == 1)` (S §8.2: o invariante impede o avanço).
-    ⚠ B1..B3 e −1 dão False. Os B vêm de `ok_agora_botar` (F1), na cadeia, e não por esta condição.
+    ⚠ B1, B3 e −1 dão False. Os B vêm de `ok_agora_botar` (F1), na cadeia, e não por esta condição.
     18/11, T8: `subida` (E,) m = fundo da caixa sobre o topo da laje da pega. 23/11, T14: o P3 fecha na pose final do
     transporte (molde do g1_limpo): a caixa subiu (`subida_min_p3`), está no ponto (`d_transporte`), a pelve no lugar
     (`d_pelve`) e fora da laje (`~apoio`); o relógio do `avanca` exige tudo sem interrupção por `tempo_p3`. A inclinação
     e as duas palmas vêm do invariante.
-    20/11, T13: `k` é o `Alvos` efetivo da zona (`env.v3_alvos`); o `tol_palma` dele é um escalar ou um valor por etapa (7,),
+    20/11, T13: `k` é o `Alvos` efetivo da zona (`env.v3_alvos`); o `tol_palma` dele é um escalar ou um valor por etapa (6,),
     porque P0 e P1 têm z próprios."""
     tol = torch.as_tensor(k.tol_palma, device=indice.device)
     tol = tol[indice.clamp(min=0)] if tol.ndim else tol
@@ -70,21 +70,20 @@ def sucesso_do_pegar(pega_fechada, falhou, perdeu) -> torch.Tensor:
     return pega_fechada & ~falhou & ~perdeu
 
 
-def ok_agora_botar(indice, d_caixa_b1, apoio_N, peso_N, afasta_palmas, apoiada, v_caixa,
+def ok_agora_botar(indice, d_caixa_b1, apoio_N, peso_N, afasta_palmas, v_caixa,
                    dpelve, dtronco_graus, dpalmas, invariantes, k: Alvos) -> torch.Tensor:
     """(E,) bool: a condição de cada alvo de BOTAR, `& (invariantes == 1)` (S §8.2). Formas: v_caixa (E,3) m/s;
     afasta_palmas (E,2) m, uma por palma; apoio_N e peso_N (E,) N; dpalmas (E,) m, a maior das duas distâncias palma–pose
-    de pé no frame da base (13/11, A9). B1..B3 são os índices 4..6; P0..P3 e −1 dão False.
-    23/11, T14: o B1 leva ao destino e apoia num fecho só (a caixa no raio, com `apoio_b1_mg` do peso na laje e parada); a
-    zona nunca afrouxa o `apoio_b1_mg`.
+    de pé no frame da base (13/11, A9). B1 e B3 são os índices 4 e 5; P0..P3 e −1 dão False.
+    03/12, T28: o B1 pousa e solta num fecho só (a caixa no raio, com `apoio_b1_mg` do peso na laje, parada e as duas palmas
+    afastadas ≥ `afasta_b1`); a zona nunca afrouxa o `apoio_b1_mg`.
     ⚠ O B3 da caixa perdida (E3) usa este núcleo com `invariantes` = 1: sem o portão desloc (E11)."""
     # 13/11, A4: a caixa parada no fecho, para o ponto de apoio (`v3_ponto_apoio`) sair sem deslizamento
     parada = v_caixa.norm(dim=-1) < k.v_parada
-    b1 = (d_caixa_b1 <= k.raio_b1) & (apoio_N >= k.apoio_b1_mg * peso_N) & parada
-    b2 = (afasta_palmas >= k.b2_afasta).all(-1) & apoiada & parada
+    b1 = (d_caixa_b1 <= k.raio_b1) & (apoio_N >= k.apoio_b1_mg * peso_N) & parada & (afasta_palmas >= k.afasta_b1).all(-1)
     # 13/11, A9: as mãos ao lado do tronco (§4.5) entram no fecho do B3
     b3 = (dpelve.abs() <= k.tol_pelve_b3) & (dtronco_graus.abs() <= k.tol_tronco_b3_graus) & (dpalmas <= k.tol_palmas_b3)
-    ok = ((indice == B1) & b1) | ((indice == B2) & b2) | ((indice == B3) & b3)
+    ok = ((indice == B1) & b1) | ((indice == B3) & b3)
     return ok & (invariantes == 1.0)
 
 
@@ -353,12 +352,11 @@ class CadeiaCmd(CommandTerm):
         dpelve = m["h"] - env.v3_ref.pelve_de_pe
         alvo = recompensas.alvo_da_caixa_w(env, indice)
         deficit = torch.relu(1.0 - m["apoio_N"] / (A.apoio_b1_mg * m["peso_N"]))  # 13/11, A3: o do `_phi_env`
-        excesso = torch.relu(m["v_caixa"].norm(dim=-1) - A.v_parada)  # 01/12, T24: o do `_phi_env`
         return recompensas.distancia_do_alvo(indice, m["palmas_c"], m["caixa_p"], alvo, dpelve, m["tronco_graus"],
-                                             m["dpalmas"], deficit, excesso, env.v3_meia, A)
+                                             m["dpalmas"], deficit, m["v_caixa"].norm(dim=-1), env.v3_meia, A)  # 03/12, T28: ‖v‖, o do `_phi_env`
 
     def _sigma(self, m, indice) -> torch.Tensor:
-        # 20/11, T13: piso por etapa (`sigma_min_etapa`); o B3 é adimensional e o piso dele é 0 (M12).
+        # 20/11, T13: piso por etapa (`sigma_min_etapa`); o B1 e o B3 são adimensionais (pisos 1 e 0, M12).
         d = self._dist(m, indice)
         return torch.maximum(d, self.sigma_min[indice.clamp(min=0)])
 
@@ -443,7 +441,7 @@ class CadeiaCmd(CommandTerm):
                     efetivo[campo] = v
             env.v3_alvos = replace(A, tol_palma=torch.tensor(palma, device=self.device), **efetivo)
             self.tempos = torch.tensor([0.0, 0.0, efetivo["tempo_p2"], efetivo["tempo_p3"], efetivo["tempo_b1"],
-                                        efetivo["tempo_b2"], efetivo["tempo_b3"]], device=self.device)
+                                        efetivo["tempo_b3"]], device=self.device)
         # 20/11, T13: visitas da zona. Uma visita é a etapa aberta. Ela acaba com o fecho (conta fecho e visita) ou sem
         # fecho (conta só visita): `zona_t_visita` desde a abertura, a perda da caixa ou a troca da etapa por fora (a tarefa
         # mudou). O reset conta em `_resample`. Depois de encerrada a visita não reabre até a etapa mudar (nada conta duas vezes)
@@ -454,33 +452,36 @@ class CadeiaCmd(CommandTerm):
         self.t_vis = torch.where(mudou, torch.where(etapa >= 0, 0.0, -1.0), self.t_vis)
         self.t_vis = torch.where(self.t_vis >= 0, self.t_vis + dt, self.t_vis)
         zero = torch.zeros_like(m["h"])
-        botar = (tar == BOTAR) | env.v3_perdeu  # B1..B3, e o B3 da caixa perdida (E3)
+        botar = (tar == BOTAR) | env.v3_perdeu  # B1 e B3, e o B3 da caixa perdida (E3)
         desl = (m["caixa_p"][:, :2] - env.v3_caixa_pega_w[:, :2]).norm(dim=-1)
-        # F9 S2/P1: o ponto de apoio é a caixa no fecho do B1 (gravado depois do `avanca`); o portão desloc de B2–B3 lê dele
+        # F9 S2/P1: o ponto de apoio é a caixa no fecho do B1 (gravado depois do `avanca`); o portão desloc do B3 lê dele
         desl_apoio = (m["caixa_p"][:, :2] - env.v3_ponto_apoio[:, :2]).norm(dim=-1)
         # 13/11, A5: cada deslocamento no argumento do próprio portão (antes, o do apoio ia no lugar do da pega e o
-        # zero no lugar do do apoio: o fecho do B2 e do B3 ignorava o arrasto). Sem perda; a caixa perdida zera os dois.
+        # zero no lugar do do apoio: o fecho do B3 ignorava o arrasto). Sem perda; a caixa perdida zera os dois.
         desl_pega = torch.where((tar != BOTAR) & ~env.v3_perdeu, desl, zero)
         desl_apoio = torch.where((tar == BOTAR) & ~env.v3_perdeu, desl_apoio, zero)
         # Invariante = desloc · incl · maos (§6.3). Tronco, recuo e CoM não entram nele: ficam em zero (rampa 1).
+        # 03/12, T28: o portão `incl` vale 1 só em 0° (1 − tanh); o fecho é pelo limite do degrau: dentro dele passa 0°, e o portão vale 1;
+        # fora dele passa a inclinação, o portão fica < 1 e o invariante falha
+        incl_fecho = torch.where(m["incl_graus"] <= recompensas.incl_lim(env), zero, m["incl_graus"])
         g = recompensas.portoes_do_alvo(
-            idx, desl_pega, desl_apoio, m["incl_graus"], recompensas.incl_lim(env), m["contatos"].float().sum(-1) / 2.0,
+            idx, desl_pega, desl_apoio, incl_fecho, m["contatos"].float().sum(-1) / 2.0,
             zero, zero, zero, torch.ones_like(idx, dtype=torch.bool), a, A)
         inv = g["desloc"] * g["incl"] * g["maos"]
         # PEGAR
-        d_palmas = (m["palmas_c"] - alvos.palmas_alvo_caixa(idx, a, A)).norm(dim=-1)
+        d_palmas = (m["palmas_c"] - alvos.palmas_alvo_caixa(idx, a, A, zero)).norm(dim=-1)  # só P0–P2 leem: `s` = 0
         d_transporte = (m["caixa_p"] - recompensas.alvo_da_caixa_w(env, torch.full_like(idx, P3))).norm(dim=-1)
         d_pelve = (m["h"] - ref.pelve_com_caixa(a)).abs()
         pega = (tar == PEGAR) & ~env.v3_pega_fechada
         ok = ok_agora_pegar(idx, d_palmas, m["contatos"], m["apoio"],
                             m["h_caixa"] - a - env.v3_topo,  # fundo da caixa sobre a laje (verdade, não a estimada)
                             d_transporte, d_pelve, inv, env.v3_alvos) & pega
-        if botar.any():  # BOTAR (B1..B3); o B3 da caixa perdida cai aqui com `inv` = 1 (o `desl` zerado)
+        if botar.any():  # BOTAR (B1 e B3); o B3 da caixa perdida cai aqui com `inv` = 1 (o `desl` zerado)
             dif = m["caixa_p"] - recompensas.alvo_da_caixa_w(env, idx)
             # F9 S3: a palma mede da face, a + palma_face (o sítio da palma com a almofada encostada fica a palma_face da face; T11a)
             afasta = (m["palmas_c"].abs() - (a + A.palma_face)[:, None, None]).amax(-1)
             ok = ok | ok_agora_botar(idx, dif.norm(dim=-1), m["apoio_N"], m["peso_N"], afasta,
-                                     m["apoio"], m["v_caixa"], m["pelve"] - ref.pelve_de_pe, m["tronco_graus"], m["dpalmas"],
+                                     m["v_caixa"], m["pelve"] - ref.pelve_de_pe, m["tronco_graus"], m["dpalmas"],
                                      inv, env.v3_alvos)
         novo, rel, av = alvos.avanca(idx, ok, env.v3_relogio_alvo, dt, self.tempos)
         fecho = av & (self.t_vis >= 0)

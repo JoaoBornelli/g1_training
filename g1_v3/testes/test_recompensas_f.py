@@ -19,7 +19,7 @@ from g1_v3.knobs import ATIVO, TAREFAS
 from g1_v3.testes.test_recompensas_e import _buffers_m5, _sinal_m5
 
 A = ATIVO.alvos
-B1, B2, B3, P3 = 4, 5, 6, 3  # 23/11, T14: P0..P3 = 0..3, B1..B3 = 4..6
+B1, B3, P3 = 4, 5, 3  # 03/12, T28: P0..P3 = 0..3, B1 = 4, B3 = 5
 R = ATIVO.recompensa
 TODAS = ("ANDAR", "PEGAR", "CARREGAR", "BOTAR")
 
@@ -36,17 +36,17 @@ class PousoDevagar(unittest.TestCase):
 
 
 class InvarianteDepoisDoApoio(unittest.TestCase):
-    def _desloc_no_b2(self, desloc_apoio):
+    def _desloc_no_b3(self, desloc_apoio):
         zeros = torch.zeros(1)
         return recompensas.portoes_do_alvo(
-            t(B2, torch.long), zeros, t(desloc_apoio), zeros, t(30.0), torch.ones(1), zeros, zeros, zeros,
+            t(B3, torch.long), zeros, t(desloc_apoio), zeros, torch.ones(1), zeros, zeros, zeros,
             torch.tensor([True]), t(0.1), A)["desloc"].item()
 
     def test_deslocamento_de_5_cm_depois_do_apoio_da_meio(self):
-        # Teste (F4; 13/11, A5: delta_b2b4 0,06; 23/11, T14: o B3 antigo é o B2): no B2, deslocar 5 cm depois de apoiar leva a
-        # rampa do `desloc` a 0,5 (rampa(0,05; 0,02; 0,06)); com 10 cm, a 0.
-        self.assertAlmostEqual(self._desloc_no_b2(0.05), 0.5, delta=1e-5)
-        self.assertEqual(self._desloc_no_b2(0.10), 0.0)
+        # Teste (F4; 13/11, A5: delta_b2b4 0,06; 03/12, T28): no B3, deslocar 5 cm depois de apoiar leva a rampa do `desloc` a
+        # 0,5 (rampa(0,05; 0,02; 0,06)); com 10 cm, a 0.
+        self.assertAlmostEqual(self._desloc_no_b3(0.05), 0.5, delta=1e-5)
+        self.assertEqual(self._desloc_no_b3(0.10), 0.0)
 
 
 class PhiDoB1(unittest.TestCase):
@@ -56,7 +56,7 @@ class PhiDoB1(unittest.TestCase):
         indice = t(B1, torch.long)
         zeros = torch.zeros(1)
         portoes = recompensas.portoes_do_alvo(
-            indice, zeros, zeros, zeros, t(30.0), torch.ones(1), zeros, zeros, zeros,
+            indice, zeros, zeros, zeros, torch.ones(1), zeros, zeros, zeros,
             torch.tensor([True]), t(0.1), A)
         d, sigma = t(0.2), t(0.5)
         phi = recompensas.phi_do_alvo(indice, d, sigma, t(0.44), portoes)
@@ -73,7 +73,7 @@ class PhiDoB1(unittest.TestCase):
                 (B3, 2.0, 2.0, 0.53788)):
             indice = t(alvo, torch.long)
             portoes = recompensas.portoes_do_alvo(
-                indice, zeros, zeros, zeros, t(30.0), torch.ones(1), zeros, zeros, zeros,
+                indice, zeros, zeros, zeros, torch.ones(1), zeros, zeros, zeros,
                 torch.tensor([True]), t(0.1), A)
             phi = recompensas.phi_do_alvo(indice, t(d), t(sigma), t(1.0), portoes)
             self.assertAlmostEqual(phi.item(), esperado, delta=1e-4)
@@ -83,7 +83,7 @@ class PhiDoB1(unittest.TestCase):
         indice = t(-1, torch.long)
         zeros = torch.zeros(1)
         portoes = recompensas.portoes_do_alvo(
-            indice, zeros, zeros, zeros, t(30.0), torch.ones(1), zeros, zeros, zeros,
+            indice, zeros, zeros, zeros, torch.ones(1), zeros, zeros, zeros,
             torch.tensor([True]), t(0.1), A)
         phi = recompensas.phi_do_alvo(indice, t(0.2), t(0.5), t(0.44), portoes)
         self.assertEqual(phi.item(), 0.0)
@@ -95,7 +95,7 @@ class F9PortaoDoTronco(unittest.TestCase):
     def _portoes(self, indice, tronco_graus, ik_graus, forca_N=0.0, massa=1.0, apoio_N=0.0, vel_caixa=0.0, quat_caixa=None):
         """Portões que `_phi_env` monta, com o tronco e a referência do tronco dados; o resto do env em repouso.
         `forca_N`: força normal de cada palma nas faces ±y da caixa (sensor `caixa_faces`, 12 fatias). `vel_caixa`: a caixa
-        anda a essa velocidade em x (m/s); a chave `excesso_v` devolve o `excesso_v` que `_phi_env` passou à distância."""
+        anda a essa velocidade em x (m/s); a chave `v_caixa` devolve o `v_caixa` (‖v‖) que `_phi_env` passou à distância."""
         class Cena(dict):
             env_origins = torch.zeros(1, 3)
 
@@ -137,23 +137,26 @@ class F9PortaoDoTronco(unittest.TestCase):
                 mock.patch.object(recompensas, "alvo_da_caixa_w", return_value=torch.zeros(1, 3)), \
                 mock.patch.object(recompensas, "distancia_do_alvo", return_value=torch.zeros(1)) as dist, \
                 mock.patch.object(recompensas, "portoes_do_alvo", side_effect=espia):
-            _, conquistas = recompensas._phi_env(env, env.v3_alvo_idx, env.v3_sigma)
+            _, conquistas, f_incl = recompensas._phi_env(env, env.v3_alvo_idx, env.v3_sigma)
         return {**espiado["g"], "pega": conquistas[:, 1], "palmas": conquistas[:, 0], "peso": conquistas[:, 2],
-                "excesso_v": dist.call_args.args[8]}  # posição 8: depois de `deficit_apoio`
+                "f_incl": f_incl, "v_caixa": dist.call_args.args[8]}  # posição 8: depois de `deficit_apoio`
 
-    def test_caixa_tombada_90_com_cima_z_zera_o_portao_de_inclinacao(self):
-        # T27: no P3 a caixa tombada 90° em x (face de cima capturada = z da caixa) zera o portão; de pé vale 1. Falha se
-        # `_phi_env` não passa o `v3_cima_caixa_b`: a conta antiga dava 0° para o cubo tombado e o portão 1
+    def test_caixa_tombada_90_com_cima_z_leva_o_portao_de_inclinacao_a_1_menos_tanh_2(self):
+        # T27; 03/12, T28: no P3 a caixa tombada 90° em x (face de cima capturada = z da caixa) leva o portão a 1 − tanh(90°/45°)
+        # (0,036); de pé vale 1. Falha se `_phi_env` não passa o `v3_cima_caixa_b`: a conta antiga dava 0° para o cubo tombado
+        # e o portão 1. O terceiro valor de `_phi_env` é o mesmo fator (o `progresso` o aplica às conquistas)
         meio = math.sqrt(0.5)
         tombada = torch.tensor([[meio, meio, 0.0, 0.0]])
-        self.assertEqual(self._portoes(P3, 0.0, 0.0, quat_caixa=tombada)["incl"].item(), 0.0)
+        g = self._portoes(P3, 0.0, 0.0, quat_caixa=tombada)
+        self.assertAlmostEqual(g["incl"].item(), 1.0 - math.tanh(90.0 / A.escala_incl_graus), places=5)
+        self.assertEqual(g["f_incl"].item(), g["incl"].item())
         self.assertEqual(self._portoes(P3, 0.0, 0.0)["incl"].item(), 1.0)
 
-    def test_phi_passa_o_excesso_de_velocidade_da_caixa_a_distancia(self):
-        # 02/12, T24: excesso_v = relu(‖v_caixa‖ − v_parada). Com a caixa a v_parada + 0,10 m/s o excesso é 0,10; abaixo de
-        # v_parada é 0 (o relu); sem o `− v_parada` o excesso seria v_parada + 0,10
-        self.assertAlmostEqual(self._portoes(B1, 0.0, 0.0, vel_caixa=A.v_parada + 0.10)["excesso_v"].item(), 0.10, places=5)
-        self.assertEqual(self._portoes(B1, 0.0, 0.0, vel_caixa=A.v_parada / 2)["excesso_v"].item(), 0.0)
+    def test_phi_passa_a_velocidade_da_caixa_a_distancia_sem_relu(self):
+        # 03/12, T28: `v_caixa` = ‖v_caixa‖ do mundo, sem relu e sem `v_parada`: com a caixa a v_parada + 0,10 m/s passa essa
+        # velocidade; abaixo de v_parada passa o valor (antes passava 0)
+        self.assertAlmostEqual(self._portoes(B1, 0.0, 0.0, vel_caixa=A.v_parada + 0.10)["v_caixa"].item(), A.v_parada + 0.10, places=5)
+        self.assertAlmostEqual(self._portoes(B1, 0.0, 0.0, vel_caixa=A.v_parada / 2)["v_caixa"].item(), A.v_parada / 2, places=5)
 
     def test_maos_paga_a_firmeza_da_pega_pelo_peso(self):
         # 11/11: maos = tanh(min F / F_pega), F_pega = margem_pega · m·g / (2μ), μ = DR.atrito_pad[0]. Com 1 kg e 20 N
@@ -187,17 +190,22 @@ class F9PortaoDoTronco(unittest.TestCase):
             v3_pega_fechada=torch.zeros(1, dtype=torch.bool), v3_sigma=torch.ones(1), v3_phi=torch.zeros(1),
             **_buffers_m5(1))
         conq = torch.stack([torch.zeros(1), conquistas["pega"], conquistas["peso"]], dim=-1)
-        with mock.patch.object(recompensas, "_phi_env", lambda e, indice, sigma: (torch.full((1,), 0.8), conq)), \
+        with mock.patch.object(recompensas, "_phi_env", lambda e, indice, sigma: (torch.full((1,), 0.8), conq, torch.ones(1))), \
                 _sinal_m5(1), mock.patch.object(recompensas, "n_pressa", lambda h, ganho, dt, tau, rec: h):
             r = recompensas.progresso(env, TODAS)
         self.assertAlmostEqual(float(r[0]), 6 * P3 * 1.0, places=4)
 
     def test_conquista_das_palmas_pela_distancia_as_faces(self):
-        # 18/11, T10: palmas no centro da caixa de meia aresta 0,10: a + palma_face de cada alvo do P2 (0,145 m com a T11a).
-        # q = 1 − tanh(0,145 / (2 · 0,08)) = 0,2807, em qualquer alvo (o `progresso` decide onde soma)
-        esperado = 1 - math.tanh((0.1 + A.palma_face) / (A.largura_tanh * R.sigma_palmas))
-        for alvo in (0, P3):
+        # 18/11, T10: palmas no centro da caixa de meia aresta 0,10: a + palma_face de cada alvo do P2 (0,145 m com a T11a) e, desde a
+        # T28, palma_z_frac · a acima do centro (0,05 m). q = 1 − tanh(hypot(0,145; 0,05) / (2 · 0,08)), em qualquer alvo (o
+        # `progresso` decide onde soma). No B1 o alvo se afasta com o apoio (s): sem apoio (s = 0) é o do P2; com o apoio
+        # `apoio_b1_mg` · peso (s = 1) soma `afasta_b1` ao y
+        z = A.palma_z_frac * 0.1
+        esperado = 1 - math.tanh(math.hypot(0.1 + A.palma_face, z) / (A.largura_tanh * R.sigma_palmas))
+        for alvo in (0, P3, B1):
             self.assertAlmostEqual(self._portoes(alvo, 0.0, 0.0)["palmas"].item(), esperado, places=5)
+        com_apoio = 1 - math.tanh(math.hypot(0.1 + A.palma_face + A.afasta_b1, z) / (A.largura_tanh * R.sigma_palmas))
+        self.assertAlmostEqual(self._portoes(B1, 0.0, 0.0, apoio_N=A.apoio_b1_mg * 9.81)["palmas"].item(), com_apoio, places=4)
 
     def test_maos_nao_zera_o_phi_do_p2_sem_forca(self):
         # 13/11, A1: o P2 sai do portão `maos` (a palma é puxada à face até o contato). 18/11, T10: o P3 também; sem

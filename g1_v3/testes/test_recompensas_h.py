@@ -16,7 +16,7 @@ from g1_v3.knobs import ALVOS, ATIVO, JUNTAS, TAREFAS, TAU_MAX
 
 DT = 0.02
 NORMA_LIN, NORMA_ANG = ATIVO.recompensa.sacudida_norma  # (5,04; 31,56): o p50 medido no 23250
-P3, P0, P1, P2, B2, B3 = (ALVOS.index(n) for n in ("P3", "P0", "P1", "P2", "B2", "B3"))
+P3, P0, P1, P2, B3 = (ALVOS.index(n) for n in ("P3", "P0", "P1", "P2", "B3"))
 CARGA = ("PEGAR", "CARREGAR", "BOTAR")  # tarefas da sacudida e do aperto (§6.5)
 S = 12  # fatias do sensor `caixa_faces` (cena.py, num_slots=12)
 IDENTIDADE = torch.tensor([[1.0, 0.0, 0.0, 0.0]])  # quat wxyz
@@ -107,15 +107,22 @@ class Sacudida(unittest.TestCase):
         termo = recompensas.sacudida(cfg=None, env=env)
         self.assertEqual(termo(env, CARGA).item(), 0.0)
 
-    def test_p50_vale_2_no_degrau_5_1_2_no_3_e_0_no_0(self):
-        # Teste (H2): o fator d/5 do degrau da tarefa mora no termo: 2,0 · d/5.
-        self.assertAlmostEqual(sacudida_p50(5), 2.0, delta=1e-3)
-        self.assertAlmostEqual(sacudida_p50(3), 1.2, delta=1e-3)
-        self.assertEqual(sacudida_p50(0), 0.0)
+    def test_p50_vale_2_em_todo_degrau_sem_fator(self):
+        # Teste (H2); 03/12, T28: a sacudida vale cheia desde o degrau 0 (saiu o fator d/5): o p50 medido custa 2,0 em todo degrau
+        # (antes: 2,0 · d/5, ou seja 1,2 no 3 e 0 no 0)
+        for degrau in (0, 3, 5):
+            with self.subTest(degrau=degrau):
+                self.assertAlmostEqual(sacudida_p50(degrau), 2.0, delta=1e-3)
+
+    def test_degrau_0_com_a_caixa_presa_e_acelerando_custa_mais_que_zero(self):
+        # 03/12, T28: no degrau 0, com a caixa presa (P3 ou B1) e acelerando, o custo é > 0 (antes o fator d/5 dava 0)
+        for alvo in (P3, ALVOS.index("B1")):
+            with self.subTest(alvo=alvo):
+                self.assertGreater(sacudida_p50(0, alvo=alvo, tarefa="BOTAR" if alvo != P3 else "CARREGAR"), 0.0)
 
     def test_zero_com_alvo_que_nao_pesa_e_fora_das_tarefas(self):
-        # Teste (H2); 23/11, T14: só P3 e B1 pagam (§6.5); alvo −1, P0–P2, B2, B3 e ANDAR dão zero.
-        for alvo in (-1, P0, P1, P2, B2, B3):
+        # Teste (H2); 23/11, T14: só P3 e B1 pagam (§6.5); alvo −1, P0–P2, B3 e ANDAR dão zero.
+        for alvo in (-1, P0, P1, P2, B3):
             with self.subTest(alvo=alvo):
                 self.assertEqual(sacudida_p50(5, alvo=alvo), 0.0)
         self.assertEqual(sacudida_p50(5, tarefa="ANDAR"), 0.0)

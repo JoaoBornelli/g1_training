@@ -41,7 +41,7 @@ JUNTAS = (
 )
 TAREFAS = ("ANDAR", "PEGAR", "CARREGAR", "BOTAR", "REORIENTAR", "LEVANTAR")  # one-hot (I §2.2)
 FATIAS = ("ANDAR", "B", "C")  # fatias do currículo (§6.2)
-ALVOS = ("P0", "P1", "P2", "P3", "B1", "B2", "B3")  # índice 0..6; −1 = nenhum
+ALVOS = ("P0", "P1", "P2", "P3", "B1", "B3")  # índice 0..5; −1 = nenhum; B1 = pousar e soltar, B3 = a volta à pose de pé
 # Sentinela "nunca reamostra" (plano §1.5, D14 R6): passos de atraso sem reamostra. Uma só, para o
 # lag sorteado no reset ficar no episódio inteiro. Não é número de treino, é o valor "infinito" do mjlab.
 NUNCA = 10**9
@@ -187,15 +187,14 @@ class Alvos:  # S §8.2; PD-23
     tol_transporte_p3: float = 0.05  # S §8.2: tolerância da caixa ao ponto de transporte (m)
     tol_pelve_p3: float = 0.03  # S §8.2: tolerância da pelve (m)
     tempo_p3: float = 0.5  # S §8.2: tempo de permanência na pose final do P3 (s)
-    # 23/11, T14: o B1 e o B2 viram o B1 (levar ao destino e apoiar). A zona nunca afrouxa `apoio_b1_mg`
+    # 03/12, T28: o B1 é "pousar e soltar": levar ao destino, apoiar e abrir as palmas num fecho só. A zona nunca afrouxa `apoio_b1_mg`
     raio_b1: float = 0.10  # S §8.2: raio da caixa ao ponto de soltura (m)
     apoio_b1_mg: float = 0.8  # S §8.2: fração do peso no apoio do B1
-    escala_apoio_b1: float = 0.10  # 13/11, A3: o déficit de apoio vira distância no Φ do B1, da ordem do raio_b1 (m)
-    escala_v_b1: float = 0.3  # 01/12, T24: m de distância por m/s acima de v_parada; a caixa parada no B1 era 5,9 % na sorteada (s)
+    v_ref_b1: float = 0.10  # 03/12, T28: escala da velocidade da caixa no d do B1, adimensional como o do B3 (m/s)
     tempo_b1: float = 0.3  # S §8.2: tempo de permanência no B1 (s)
     v_parada: float = 0.05  # PD-39: caixa parada no B1, ‖v_caixa‖ abaixo disto (m/s)
-    b2_afasta: float = 0.05  # S §8.2: afastamento das palmas no B2 (m)
-    tempo_b2: float = 0.5  # S §8.2: tempo de permanência no B2 (s)
+    afasta_b1: float = 0.05  # S §8.2: afastamento das palmas da face no B1 (m); o alvo das palmas se afasta com o apoio (s = apoio/peso)
+    palma_z_frac: float = 0.5  # 03/12, T28: z do alvo das palmas = palma_z_frac · a acima do centro da caixa (P0, P1, P2 e B1); a pega acima do CoM estabiliza a caixa pendurada
     tol_pelve_b3: float = Detector.tol_pelve  # S §8.2; I §4.2: a mesma tolerância do detector (m)
     tol_tronco_b3_graus: float = Detector.tol_tronco_graus  # S §8.2; I §4.2: a mesma do detector (graus)
     tol_palmas_b3: float = Detector.tol_palma  # 13/11, A9: as mãos ao lado do tronco no B3 (§4.5), a tolerância de 5 cm do detector (m)
@@ -203,10 +202,11 @@ class Alvos:  # S §8.2; PD-23
     z_transporte: float = 0.90  # S §8.2: altura de transporte sobre o chão local (m); PD-21
     incl_inicio_graus: float = 30.0  # S §8.2, §9.1: inclinação inicial da caixa (graus)
     incl_fim_graus: float = 15.0  # S §8.2, §9.1: inclinação final da caixa (graus)
-    delta_incl_graus: float = 15.0  # S §8.2, §9.1: tolerância de inclinação (graus)
-    # 20/11, T13: o σ do alvo métrico tem piso por etapa (P0..P3, B1..B3; m), em vez de 1 cm para todas (E3: σ = 0 daria NaN no núcleo).
-    # No P2 o σ medido na abertura tem p50 de 2,4 cm e o Φ caía a ~0,1 com a caixa segura a 6,5 cm do centro da face. O B3 é adimensional: sem piso
-    sigma_min_etapa: tuple = (0.05, 0.05, 0.08, 0.20, 0.20, 0.05, 0.0)
+    escala_incl_graus: float = 45.0  # 03/12, T28: θ do fator de inclinação 1 − tanh(incl/θ): vale 1 em 0° e cai sem platô (graus)
+    # 20/11, T13: o σ do alvo métrico tem piso por etapa (P0..P3, B1, B3; m), em vez de 1 cm para todas (E3: σ = 0 daria NaN no núcleo).
+    # No P2 o σ medido na abertura tem p50 de 2,4 cm e o Φ caía a ~0,1 com a caixa segura a 6,5 cm do centro da face. O B1 (03/12, T28) e o B3
+    # são adimensionais: o piso do B1 é 1 (um raio de erro) e o do B3 é 0
+    sigma_min_etapa: tuple = (0.05, 0.05, 0.08, 0.20, 1.0, 0.0)
     # 20/11, T13: zona do fecho por etapa: (etapa, campo, largo). O valor final é o campo de mesmo nome acima; z = 1 usa o largo e z = 0 o
     # final (`final + z·(largo − final)`). Só o fecho (`ok_agora_*`), o tempo de permanência e a qualidade do CARREGAR leem o efetivo
     zona: tuple = (
@@ -215,15 +215,15 @@ class Alvos:  # S §8.2; PD-23
         ("P3", "subida_min_p3", 0.01), ("P3", "tol_transporte_p3", 0.20), ("P3", "tol_pelve_p3", 0.10),  # 23/11, T14: a caixa a 17 cm do ponto (p50) cobre a maioria das visitas com 20 cm
         ("P3", "tempo_p3", 0.2),
         ("B1", "raio_b1", 0.20), ("B1", "tempo_b1", 0.1),  # 23/11, T14: o apoio_b1_mg não entra: a zona não afrouxa o peso
-        ("B2", "b2_afasta", 0.02), ("B2", "tempo_b2", 0.2),  # 20/11, T13: afastamento de 2 cm em vez de 5
+        ("B1", "afasta_b1", 0.02),  # 20/11, T13: afastamento de 2 cm em vez de 5
         ("B3", "tol_pelve_b3", 2 * Detector.tol_pelve), ("B3", "tol_tronco_b3_graus", 2 * Detector.tol_tronco_graus),
         ("B3", "tol_palmas_b3", 2 * Detector.tol_palma), ("B3", "tempo_b3", 0.2),  # 20/11, T13: o dobro das tolerâncias do detector
     )
     largura_tanh: float = 2.0  # 10/11: Φ = 1 − tanh(d / (largura·σ)); com 2, Φ(σ) = 0,54 e o ganho/custo por cm no P1 fica ≥ 1 até ~40 cm
     desloc_p0p2_frac: float = 1.0  # S §8.2; PD-23: deslocamento P0–P2, × meia aresta
     delta_p0p2_frac: float = 0.5  # S §8.2; PD-23: tolerância P0–P2, × meia aresta
-    desloc_b2b4: float = 0.02  # S §8.2; PD-23: deslocamento B2–B3 (m)
-    delta_b2b4: float = 0.06  # 13/11, A5: com 0,02 o portão do Φ ia a 0 com 4 cm de arrasto; S §8.2; PD-23: tolerância B2–B3 (m)
+    desloc_b2b4: float = 0.02  # S §8.2; PD-23: deslocamento do B3 desde o ponto de apoio (m); o nome é antigo (B2–B4)
+    delta_b2b4: float = 0.06  # 13/11, A5: com 0,02 o portão do Φ ia a 0 com 4 cm de arrasto; S §8.2; PD-23: tolerância do B3 (m)
     faixa_tronco_graus: float = 15.0  # S §8.2: faixa do tronco (graus)
     faixa_recuo: float = 0.08  # S §8.2: faixa do recuo (m)
     faixa_com: float = 0.03  # S §8.2: faixa do centro de massa (m)
@@ -345,7 +345,7 @@ class Recompensa:  # S §9.1–9.4, §10, §11.4, §19; PD-45, PD-49
     renda_etapa: float = 6.0
     # 18/11, T10: conquistas mantidas (palmas nas faces e pega firme), somadas no P3, no B1 e no CARREGAR (T11b: e no P2; T14: a terceira, o peso nas mãos vezes a pega firme, só no P3 e depois do fecho do P3). Como portão, a
     # pega zerava o Φ inteiro com uma palma fora (model_9150: 71 a 78 % dos passos do P3 sem palma na caixa, Φ 0,03).
-    # renda_conquista < 2,3: o fecho do B1 perde as duas e a abertura do B2 tem de pagar mais (30 + 3·0,54 > 24 + 3 + 2·w)
+    # renda_conquista < 2,3: o fecho do B1 perde as duas e a abertura do B3 tem de pagar mais (30 + 3·0,54 > 24 + 3 + 2·w)
     renda_conquista: float = 2.0
     sigma_palmas: float = 0.08  # escala da distância das palmas às faces (m); q = 1 − tanh(d / (largura_tanh·σ)); sem medida
     # 13/11, M5: a renda da etapa (6·etapa·h) cai com τ = 3 s sem progresso do Φ; cada ganho de Φ sobre o melhor da etapa recarrega h

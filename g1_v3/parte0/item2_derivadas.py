@@ -24,7 +24,7 @@ A_CAIXA = C.A_CAIXA  # meia aresta do roteiro (S §8.2)
 SAIDA = Path(__file__).resolve().parent / "saida" / "item2_derivadas.txt"
 # σ de alvo métrico tem piso de 1 cm (plano §6.4: "distância atual (mínimo 1 cm)"). B3 é adimensional: sem piso.
 PISO_M = 0.01
-ALVOS = [("P0", A.P0), ("P1", A.P1), ("P2", A.P2), ("P3", A.P3), ("B1", A.B1), ("B2", A.B2), ("B3", A.B3)]
+ALVOS = [("P0", A.P0), ("P1", A.P1), ("P2", A.P2), ("P3", A.P3), ("B1", A.B1), ("B3", A.B3)]
 
 
 def _t(v) -> torch.Tensor:
@@ -38,8 +38,8 @@ def _d0(ind, traj, i, ref) -> float:
         dp = (traj["pelve"][i] - ref.pelve_de_pe) / K.tol_pelve_b3
         dt = traj["tronco"][i] / math.radians(K.tol_tronco_b3_graus)
         return math.hypot(dp, dt)
-    if ind in (A.P0, A.P1, A.P2, A.B2):  # palmas: média das duas distâncias, no frame da caixa
-        alvo = caixa + A.palmas_alvo_caixa(torch.tensor([ind]), _t(A_CAIXA), K)[0].numpy()
+    if ind in (A.P0, A.P1, A.P2):  # palmas: média das duas distâncias, no frame da caixa
+        alvo = caixa + A.palmas_alvo_caixa(torch.tensor([ind]), _t(A_CAIXA), K, _t(0.0))[0].numpy()
         return float(np.mean(np.linalg.norm(traj["palmas"][i] - alvo, axis=-1)))
     # P3 e B1: distância da caixa ao alvo. A pega é a caixa do início do PEGAR; a soltura, a do fim do BOTAR
     pega, soltura = traj["caixa"][0], traj["caixa"][-1]
@@ -91,9 +91,7 @@ def main() -> int:
     rampas = [(f"P0–P2, a={a:.2f} m", K.desloc_p0p2_frac * a, K.delta_p0p2_frac * a)
               for a in ref.meias.tolist()]  # Δ = a/2 (PD-23); x_lim = a
     rampas += [
-        ("P2–B2 inclinação, fase 30°", K.incl_inicio_graus, K.delta_incl_graus),  # spec §8.2: 30° na fase aprender
-        ("P2–B2 inclinação, fim 15°", K.incl_fim_graus, K.delta_incl_graus),  # spec §8.2: 15° no fim do treino
-        ("B2–B3 deslocamento (m)", K.desloc_b2b4, K.delta_b2b4),
+        ("B3 deslocamento (m)", K.desloc_b2b4, K.delta_b2b4),  # 03/12, T28: a inclinação virou 1 − tanh, sem rampa
         ("tronco (graus)", K.faixa_tronco_graus, K.delta_tronco_graus),
         ("recuo (m)", K.faixa_recuo, K.delta_recuo),
         ("CoM (m)", K.faixa_com, K.delta_com),
@@ -112,11 +110,10 @@ def main() -> int:
     linhas.append("C. Tabela dos Δ da PD-23 (para o dono confirmar ou trocar; lidos do knobs)")
     linhas.append(f"   deslocamento P0–P2: a/2 → {K.delta_p0p2_frac:.1f} × a; com a = "
                   + ", ".join(f"{a:.2f}" for a in ref.meias.tolist()) + " m")
-    linhas.append(f"   deslocamento B2–B3: {K.delta_b2b4 * 100:.0f} cm")
+    linhas.append(f"   deslocamento B3: {K.delta_b2b4 * 100:.0f} cm")
     linhas.append(f"   tronco: {K.delta_tronco_graus:.0f}°")
     linhas.append(f"   recuo: {K.delta_recuo * 100:.0f} cm")
     linhas.append(f"   CoM: {K.delta_com * 100:.0f} cm")
-    linhas.append(f"   inclinação: {K.delta_incl_graus:.0f}°")
     linhas.append("")
     total = len(ALVOS) + len(rampas)
     linhas.append(f"Resultado: {total - len(falhas)} de {total} derivadas ≠ 0 ({len(ALVOS)} de Φ, {len(rampas)} de rampa)"

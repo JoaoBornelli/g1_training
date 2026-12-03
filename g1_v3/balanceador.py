@@ -6,7 +6,7 @@ sobre a tabela de abertura da §6.3 e as células de PD-12. Os knobs entram como
 (0 a 1, T15); o portão dela é `portao_andar` (`portao_andar_terreno` na célula `terreno`), o das outras tarefas é `portao`
 (sucesso 0 ou 1 por segmento). O nível sobe
 com o portão por `iters_nivel` iterações seguidas, nas 4 tarefas.
-20/11, T13: cada etapa do PEGAR e do BOTAR (P0..P3, B1..B3) tem uma escala de zona z em [0, 1] (1 = critério largo, 0 = o final);
+20/11, T13: cada etapa do PEGAR e do BOTAR (P0..P3, B1, B3) tem uma escala de zona z em [0, 1] (1 = critério largo, 0 = o final);
 ela sobe e desce pela taxa de fecho por visita. Visitas e fechos acumulam no `vis_acum` e no `fech_acum`, que a cadeia preenche.
 O estado vai ao checkpoint em tipos do Python, no formato de g1_limpo/runner.py:47-61.
 """
@@ -29,8 +29,8 @@ ABERTAS_NO_COMECO = (("ANDAR", "andar"),)
 VELOCIDADE = {"ANDAR": ("andar",),
               "CARREGAR": ("reto", "giro_lugar", "arco"), "PEGAR": ("pegar",), "BOTAR": ("botar",)}
 CADEIA = ("ANDAR", "CARREGAR")  # tarefas com cadeia de velocidade e célula de terreno (S §11.2)
-# 20/11, T13: etapas do PEGAR e do BOTAR, P0..P3 e B1..B3 (o `len(knobs.ALVOS)`; um módulo puro não importa o knobs; 23/11, T14: eram 9)
-N_ETAPAS = 7
+# 20/11, T13: etapas do PEGAR e do BOTAR, P0..P3, B1 e B3 (o `len(knobs.ALVOS)`; um módulo puro não importa o knobs; 03/12, T28: eram 7)
+N_ETAPAS = 6
 FATIA_DE = {"ANDAR": 0, "PEGAR": 1, "CARREGAR": 1, "BOTAR": 2}  # ANDAR, B, C (PD-14)
 
 
@@ -174,7 +174,7 @@ class Curriculo:
                 self.taxa[e] = self.fech_acum[e] / n
                 self.z[e] = min(1.0, max(0.0, self.z[e] - self.k.zona_ganho * (self.taxa[e] - self.k.zona_t_alvo)))
                 self.vis_acum[e] = self.fech_acum[e] = 0
-        for e in (*range(1, 4), *range(5, 7)):  # P1..P3 e B2..B3: o P0 e o B1 abrem a cadeia
+        for e in (1, 2, 3, N_ETAPAS - 1):  # P1..P3 e B3: o P0 e o B1 abrem a cadeia
             self.z[e] = max(self.z[e], self.z[e - 1] - self.k.zona_folga_cadeia)
         # 27/11, T19: a linha de terreno de cada coluna do ANDAR sobe com a taxa de travessia acima de `zona_t_alvo` e desce abaixo
         for c, n in enumerate(self.vis_ter):
@@ -438,9 +438,10 @@ class Curriculo:
         self.trav_ter = list(ter.get("travessias", [0] * n))
         if len(self.z) != N_ETAPAS:
             # 23/11, T14: o estado da zona de 9 etapas guarda só o P0, P1 e P2 (os mesmos índices); as etapas novas recomeçam
-            # largas, sem visitas, e a taxa volta a −1 (sem medida)
-            n = 3
-            self.z = self.z[:n] + [1.0] * (N_ETAPAS - n)
-            self.vis_acum = self.vis_acum[:n] + [0] * (N_ETAPAS - n)
-            self.fech_acum = self.fech_acum[:n] + [0] * (N_ETAPAS - n)
+            # largas, sem visitas, e a taxa volta a −1 (sem medida). 03/12, T28: o estado de 7 etapas guarda o P0..P3 (0..3) e o
+            # B3 (índice 6 → 5); o B1 (pousar e soltar) recomeça largo, porque a etapa mudou de medida
+            ix = [0, 1, 2, 3, None, 6] if len(self.z) == 7 else [0, 1, 2] + [None] * (N_ETAPAS - 3)
+            self.z = [1.0 if i is None else self.z[i] for i in ix]
+            self.vis_acum = [0 if i is None else self.vis_acum[i] for i in ix]
+            self.fech_acum = [0 if i is None else self.fech_acum[i] for i in ix]
             self.taxa = [-1.0] * N_ETAPAS

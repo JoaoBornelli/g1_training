@@ -16,7 +16,7 @@ from g1_v3.knobs import ATIVO
 A = ATIVO.alvos
 # k próprio do núcleo: os campos de `ATIVO.comando` (inclui `incl_max_terreno_graus`, G1)
 K = types.SimpleNamespace(**dataclasses.asdict(ATIVO.comando))
-P0, P1, P2, P3, B1, B2, B3 = range(7)
+P0, P1, P2, P3, B1, B3 = range(6)
 CARREGAR_TERRENO = 3  # id de célula falso: ("CARREGAR", "terreno")
 
 
@@ -198,10 +198,10 @@ class B3DaCaixaPerdidaPelaPelve(unittest.TestCase):
                 mock.patch.object(recompensas, "incl_lim", return_value=torch.tensor([30.0])), \
                 mock.patch.object(recompensas, "portoes_do_alvo", return_value=ok_todos):
             obj._alvos(m, 0.02)
-        dpelve = botar.call_args.args[7]  # posição de `dpelve` em `ok_agora_botar`
+        dpelve = botar.call_args.args[6]  # posição de `dpelve` em `ok_agora_botar`
         self.assertAlmostEqual(float(dpelve[0]), 0.111, places=6)
         # 13/11, A9: o `dpalmas` da medida chega ao fecho do B3 (a caixa perdida usa o mesmo núcleo)
-        self.assertAlmostEqual(float(botar.call_args.args[9][0]), 0.07, places=6)
+        self.assertAlmostEqual(float(botar.call_args.args[8][0]), 0.07, places=6)
 
 
 if __name__ == "__main__":

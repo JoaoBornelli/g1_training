@@ -52,28 +52,28 @@ class ObservacoesTest(unittest.TestCase):
         return types.SimpleNamespace(v3_alvo_idx=torch.tensor(idx, dtype=torch.long), v3_pega_fechada=flag(pega),
                                      v3_bota_fechada=flag(bota), v3_perdeu=flag(perdeu))
 
-    def test_alvo_macro_tem_11_posicoes_e_cada_caso_da_prioridade(self):
-        # 23/11, T14: 7 etapas + pega fechada + bota fechada + perda + nenhum = 11 canais (eram 13)
+    def test_alvo_macro_tem_10_posicoes_e_cada_caso_da_prioridade(self):
+        # 03/12, T28: 6 etapas (o B2 saiu) + pega fechada + bota fechada + perda + nenhum = 10 canais (eram 11)
         p3, b3 = ALVOS.index("P3"), ALVOS.index("B3")
-        self.assertEqual(observacoes.N_ALVO_MACRO, 11)
+        self.assertEqual(observacoes.N_ALVO_MACRO, 10)
         casos = [  # (env, posição acesa)
             (self._env_macro([0, p3, b3]), [0, p3, b3]),  # o índice, sem fecho nem perda
-            (self._env_macro([-1]), [10]),  # nenhum
-            (self._env_macro([p3], pega=True), [7]),  # pega fechada, com o índice no P3
+            (self._env_macro([-1]), [9]),  # nenhum
+            (self._env_macro([p3], pega=True), [6]),  # pega fechada, com o índice no P3
             (self._env_macro([ALVOS.index("P2")], pega=True), [ALVOS.index("P2")]),  # pega fechada fora do P3: o índice
-            (self._env_macro([-1], bota=True), [8]),  # bota fechada (o índice cai no fecho: −1)
-            (self._env_macro([p3], pega=True, bota=True), [8]),  # bota fechada vence pega fechada
-            (self._env_macro([-1, p3], bota=True, perdeu=True), [9, 9]),  # a perda vence tudo
+            (self._env_macro([-1], bota=True), [7]),  # bota fechada (o índice cai no fecho: −1)
+            (self._env_macro([p3], pega=True, bota=True), [7]),  # bota fechada vence pega fechada
+            (self._env_macro([-1, p3], bota=True, perdeu=True), [8, 8]),  # a perda vence tudo
         ]
         for env, acesas in casos:
             out = observacoes.alvo_macro(env)
-            self.assertEqual(out.shape, (len(acesas), 11))
+            self.assertEqual(out.shape, (len(acesas), 10))
             self.assertEqual(out.sum(-1).tolist(), [1.0] * len(acesas))
             self.assertEqual(out.argmax(-1).tolist(), acesas)
 
     def test_privilegiados_tem_4_colunas_na_ordem_do_termo(self):
         # 20/11, T13: o canal 3 é o z da etapa corrente (era o log1p do σ); fora de etapa (índice −1) vale 0
-        z = [0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3]
+        z = [0.9, 0.8, 0.7, 0.6, 0.5, 0.4]
         env = types.SimpleNamespace(
             v3_fase_marcha=torch.tensor([0.0, 0.25]), v3_marcha_on=torch.tensor([False, True]),
             v3_h=torch.tensor([1.0, 0.4]), v3_phi_melhor=torch.tensor([0.5, 0.2]), v3_phi=torch.tensor([-1.0, 0.7]),
@@ -169,7 +169,7 @@ class ObservacoesTest(unittest.TestCase):
         ref = Referencias(str(caminho(ATIVO.contrato.referencias)), CPU)
         indice = torch.tensor([-1, -1], dtype=torch.long)
         out = observacoes.referencia_do_alvo(indice, torch.tensor([0.3, 0.3]),
-                                             torch.tensor([0.10, 0.10]), ref, ATIVO.alvos)
+                                             torch.tensor([0.10, 0.10]), ref, ATIVO.alvos, torch.zeros(2))
         self.assertEqual(out.shape, (2, 8))
         self.assertFalse(bool(torch.isnan(out).any()))
         self.assertEqual(float(out.abs().max()), 0.0)
@@ -177,10 +177,16 @@ class ObservacoesTest(unittest.TestCase):
     def test_referencia_no_b1_usa_o_topo_de_destino(self):
         # F9 S4: a referência do crítico é a do Φ (`recompensas.ref_do_alvo`); no B1 a pelve sai do topo de destino
         ref = Referencias(str(caminho(ATIVO.contrato.referencias)), CPU)
+        # 03/12, T28: a referência mede o apoio da caixa (o `s` que afasta as palmas no B1): sem apoio, s = 0
         env = types.SimpleNamespace(v3_alvo_idx=torch.tensor([ALVOS.index("B1")]), v3_topo=torch.tensor([0.30]),
-                                    v3_topo_destino=torch.tensor([0.55]), v3_meia=torch.tensor([0.10]), v3_ref=ref)
-        do_destino = observacoes.referencia_do_alvo(env.v3_alvo_idx, env.v3_topo_destino, env.v3_meia, ref, ATIVO.alvos)
-        do_topo = observacoes.referencia_do_alvo(env.v3_alvo_idx, env.v3_topo, env.v3_meia, ref, ATIVO.alvos)
+                                    v3_topo_destino=torch.tensor([0.55]), v3_meia=torch.tensor([0.10]), v3_ref=ref,
+                                    v3_massa=torch.ones(1),
+                                    scene={"apoio_caixa": types.SimpleNamespace(data=types.SimpleNamespace(force=torch.zeros(1, 1, 3)))},
+                                    sim=types.SimpleNamespace(mj_model=types.SimpleNamespace(
+                                        opt=types.SimpleNamespace(gravity=(0.0, 0.0, -9.81)))))
+        s0 = torch.zeros(1)
+        do_destino = observacoes.referencia_do_alvo(env.v3_alvo_idx, env.v3_topo_destino, env.v3_meia, ref, ATIVO.alvos, s0)
+        do_topo = observacoes.referencia_do_alvo(env.v3_alvo_idx, env.v3_topo, env.v3_meia, ref, ATIVO.alvos, s0)
         self.assertFalse(torch.allclose(do_destino, do_topo))  # o teste discrimina os dois topos
         self.assertTrue(torch.allclose(observacoes.referencia(env), do_destino))
 
@@ -191,7 +197,7 @@ class ObservacoesTest(unittest.TestCase):
         for nome, pelve in (("P3", ref.pelve_com_caixa(a)), ("B3", torch.tensor([ref.pelve_de_pe], dtype=torch.float64))):
             with self.subTest(alvo=nome):
                 out = observacoes.referencia_do_alvo(torch.tensor([ALVOS.index(nome)]), torch.tensor([0.3]), a, ref,
-                                                     ATIVO.alvos)
+                                                     ATIVO.alvos, torch.zeros(1, dtype=torch.float64))
                 self.assertAlmostEqual(float(out[0, 6]), float(pelve[0]), places=6)
                 self.assertEqual(float(out[0, 7]), 0.0)
 

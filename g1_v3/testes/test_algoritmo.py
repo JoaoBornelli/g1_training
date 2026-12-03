@@ -142,7 +142,7 @@ class TestFixaNormalizador(unittest.TestCase):
 
 
 
-N_FATIA = 11  # o `alvo_macro` da M7 (23/11, T14: 11 canais)
+N_FATIA = 10  # o `alvo_macro` da M7 (03/12, T28: 10 canais)
 D_OBS = N_FATIA + 4 + 6  # a fatia, quatro colunas de enchimento e o one-hot da tarefa nas 6 últimas
 
 

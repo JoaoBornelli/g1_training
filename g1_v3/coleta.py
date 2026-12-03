@@ -84,7 +84,7 @@ with torch.inference_mode():
     for _ in range(args.passos):
         # estado ANTES da ação
         m, d = cadeia._mede(), robo.data
-        phi, conq = recompensas._phi_env(u, u.v3_alvo_idx, u.v3_sigma)  # o mesmo Φ do progresso, no alvo corrente
+        phi, conq, _ = recompensas._phi_env(u, u.v3_alvo_idx, u.v3_sigma)  # o mesmo Φ do progresso, no alvo corrente
         faces = u.scene["caixa_faces"].data
         R_cx = alvos.frame_da_caixa(u.scene["box"].data.root_link_quat_w, d.heading_w)
         f_esq, f_dir = recompensas.forcas_por_face(faces.normal, faces.force, faces.found > 0, R_cx)

@@ -11,7 +11,7 @@ import unittest
 import torch
 
 from g1_v3 import metricas
-from g1_v3.alvos import B1, B2
+from g1_v3.alvos import B1, B3
 
 
 class MetricasFTest(unittest.TestCase):
@@ -28,12 +28,12 @@ class MetricasFTest(unittest.TestCase):
         desl.reset(torch.arange(4))
         self.assertNotIn("Episodio/deslocamento_depois_do_apoio", env.extras["log"])
 
-    def test_deslocamento_depois_do_apoio_no_b2_com_caixa_2cm(self):
-        # M4 no B2 com a caixa 2 cm do ponto: só o env 1 tem evento (flag 0/1); o log do reset é 0,02 (M5)
+    def test_deslocamento_depois_do_apoio_no_b3_com_caixa_2cm(self):
+        # M4 no B3 (03/12, T28: o B2 saiu) com a caixa 2 cm do ponto: só o env 1 tem evento (flag 0/1); o log do reset é 0,02 (M5)
         box = types.SimpleNamespace(data=types.SimpleNamespace(root_link_pos_w=torch.tensor(
             [[0.0, 0.0, 0.5], [0.02, 0.0, 0.5], [0.0, 0.0, 0.5], [0.0, 0.0, 0.5]])))
         env = types.SimpleNamespace(num_envs=4, device="cpu", scene={"box": box}, extras={"log": {}},
-                                    v3_alvo_idx=torch.tensor([B1, B2, B1, B1]), v3_ponto_apoio=torch.zeros(4, 3),
+                                    v3_alvo_idx=torch.tensor([B1, B3, B1, B1]), v3_ponto_apoio=torch.zeros(4, 3),
                                     v3_perdeu=torch.zeros(4, dtype=torch.bool))
         desl = metricas.deslocamento_depois_do_apoio(None, env)
         self.assertTrue(torch.equal(desl(env), torch.tensor([0.0, 1.0, 0.0, 0.0])))

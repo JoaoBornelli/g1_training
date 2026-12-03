@@ -220,8 +220,9 @@ def _caixa_alvo(indice, caixa_pega, soltura, a, ref) -> np.ndarray:
     return out[0].numpy()
 
 
-def _palmas(indice, caixa, a) -> np.ndarray:
-    return caixa + A.palmas_alvo_caixa(torch.tensor([indice]), _t(a), ATIVO.alvos)[0].numpy()
+def _palmas(indice, caixa, a, s=0.0) -> np.ndarray:
+    """Palmas-alvo no mundo; `s` é o apoio da caixa na laje (só o B1 o lê, 03/12, T28)."""
+    return caixa + A.palmas_alvo_caixa(torch.tensor([indice]), _t(a), ATIVO.alvos, _t(s))[0].numpy()
 
 
 def _pose_de_pe(ref) -> np.ndarray:
@@ -249,7 +250,7 @@ def _roteiro(inicio: np.ndarray, trechos) -> dict:
 
 
 def trajetoria_pegar() -> dict:
-    """Roteiro do PEGAR a 50 Hz (laje 0,30 m, a 0,10). Dict: t, dt, indice (0..6 em ALVOS), trecho,
+    """Roteiro do PEGAR a 50 Hz (laje 0,30 m, a 0,10). Dict: t, dt, indice (0..5 em ALVOS), trecho,
     palmas (N,2,3), caixa (N,3), pelve, tronco. Trechos: P0 1,0 s; P1 0,5 s; P2 1 passo; P3 1,5 s + `tempo_p3` (23/11, T14:
     o P3 ergue a caixa e a leva ao ponto de transporte)."""
     ref, a = _ref(), A_CAIXA
@@ -282,15 +283,14 @@ def trajetoria_botar() -> dict:
     soltura = np.array([centro_b[0, 0].item(), centro_b[0, 1].item(), TOPO_BOTAR + a])
     alto = soltura + np.array([0.0, 0.0, 0.15])  # 15 cm acima da soltura: a descida final é o pouso devagar (S §9.1)
     p1_alto, p1_b1 = _palmas(A.P1, alto, a), _palmas(A.P1, soltura, a)
-    b2, pe = _palmas(A.B2, soltura, a), _pose_de_pe(ref)
+    b1_solto, pe = _palmas(A.B1, soltura, a, 1.0), _pose_de_pe(ref)  # 03/12, T28: o B1 termina com a laje no peso (s = 1) e as palmas afastadas
     # o BOTAR começa no fim do P3 da pega: pose de pé com caixa (tronco 0), e não a pose da pega (tronco 51°)
     inicio = _estado(_palmas(A.P1, caixa3, a), caixa3, float(ref.pelve_com_caixa(_t(a))[0]), 0.0)
-    return _roteiro(inicio, [  # 23/11, T14: o B1 leva ao destino e apoia num trecho só
+    return _roteiro(inicio, [  # 03/12, T28: o B1 pousa e solta num trecho só (levar, apoiar e afastar as palmas)
         ("ate_B1", 1.0, A.B1, _estado(p1_alto, alto, pelve, tronco)),
         ("B1_pouso", 2.0, A.B1, _estado(p1_b1, soltura, pelve, tronco)),
-        ("B1_espera", k.tempo_b1, A.B1, _estado(p1_b1, soltura, pelve, tronco)),
-        ("B2", 0.5, A.B2, _estado(b2, soltura, pelve, tronco)),
-        ("B2_espera", k.tempo_b2, A.B2, _estado(b2, soltura, pelve, tronco)),
+        ("B1_solta", 0.5, A.B1, _estado(b1_solto, soltura, pelve, tronco)),
+        ("B1_espera", k.tempo_b1, A.B1, _estado(b1_solto, soltura, pelve, tronco)),
         ("B3", 1.0, A.B3, _estado(pe, soltura, ref.pelve_de_pe, 0.0)),
         ("B3_espera", k.tempo_b3, A.B3, _estado(pe, soltura, ref.pelve_de_pe, 0.0)),
     ])

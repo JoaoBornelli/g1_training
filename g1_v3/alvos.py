@@ -3,7 +3,7 @@
 Spec: S §8 (alvos macro), §8.2 (tolerâncias); I §4.2 (detector de fim); PD-29 (frame da caixa),
 PD-36 (troca de tarefa), PD-47 (laje de destino). Plano §6.3. Módulo puro (§1.5): não importa o knobs,
 recebe as seções como argumento `k`. Convenções: quaternion wxyz; `indice` long (E,) na ordem de
-ALVOS, −1 = nenhum; tempos (7,) na mesma ordem.
+ALVOS, −1 = nenhum; tempos (6,) na mesma ordem.
 """
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ import numpy as np
 import torch
 
 # Ordem de ALVOS do knobs.py, copiada aqui: este módulo não importa o knobs (§1.5).
-P0, P1, P2, P3, B1, B2, B3 = range(7)
+P0, P1, P2, P3, B1, B3 = range(6)
 # Tolerância numérica do relógio em float: 25 passos de 0,02 s somam 0,4999… e não podem perder o aviso.
 # Não é número de treino (§1.5), só a folga de ponto flutuante.
 _EPS = 1e-9
@@ -139,21 +139,22 @@ def inclinacao_da_caixa(quat_caixa_w, cima_b):
     return torch.acos(cos.clamp(-1.0, 1.0))
 
 
-def palmas_alvo_caixa(indice, a, k):
+def palmas_alvo_caixa(indice, a, k, s):
     """Palmas-alvo (E,2,3) no frame da caixa (S §8.2). Palma 0 = +y (esquerda), palma 1 = −y.
 
-    P0: x = −(a + p0_frente); P1 e P2: x = 0. y = ±(a + palma_face + folga): folga_p1 no P0 e no P1 (ao lado da face,
-    sem tocar), 0 no P2 (a almofada encostada; 18/11, T11a: o P1 e o P2 tinham o mesmo ponto) e b2_afasta no B2.
-    ⚠ Alvos sem uso (P3, B1, B3) devolvem 0, nunca NaN (§6.6): o termo os zera pela máscara.
+    P0: x = −(a + p0_frente); P1, P2 e B1: x = 0. y = ±(a + palma_face + folga): folga_p1 no P0 e no P1 (ao lado da face,
+    sem tocar), 0 no P2 (a almofada encostada; 18/11, T11a: o P1 e o P2 tinham o mesmo ponto) e s·afasta_b1 no B1 (03/12, T28:
+    as palmas se afastam à medida que a laje assume o peso). z = palma_z_frac·a nos quatro: a pega acima do centro de massa.
+    `s` (E,) em [0, 1] é o apoio da caixa na laje, min(apoio/(apoio_b1_mg·peso), 1).
+    ⚠ Alvos sem uso (P3, B3) devolvem 0, nunca NaN (§6.6): o termo os zera pela máscara.
     """
-    usa = (indice == P0) | (indice == P1) | (indice == P2) | (indice == B2)
-    zero = torch.zeros_like(a)
-    x = torch.where(indice == P0, -(a + k.p0_frente), zero)
-    y = a + k.palma_face + ((indice == P0) | (indice == P1)).to(a) * k.folga_p1 + (indice == B2).to(a) * k.b2_afasta
+    usa = (indice == P0) | (indice == P1) | (indice == P2) | (indice == B1)
+    x = torch.where(indice == P0, -(a + k.p0_frente), torch.zeros_like(a))
+    y = a + k.palma_face + ((indice == P0) | (indice == P1)).to(a) * k.folga_p1 + (indice == B1).to(a) * s * k.afasta_b1
     lado = a.new_tensor([1.0, -1.0])
     x2 = x.unsqueeze(1).expand(-1, 2)
     y2 = y.unsqueeze(1) * lado
-    z2 = zero.unsqueeze(1).expand(-1, 2)
+    z2 = (k.palma_z_frac * a).unsqueeze(1).expand(-1, 2)
     out = torch.stack([x2, y2, z2], -1)
     return torch.where(usa.view(-1, 1, 1), out, torch.zeros_like(out))
 

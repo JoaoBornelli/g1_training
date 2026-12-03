@@ -7,7 +7,7 @@ passo, o vivo, a altura do pé, o escorregão, as taxas e a energia, os limites 
 altura da base, as seis cercas (sola, giro, tronco, CoM, torque, pelve, recuo) e o contato fora dos pés.
 Fase E (E4): o progresso (Φ do alvo corrente), a qualidade do rastreio no CARREGAR, o contato com a laje, o
 freio, a perda da caixa, e o contato com a caixa fora da janela da pega. A sacudida e o aperto são da fase H (H2):
-custos, sem `paga`, com o fator d/5 do degrau da tarefa no próprio termo.
+custos, sem `paga`; o aperto leva o fator d/5 do degrau da tarefa no próprio termo, e a sacudida (03/12, T28) vale cheia em todo degrau.
 ⚠ Todo termo recebe `tarefas` e vale zero fora delas com `torch.where` (§6.6). Nunca multiplicar pela
 máscara: NaN × 0 = NaN, e o NaN de um env fora da tarefa chega à recompensa e ao ator.
 ⚠ Os termos que pagam positivo (`vivo`, `altura_pe`, `passo`, rastreios, `postura_bracos`) zeram depois da caixa perdida
@@ -52,11 +52,11 @@ def _ix(*nomes):
 
 
 _P3, _B1, _B3 = ALVOS.index("P3"), ALVOS.index("B1"), ALVOS.index("B3")  # 23/11, T14: P3 = erguer e levar; B1 = levar e apoiar
-_P0_P2, _B2_B3 = _ix("P0", "P1", "P2"), _ix("B2", "B3")  # E4: portão do deslocamento (pega e apoio)
-_INCL, _MAOS = _ix("P2", "P3", "B1", "B2"), _ix("P3", "B1")  # 13/11, A1/A6: incl; mãos
-_POUSO, _P3_B2 = _ix("B1"), _ix("P3", "B1", "B2")  # E4: pouso; 13/11, A7: caixa no CoM
-_PALMA_ALVO, _CAIXA_ALVO = _ix("P0", "P1", "P2", "B2"), _ix("P3", "B1")  # E4: distância por grupo
-_B1_B2, _JANELA_PEGA = _ix("B1", "B2"), _ix("P1", "P2", "P3", "B1", "B2")  # E4: topo; 13/11, A2: janela (P1 = palma encostada)
+_P0_P2 = _ix("P0", "P1", "P2")  # E4: portão do deslocamento na pega (o do apoio é do B3)
+_INCL, _MAOS = _ix("P2", "P3", "B1"), _ix("P3")  # 13/11, A1/A6: incl; mãos (03/12, T28: o B1 termina com as palmas abertas)
+_POUSO, _P3_B1 = _ix("B1"), _ix("P3", "B1")  # E4: pouso; 13/11, A7: caixa no CoM
+_PALMA_ALVO, _CAIXA_ALVO = _ix("P0", "P1", "P2"), _ix("P3", "B1")  # E4: distância por grupo
+_JANELA_PEGA = _ix("P1", "P2", "P3", "B1")  # 13/11, A2: janela da pega (P1 = palma encostada)
 _PARES = torch.tensor([[JUNTAS.index(a), JUNTAS.index(b)] for a, b in R.pares_torque],
                       dtype=torch.long)  # PD-45: (waist_pitch, waist_roll) e os dois pares do tornozelo
 
@@ -236,38 +236,38 @@ def _em(indice, grupo):
     return torch.isin(indice, torch.tensor(grupo, device=indice.device))
 
 
-def distancia_do_alvo(indice, palmas_c, caixa_w, caixa_alvo_w, dpelve, dtronco_graus, dpalmas_b4, deficit_apoio, excesso_v,
+def distancia_do_alvo(indice, palmas_c, caixa_w, caixa_alvo_w, dpelve, dtronco_graus, dpalmas_b4, deficit_apoio, v_caixa,
                       a, k) -> torch.Tensor:
-    """d do alvo corrente, na medida de §6.3 (E4). P0–P2 e B2: média das duas palmas no frame da caixa; P3 (11/11, §6.4;
+    """d do alvo corrente, na medida de §6.3 (E4). P0–P2: média das duas palmas no frame da caixa; P3 (11/11, §6.4;
     23/11, T14): hypot(‖caixa − alvo‖, Δpelve·tol_transporte_p3/tol_pelve_p3), a caixa e a pelve;
-    B1 (13/11, A3; 01/12, T24): hypot(‖caixa − alvo‖, escala_apoio_b1 · deficit_apoio, escala_v_b1 · excesso_v), o apoio
-    que falta e a velocidade da caixa acima de v_parada entram na distância;
+    B1 (03/12, T28), adimensional como o B3: hypot(‖caixa − alvo‖/raio_b1, deficit_apoio, ‖v_caixa‖/v_ref_b1, d_palma/afasta_b1),
+    a caixa no ponto, o apoio que falta, a velocidade da caixa e as palmas até o alvo que se afasta com o apoio;
     B3: √((Δpelve/tol)² + (Δtronco/tol)² + (dpalmas_b4/tol_palmas_b3)²) (adimensional; 13/11, A9: as mãos ao lado do
     tronco); −1: 0 (nunca NaN, §6.6).
 
     palmas_c (E,2,3) no frame da caixa (PD-29); dpelve e dtronco_graus (E,); dpalmas_b4 (E,): a maior das duas
     distâncias palma–`palmas_de_pe_b` no frame da base; deficit_apoio (E,) em [0, 1] = relu(1 − apoio/(apoio_b1_mg·peso));
-    excesso_v (E,) em m/s = relu(‖v_caixa‖ − v_parada), a velocidade linear da caixa no mundo. Só o B1 lê `deficit_apoio` e
-    `excesso_v`. Mesma conta de `parte0/item1_phi` quando `dpalmas_b4`, `deficit_apoio` e `excesso_v` valem 0.
+    v_caixa (E,) em m/s = ‖v‖ da caixa no mundo. Só o B1 lê `deficit_apoio` e `v_caixa`. O `s` do alvo das palmas é
+    1 − deficit_apoio. Mesma conta de `parte0/item1_phi` quando `dpalmas_b4`, `deficit_apoio` e `v_caixa` valem 0.
     """
-    d_palma = (palmas_c - alvos.palmas_alvo_caixa(indice, a, k)).norm(dim=-1).mean(-1)
+    d_palma = (palmas_c - alvos.palmas_alvo_caixa(indice, a, k, 1.0 - deficit_apoio)).norm(dim=-1).mean(-1)
     d_caixa = (caixa_w - caixa_alvo_w).norm(dim=-1)
     d_pose = torch.hypot(torch.hypot(dpelve / k.tol_pelve_b3, dtronco_graus / k.tol_tronco_b3_graus),
                          dpalmas_b4 / k.tol_palmas_b3)
     d_p3 = torch.hypot(d_caixa, dpelve * (k.tol_transporte_p3 / k.tol_pelve_p3))
-    d_b1 = torch.hypot(torch.hypot(d_caixa, k.escala_apoio_b1 * deficit_apoio), k.escala_v_b1 * excesso_v)
+    d_b1 = torch.hypot(torch.hypot(d_caixa / k.raio_b1, deficit_apoio), torch.hypot(v_caixa / k.v_ref_b1, d_palma / k.afasta_b1))
     d = torch.where(_em(indice, _PALMA_ALVO), d_palma,
                     torch.where(indice == _P3, d_p3, torch.where(indice == _B1, d_b1, d_pose)))
     return torch.where(indice >= 0, d, torch.zeros_like(d))
 
 
-def portoes_do_alvo(indice, desloc_pega, desloc_apoio, incl_graus, incl_lim_graus, maos, desvio_tronco_graus,
+def portoes_do_alvo(indice, desloc_pega, desloc_apoio, incl_graus, maos, desvio_tronco_graus,
                     desvio_recuo, desvio_com, dois_pes, a, k) -> dict:
     """Portões de Φ, cada um em [0, 1] (E4; §6.2 `Alvos`, PD-19, PD-35). 1 fora do intervalo em que o portão vale.
 
-    "desloc": P0–P2 pela caixa na pega, B2–B3 pelo ponto de apoio; "incl": P2, P3, B1 e B2 (13/11, A1/A6: o B2 exige a
-    caixa nivelada, §4.5), com `incl_lim_graus` do degrau;
-    "maos": P3 e B1 (13/11, A1: o Φ do P2 puxa a palma à face até o contato, sem exigir força), o valor `maos` (E,) em
+    "desloc": P0–P2 pela caixa na pega, B3 pelo ponto de apoio; "incl": P2, P3 e B1, o fator 1 − tanh(incl/escala_incl_graus)
+    (03/12, T28: 1 só em 0° e sem platô; o limite do degrau é do fecho, `incl_lim`, e o invariante passa 0 dentro dele);
+    "maos": P3 (13/11, A1: o Φ do P2 puxa a palma à face até o contato, sem exigir força; o B1 termina com as palmas abertas), o valor `maos` (E,) em
     [0, 1] de quem chama: a cadeia passa contatos/2 (PD-19; o invariante exige 1) e o `_phi_env` passa a firmeza da
     pega, tanh(min F / F_pega) (11/11; S §9.1: rampa por grandeza).
     "tronco": faixa do tronco, do lado de fora só, 1 no B3 (F9 P2); "recuo": fora
@@ -277,10 +277,10 @@ def portoes_do_alvo(indice, desloc_pega, desloc_apoio, incl_graus, incl_lim_grau
     """
     rampa, um = potencial.rampa, torch.ones_like(desloc_pega)
     desloc = torch.where(_em(indice, _P0_P2), rampa(desloc_pega, k.desloc_p0p2_frac * a, k.delta_p0p2_frac * a),
-                         torch.where(_em(indice, _B2_B3), rampa(desloc_apoio, k.desloc_b2b4, k.delta_b2b4), um))
+                         torch.where(indice == _B3, rampa(desloc_apoio, k.desloc_b2b4, k.delta_b2b4), um))
     return dict(
         desloc=desloc,
-        incl=torch.where(_em(indice, _INCL), rampa(incl_graus, incl_lim_graus, k.delta_incl_graus), um),
+        incl=torch.where(_em(indice, _INCL), 1.0 - torch.tanh(incl_graus / k.escala_incl_graus), um),
         maos=torch.where(_em(indice, _MAOS), maos, um),
         tronco=torch.where(indice == _B3, um, rampa(desvio_tronco_graus, k.faixa_tronco_graus, k.delta_tronco_graus)),
         recuo=torch.where(indice == _B3, um, rampa(desvio_recuo, k.faixa_recuo, k.delta_recuo)),
@@ -313,11 +313,12 @@ def n_pressa(h, ganho, dt, tau, recarga) -> torch.Tensor:
     return torch.clamp(h * math.exp(-dt / tau) + recarga * ganho, max=1.0)
 
 
-def n_qualidade(d_transporte, incl_graus, incl_lim_graus, contatos, k) -> torch.Tensor:
-    """Fator do rastreio no CARREGAR (E4, PD-37): nucleo(‖caixa − alvo_transporte‖; tol_transporte_p3) · rampa(incl) ·
-    (mãos em contato)/2. Entra em `aplica_qualidade`, só na parte positiva do rastreio."""
+def n_qualidade(d_transporte, incl_graus, contatos, k) -> torch.Tensor:
+    """Fator do rastreio no CARREGAR (E4, PD-37): nucleo(‖caixa − alvo_transporte‖; tol_transporte_p3) ·
+    (1 − tanh(incl/escala_incl_graus)) · (mãos em contato)/2 (03/12, T28: o fator de inclinação sem platô). Entra em
+    `aplica_qualidade`, só na parte positiva do rastreio."""
     return (potencial.nucleo(d_transporte, k.tol_transporte_p3)
-            * potencial.rampa(incl_graus, incl_lim_graus, k.delta_incl_graus) * contatos.float().sum(-1) / 2.0)
+            * (1.0 - torch.tanh(incl_graus / k.escala_incl_graus)) * contatos.float().sum(-1) / 2.0)
 
 
 def aplica_qualidade(r, q) -> torch.Tensor:
@@ -435,7 +436,7 @@ def _q_alvo(env, q):
 
 def _com_combinado(env):
     """CoM de robô + caixa presa (E,3). A caixa entra só quando está na mão (`v3_pegou` e não `v3_perdeu`) e o alvo
-    está entre P3 e B2 (13/11, A7: com o índice no B3 a caixa já está na laje; o CARREGAR fica com o índice no P3).
+    está entre P3 e B1 (13/11, A7: com o índice no B3 a caixa já está na laje; o CARREGAR fica com o índice no P3).
 
     ⚠ Robô: `subtree_com` e `body_subtreemass` da raiz (a pelve, com toda a subárvore do robô). Os campos do modelo
     têm forma (mundos, corpos): indexa a raiz pela coluna e expande para (E,), porque antes da DR de massa há 1 mundo.
@@ -445,7 +446,7 @@ def _com_combinado(env):
     raiz = robo.indexing.root_body_id
     com_robo = env.sim.data.subtree_com[:, raiz]  # (E,3), mundo
     m_robo = env.sim.model.body_subtreemass[:, raiz].expand(com_robo.shape[0])  # (E,)
-    na_mao = env.v3_pegou & ~env.v3_perdeu & _em(env.v3_alvo_idx, _P3_B2)
+    na_mao = env.v3_pegou & ~env.v3_perdeu & _em(env.v3_alvo_idx, _P3_B1)
     m_caixa = torch.where(na_mao, env.v3_massa, torch.zeros_like(env.v3_massa))
     m_tot = m_robo + m_caixa
     com = (m_robo.unsqueeze(-1) * com_robo + m_caixa.unsqueeze(-1) * env.scene["box"].data.root_com_pos_w)
@@ -463,7 +464,7 @@ def _cantos_mundo(pose, cantos):
 
 def por_degrau(env, ini, fim):
     """Valor do degrau da tarefa corrente, `balanceador.no_degrau` (§6.9; P1). Chamam: `incl_lim`, o pouso do `_phi_env`,
-    o fator do B2 no `progresso`, `contato_laje`, `sacudida`, `aperto` e `terminacoes.chegada` (esta, de outro módulo)."""
+    `contato_laje`, `aperto` e `terminacoes.chegada` (esta, de outro módulo)."""
     return balanceador.no_degrau(ini, fim, env.v3_degrau.float(), ATIVO.balanceador.degraus)
 
 
@@ -511,16 +512,19 @@ def alvo_da_caixa_w(env, indice):
 
 
 def _topo_do(env, indice):
-    """Topo da laje de referência: o de destino no B1 e no B2, o da pega nos outros (E,)."""
-    return torch.where(_em(indice, _B1_B2), env.v3_topo_destino, env.v3_topo)
+    """Topo da laje de referência: o de destino no B1, o da pega nos outros (E,)."""
+    return torch.where(indice == _B1, env.v3_topo_destino, env.v3_topo)
 
 
 def ref_do_alvo(env, indice):
     """(E,8) da referência do alvo `indice` (palmas, pelve, tronco; `observacoes.referencia_do_alvo`). Lazy.
-    Pública (F9 S4): a observação `referencia` do crítico chama esta, a mesma fonte da recompensa."""
+    Pública (F9 S4): a observação `referencia` do crítico chama esta, a mesma fonte da recompensa. 03/12, T28: o `s` do
+    alvo das palmas no B1 é o do `_phi_env` (apoio/peso, até 1)."""
     from g1_v3.observacoes import referencia_do_alvo
 
-    return referencia_do_alvo(indice, _topo_do(env, indice), env.v3_meia, env.v3_ref, K)
+    apoio_N = env.scene["apoio_caixa"].data.force[..., 2].abs().sum(-1)
+    s = (apoio_N / (K.apoio_b1_mg * env.v3_massa * float(-env.sim.mj_model.opt.gravity[2]))).clamp(max=1.0)
+    return referencia_do_alvo(indice, _topo_do(env, indice), env.v3_meia, env.v3_ref, K, s)
 
 
 def _recuo_ref(env, indice):
@@ -534,13 +538,15 @@ def _recuo_ref(env, indice):
 
 
 def _phi_env(env, indice, sigma):
-    """(Φ (E,), conquistas (E,3)) do alvo `indice` no estado corrente, pelos núcleos (E4; −1 → Φ 0). `indice` pode ser o
+    """(Φ (E,), conquistas (E,3), f_incl (E,)) do alvo `indice` no estado corrente, pelos núcleos (E4; −1 → Φ 0). `indice` pode ser o
     alvo velho no passo do avanço (D1), e `sigma` é o σ dele (S3, 29/10): posições e referências saem do próprio índice.
     18/11, T10: conquistas = [palmas nas faces, pega firme, peso pago], cada uma em [0, 1] e sem máscara de etapa (o
     `progresso` decide onde somam; T11b: no P2 ele multiplica a pega firme pelo contato das almofadas). A pega firme saiu dos
     portões do Φ: lá ela zerava o Φ inteiro com uma palma fora da caixa. 23/11, T14: o peso nas mãos é c = clamp(1 − apoio/peso,
     0, 1): 0 com a caixa toda na laje, 1 com a laje sem carga (o molde do `unload` do g1_limpo). 24/11: o peso pago é
-    c · pega firme (o `unload` multiplicava a descarga pela preensão): a caixa escorada no tronco tem c = 1 e pega 0."""
+    c · pega firme (o `unload` multiplicava a descarga pela preensão): a caixa escorada no tronco tem c = 1 e pega 0.
+    03/12, T28: `f_incl` é o fator de inclinação do portão `incl` (1 fora do grupo `_INCL`): o Φ já o leva pelo portão, e o
+    `progresso` o aplica à soma das conquistas. No B1 o c0 mede as palmas até o alvo do B1, que se afasta com o apoio."""
     robo, caixa = env.scene["robot"], env.scene["box"]
     a, ref = env.v3_meia, env.v3_ref
     caixa_w, quat = caixa.data.root_link_pos_w, caixa.data.root_link_quat_w
@@ -559,9 +565,9 @@ def _phi_env(env, indice, sigma):
     apoio_N = env.scene["apoio_caixa"].data.force[..., 2].abs().sum(-1)
     peso_N = env.v3_massa * float(-env.sim.mj_model.opt.gravity[2])
     deficit = torch.relu(1.0 - apoio_N / (K.apoio_b1_mg * peso_N))
-    excesso = torch.relu(caixa.data.root_link_lin_vel_w.norm(dim=-1) - K.v_parada)  # 01/12, T24: o mesmo de `_dist`
     d = distancia_do_alvo(indice, palmas_c, caixa_w, alvo_da_caixa_w(env, indice), dpelve,
-                          incl_torso(env) - torch.rad2deg(ref_do[:, 7]), dpalmas, deficit, excesso, a, K)
+                          incl_torso(env) - torch.rad2deg(ref_do[:, 7]), dpalmas, deficit,
+                          caixa.data.root_link_lin_vel_w.norm(dim=-1), a, K)  # 03/12, T28: ‖v‖ da caixa, o mesmo de `_dist`
     # fator de pouso: B1, com o fundo da caixa sobre a laje de destino (D3 da Parte 0)
     fundo = caixa_w[:, 2] - a - (env.scene.env_origins[:, 2] + env.v3_topo_destino)
     pouso = potencial.fator_pouso(caixa.data.root_link_lin_vel_w[:, 2], fundo, por_degrau(env, *R.sigma_pouso),
@@ -575,16 +581,18 @@ def _phi_env(env, indice, sigma):
     f_pega = R.margem_pega * env.v3_massa * float(-env.sim.mj_model.opt.gravity[2]) / (2.0 * ATIVO.dr.atrito_pad[0])
     maos = torch.tanh(potencial.custo_aperto(
         *forcas_por_face(faces.normal, faces.force, faces.found > 0, R_caixa), f_pega))
-    d_faces = (palmas_c - alvos.palmas_alvo_caixa(torch.full_like(indice, alvos.P2), a, K)).norm(dim=-1).mean(-1)
+    # c0: as palmas nas faces (o alvo do P2); no B1, até o alvo do B1 com o `s` do passo (se afasta com o apoio)
+    alvo_faces = torch.where(indice == _B1, alvos.B1, alvos.P2)
+    d_faces = (palmas_c - alvos.palmas_alvo_caixa(alvo_faces, a, K, 1.0 - deficit)).norm(dim=-1).mean(-1)
     peso_nas_maos = torch.clamp(1.0 - apoio_N / peso_N, 0.0, 1.0)
     # 24/11, T14: o peso pago é c · pega firme: a caixa escorada no tronco dá c = 1 mas não dá pega
     conquistas = torch.stack([1 - torch.tanh(d_faces / (K.largura_tanh * R.sigma_palmas)), maos, peso_nas_maos * maos], dim=-1)
     portoes = portoes_do_alvo(
         indice, (xy - env.v3_caixa_pega_w[:, :2]).norm(dim=-1), desloc_apoio,
-        torch.rad2deg(alvos.inclinacao_da_caixa(quat, env.v3_cima_caixa_b)), incl_lim(env), torch.ones_like(maos),
+        torch.rad2deg(alvos.inclinacao_da_caixa(quat, env.v3_cima_caixa_b)), torch.ones_like(maos),
         torch.relu(incl_torso(env) - torch.rad2deg(ref_do[:, 7])), (rec - _recuo_ref(env, indice)).abs(),
         torch.relu(K.faixa_com - margem_com(com, cantos)), dois, a, K)
-    return phi_do_alvo(indice, d, sigma, fator, portoes), conquistas
+    return phi_do_alvo(indice, d, sigma, fator, portoes), conquistas, portoes["incl"]
 
 
 def _qualidade(env):
@@ -602,7 +610,7 @@ def _qualidade(env):
     d = (caixa.data.root_link_pos_w - alvo).norm(dim=-1)
     incl = torch.rad2deg(alvos.inclinacao_da_caixa(caixa.data.root_link_quat_w, env.v3_cima_caixa_b))
     # 20/11, T13: a qualidade lê o `tol_transporte_p3` efetivo da zona (`env.v3_alvos`): "a caixa no lugar de transporte" é uma medida só
-    return n_qualidade(d, incl, incl_lim(env), _contato_palmas(env), env.v3_alvos), d
+    return n_qualidade(d, incl, _contato_palmas(env), env.v3_alvos), d
 
 
 def _rastreio_com_qualidade(env, linear):
@@ -839,7 +847,7 @@ def cerca_recuo(env, tarefas):
 
 def contato_fora(env, tarefas):
     """Contatos do robô com o chão fora dos pés (> 1 N), corpos em autocolisão (S §9.2), pés que tropeçam (T26) e, fora da janela da pega
-    (P1 a B2 e o CARREGAR), contatos do robô com a caixa (E4). Todas as tarefas."""
+    (P1 a B1 e o CARREGAR), contatos do robô com a caixa (E4). Todas as tarefas."""
     forca = env.scene["nao_pes_chao"].data.force.norm(dim=-1)  # (E,1)
     colisoes = (env.scene["auto_colisao"].data.found > 0).sum(-1)
     base = n_contato_fora(forca, colisoes, R.contato_fora_N, env.scene["pes_chao"].data.force, R.tropeco_razao)  # (E,2,3) no mundo
@@ -852,18 +860,20 @@ def progresso(env, tarefas):
     """Renda por segundo: `renda_etapa`·etapa·h + `renda_phi`·Φ pago + `renda_conquista`·conquistas (18/11, T10: palmas
     nas faces e pega firme; T11b: no P2 a pega firme entra vezes a fração das almofadas na caixa, a régua do fecho do P2:
     o aperto só com o punho não paga; 23/11, T14: o peso nas mãos). A etapa sobe com a cadeia. Índices de alvo: P0..P3 =
-    0..3, B1..B3 = 4..6, −1 = sem alvo.
+    0..3, B1 = 4 (pousar e soltar), B3 = 5, −1 = sem alvo. 03/12, T28: a soma das conquistas leva o fator de inclinação
+    (`f_incl`, 1 − tanh(incl/escala_incl_graus)) e o CARREGAR usa o sinal do passo no h.
 
     | condição (nesta precedência)                              | etapa | Φ pago    |
     | `v3_perdeu`                                               | 0     | 0         |
     | `~v3_pega_fechada` e tarefa ≠ PEGAR (sem a caixa na mão)  | 0     | 0         |
-    | `v3_bota_fechada` (ANDAR final)                           | 7     | 0         |
+    | `v3_bota_fechada` (ANDAR final)                           | 6     | 0         |
     | `v3_pega_fechada` e alvo < B1 (CARREGAR, fecho do P3)     | 4     | 0         |
     | alvo ≥ 0                                                  | alvo  | Φ do alvo; no P3, Φ · c · q |
     | resto                                                     | 0     | 0         |
 
     Conquistas (máscara `mantem`: sem a caixa perdida e sem a bota fechada): P2 palmas + pega × almofadas; P3 e depois do
-    fecho do P3 (PEGAR e CARREGAR) palmas + pega + peso `c · q` (q = pega firme); B1 palmas + pega; B2, B3 e o resto, nenhuma. Sequência por
+    fecho do P3 (PEGAR e CARREGAR) palmas + pega + peso `c · q` (q = pega firme); B1 palmas (até o alvo que se afasta com o
+    apoio) + o peso pago `c · q` no lugar da pega (o aperto só paga com a caixa no ar); B3 e o resto, nenhuma. Sequência por
     produto (molde do g1_limpo): no P3 o Φ só paga com o peso nas mãos presas, Φ · c · q, e o `c · q` paga 2·c·q/s. A recarga do h e o melhor Φ também leem Φ · c · q no P3.
 
     Por quê: a etapa 4 só vale com a pega feita (`v3_pega_fechada`). A tarefa CARREGAR sozinha não prova a pega: o aviso do
@@ -873,19 +883,19 @@ def progresso(env, tarefas):
     = Φ do alvo corrente (−1 sem alvo), que as métricas `phi_<alvo>` leem.
 
     13/11, M5: o h (`v3_h`) só multiplica a etapa. P0 a B3 com Φ pago: `n_pressa` (cai com τ, recarrega com o ganho do Φ
-    sobre `v3_phi_melhor`). CARREGAR: média móvel (τ) de um sinal em [0, 1], o rastreio dos canais comandados (ou o deslize
-    parado, `(1 + r_lin)(1 + r_ang)`) vezes a qualidade larga da caixa. Depois do fecho do P3 (fora do CARREGAR) e do B3,
+    sobre `v3_phi_melhor`). CARREGAR (03/12, T28): o sinal do passo, em [0, 1], sem média móvel: o rastreio dos canais
+    comandados (ou o deslize parado, `(1 + r_lin)(1 + r_ang)`) vezes a qualidade larga da caixa. Depois do fecho do P3 (fora do CARREGAR) e do B3,
     h = 1: o robô não muda a duração desses trechos. Os buffers recomeçam em `comando.py` (reset, troca de alvo, abertura de
     trecho, perda). Lê o que os comandos gravaram no passo anterior."""
     idx = env.v3_alvo_idx
-    phi_alvo, conquistas = _phi_env(env, idx, env.v3_sigma)  # Φ: 0 onde idx < 0
+    phi_alvo, conquistas, f_incl = _phi_env(env, idx, env.v3_sigma)  # Φ: 0 onde idx < 0
     pega_fechada, bota_fechada = env.v3_pega_fechada, env.v3_bota_fechada
     # 23/11, T14: no P3 o Φ que paga, recarrega o h e vira o melhor Φ é Φ · c · q (c = o peso nas mãos, q = a pega firme): arrastar a caixa pela laje
     # sobe o Φ cru sem tirá-la da laje e não pode recarregar a renda da etapa. `v3_phi` (métricas) segue com o Φ cru
     phi_c = torch.where(idx == _P3, phi_alvo * conquistas[:, 2], phi_alvo)
     sem_caixa = env.v3_perdeu | (~pega_fechada & (env.v3_tarefa != TAREFAS.index("PEGAR")))
     fecho_pega = pega_fechada & (idx < _B1)
-    etapa = torch.where(sem_caixa, 0, torch.where(bota_fechada, 7, torch.where(fecho_pega, 4, idx.clamp(min=0))))
+    etapa = torch.where(sem_caixa, 0, torch.where(bota_fechada, 6, torch.where(fecho_pega, 4, idx.clamp(min=0))))
     paga_phi = ~(sem_caixa | bota_fechada | fecho_pega)
     dt, tau = env.step_dt, R.tau_renda
     com_alvo = paga_phi & (idx >= 0)
@@ -899,8 +909,7 @@ def progresso(env, tarefas):
     comandado = g * (com_lin * r_lin.clamp(0, 1) + com_ang * r_ang.clamp(0, 1)) / (com_lin.float() + com_ang).clamp(min=1)
     sinal = torch.where(com_lin | com_ang, comandado, ((1 + r_lin) * (1 + r_ang)).clamp(0, 1))
     sinal = sinal * potencial.rampa(_qualidade(env)[1], *R.qualidade_larga)
-    h_carga = env.v3_h + (dt / tau) * (sinal - env.v3_h)
-    env.v3_h[:] = torch.where(com_alvo, h_alvo, torch.where(carrega, h_carga, env.v3_h))
+    env.v3_h[:] = torch.where(com_alvo, h_alvo, torch.where(carrega, sinal, env.v3_h))
     env.v3_phi_melhor[:] = torch.where(com_alvo, torch.maximum(env.v3_phi_melhor, phi_c), env.v3_phi_melhor)
     h_ef = torch.where(com_alvo | carrega, env.v3_h, torch.ones_like(env.v3_h))
     # 18/11, T10: onde a pega tem de continuar. T11b: e no P2, onde o fecho testa o contato das duas almofadas e nenhum
@@ -911,9 +920,11 @@ def progresso(env, tarefas):
     almofadas = torch.where(no_p2, _contato_palmas(env).float().mean(-1), torch.ones_like(phi_alvo))
     com_peso = (no_p3 | fecho_pega).float()
     phi_pago = torch.where(paga_phi, phi_c, torch.zeros_like(phi_alvo))
+    # 03/12, T28: no B1 a coluna da pega é a do peso pago (o aperto só paga com a caixa no ar); a soma leva o `f_incl`
+    pega = torch.where(idx == _B1, conquistas[:, 2], conquistas[:, 1] * almofadas)
     r = n_progresso(phi_pago, etapa.float(), R.renda_phi, R.renda_etapa, h_ef,
-                    torch.where(mantem, conquistas[:, 0] + conquistas[:, 1] * almofadas + conquistas[:, 2] * com_peso,
-                                torch.zeros_like(phi_alvo)),
+                    torch.where(mantem, conquistas[:, 0] + pega + conquistas[:, 2] * com_peso,
+                                torch.zeros_like(phi_alvo)) * f_incl,
                     R.renda_conquista)
     env.v3_phi[:] = torch.where(idx >= 0, phi_alvo, torch.full_like(phi_alvo, -1.0))
     return _fim(env, tarefas, r)
@@ -975,9 +986,8 @@ class sacudida:
 
     def __call__(self, env, tarefas):
         custo = self.custo(env)  # antes da máscara: a v_ant anda mesmo fora da tarefa
-        presa = _em(env.v3_alvo_idx, _CAIXA_ALVO)  # P3 e B1 (P11: sem `~apoio`)
-        valor = custo * por_degrau(env, 0.0, 1.0)
-        return _fim(env, tarefas, torch.where(presa, valor, torch.zeros_like(valor)))
+        presa = _em(env.v3_alvo_idx, _CAIXA_ALVO)  # P3 e B1 (P11: sem `~apoio`); 03/12, T28: sem fator de degrau, peso cheio desde o degrau 0
+        return _fim(env, tarefas, torch.where(presa, custo, torch.zeros_like(custo)))
 
 
 def aperto(env, tarefas):

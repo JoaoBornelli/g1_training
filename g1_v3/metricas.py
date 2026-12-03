@@ -24,7 +24,7 @@ from mjlab.sensor import ContactSensor
 from mjlab.utils.lab_api.math import quat_apply_yaw
 
 from g1_v3 import estimador, recompensas
-from g1_v3.alvos import B2, B3, P0, P1, P2, P3, inclinacao_da_caixa
+from g1_v3.alvos import B3, P0, P1, P2, P3, inclinacao_da_caixa
 from g1_v3.knobs import ALVOS, FATIAS, TAREFAS
 from g1_v3.potencial import curso
 from g1_v3.recompensas import comprimento_do_passo, sacudida
@@ -64,7 +64,7 @@ SITIOS_DOS_PES = ("left_foot", "right_foot")
 COMANDO = "twist"
 CAIXA = "box"
 CAIXA_ROBO = "caixa_robo"
-# a ordem é a dos índices de `alvos` (P0 = 0 … B3 = 6): o nome do termo sai daqui
+# a ordem é a dos índices de `alvos` (P0 = 0 … B3 = 5): o nome do termo sai daqui
 _NOMES_ALVOS = ALVOS
 
 
@@ -397,7 +397,7 @@ class velocidade_de_chegada:
 
 
 class deslocamento_depois_do_apoio:
-    """Maior deslocamento da caixa no plano xy desde `v3_ponto_apoio`, nos passos de B2 a B3 sem `v3_perdeu`. Sem peso.
+    """Maior deslocamento da caixa no plano xy desde `v3_ponto_apoio`, nos passos do B3 sem `v3_perdeu`. Sem peso.
 
     ⚠ O ponto nasce no fecho do B1 (F9 P1): o B1 não entra. Só xy, como `deslocamento_da_caixa`.
     ⚠ `reduce="last"` no cfg: o `max` do mjlab diluiria os envs sem apoio (F9 M5). O `__call__` devolve a flag
@@ -411,7 +411,7 @@ class deslocamento_depois_do_apoio:
 
     def __call__(self, env) -> torch.Tensor:
         alvo = env.v3_alvo_idx
-        ok = ((alvo == B2) | (alvo == B3)) & ~env.v3_perdeu
+        ok = (alvo == B3) & ~env.v3_perdeu
         desl = torch.norm((env.scene[CAIXA].data.root_link_pos_w - env.v3_ponto_apoio)[:, :2], dim=-1)
         self.maior = torch.where(ok, torch.maximum(self.maior, desl), self.maior)
         self.marcada = self.marcada | ok
@@ -460,8 +460,8 @@ class fracao_fora_da_plataforma:
 class aceleracao_da_caixa:
     """Custo da sacudida da caixa nos passos em que ela está presa (P3 e B1), por episódio. Sem peso.
 
-    S §14 "aceleração da caixa", P23. É a conta do termo `sacudida` (H2) sem o fator d/5 do degrau: a métrica vale
-    desde o degrau 0, quando o termo ainda paga 0. O valor do episódio é a média do custo nos passos presos; com o p50
+    S §14 "aceleração da caixa", P23. É a conta do termo `sacudida` (H2; 03/12, T28: sem fator de degrau, peso cheio
+    desde o degrau 0, como a métrica). O valor do episódio é a média do custo nos passos presos; com o p50
     medido vale 2, e é a medida para recalibrar a `sacudida_norma` na fase I.
 
     ⚠ A `sacudida` tem a `v_ant` própria: esta métrica tem a sua (`self.sac`); o estado não é compartilhado com o termo.
@@ -555,7 +555,7 @@ def termos(k: Knobs) -> dict[str, MetricsTermCfg]:
         "fracao_mapa_visto": MetricsTermCfg(
             func=fracao_mapa_visto, params={"limiar": k.percepcao.limiar_visto}),
     }
-    # Manipulação (E7, S §14): diagnóstico, sem peso. O Φ e o tempo saem por alvo: sete de cada.
+    # Manipulação (E7, S §14): diagnóstico, sem peso. O Φ e o tempo saem por alvo: seis de cada.
     for i, nome in enumerate(_NOMES_ALVOS):
         m[f"phi_{nome}"] = MetricsTermCfg(func=phi_medio_do_alvo, reduce="last", params={"alvo": i})
         m[f"tempo_{nome}"] = MetricsTermCfg(func=tempo_no_alvo, reduce="last", params={"alvo": i})

@@ -96,12 +96,14 @@ class TestKnobs(unittest.TestCase):
         # 13/11, A9: as mãos ao lado do tronco no B3, a tolerância de 5 cm do detector; A3: a escala do déficit de apoio
         self.assertEqual(ATIVO.alvos.tol_palmas_b3, 0.05)
         self.assertEqual(ATIVO.alvos.tol_palmas_b3, ATIVO.detector.tol_palma)
-        self.assertEqual(ATIVO.alvos.escala_apoio_b1, 0.10)
+        # 03/12, T28: a escala da velocidade e o afastamento do B1, o fator de inclinação e a pega acima do centro
+        self.assertEqual((ATIVO.alvos.v_ref_b1, ATIVO.alvos.afasta_b1), (0.10, 0.05))
+        self.assertEqual((ATIVO.alvos.escala_incl_graus, ATIVO.alvos.palma_z_frac), (45.0, 0.5))
 
     def test_etapas_da_t14_e_a_zona_nao_afrouxa_o_peso_do_b1(self):
-        # 23/11, T14: sete etapas, um σ mínimo por etapa, e cada linha da zona aponta para um campo e uma etapa que existem.
+        # 23/11, T14: seis etapas (03/12, T28: o B2 saiu), um σ mínimo por etapa, e cada linha da zona aponta para um campo e uma etapa que existem.
         # O `apoio_b1_mg` (0,8) fica fora da zona: afrouxá-lo deixaria o B1 fechar com a caixa pendurada nas mãos.
-        self.assertEqual(ALVOS, ("P0", "P1", "P2", "P3", "B1", "B2", "B3"))
+        self.assertEqual(ALVOS, ("P0", "P1", "P2", "P3", "B1", "B3"))
         self.assertEqual(len(ATIVO.alvos.sigma_min_etapa), len(ALVOS))
         for nome, campo, largo in ATIVO.alvos.zona:
             self.assertIn(nome, ALVOS)

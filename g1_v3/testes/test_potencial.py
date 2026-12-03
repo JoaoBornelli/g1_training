@@ -30,8 +30,8 @@ class TestNucleo(unittest.TestCase):
 class TestRampa(unittest.TestCase):
 
     def test_pontos_da_rampa_pela_inclinacao(self):
-        # S §9.1: g = clip(1 − (x − x_lim)/Δ, 0, 1); Δ = 15° na inclinação (knobs.alvos).
-        x_lim, delta = 15.0, ATIVO.alvos.delta_incl_graus
+        # S §9.1: g = clip(1 − (x − x_lim)/Δ, 0, 1); 03/12, T28: a inclinação saiu da rampa, o teste usa x_lim e Δ de 15°.
+        x_lim, delta = 15.0, 15.0
         self.assertAlmostEqual(potencial.rampa(t(x_lim), x_lim, delta).item(), 1.0, places=9)
         self.assertAlmostEqual(potencial.rampa(t(x_lim + delta), x_lim, delta).item(), 0.0, places=9)
         self.assertAlmostEqual(potencial.rampa(t(x_lim + delta / 2), x_lim, delta).item(), 0.5, places=9)

@@ -2,8 +2,8 @@
 (29/10)", §12.2 F1; S §8.2, §10, §11.3; PD-39, PD-50). Escritos antes do código: o AttributeError de
 `ok_agora_botar` e `sucesso_do_botar` é esperado até a lane F1.
 
-Convenções: `indice` é long em ALVOS (P0..P3 = 0..3, B1..B3 = 4..6, −1 = nenhum; 23/11, T14: o B1 e o B2 antigos viraram o
-B1, o B3 virou o B2 e o B4 virou o B3). Estados sintéticos de E = 1, sem env. A cadeia usa `alvos.avanca` com o relógio em
+Convenções: `indice` é long em ALVOS (P0..P3 = 0..3, B1 = 4, B3 = 5, −1 = nenhum; 03/12, T28: o B1 e o B2 viraram o B1,
+"pousar e soltar"). Estados sintéticos de E = 1, sem env. A cadeia usa `alvos.avanca` com o relógio em
 float64, para que os passos de 0,02 s somem os tempos dentro de `_EPS` de alvos.py. `V_PARADA` = 0,05 m/s é o
 `Alvos.v_parada` da PD-39; o teste usa o número direto para não depender dele.
 """
@@ -16,24 +16,23 @@ from g1_v3 import alvos, balanceador, comando
 from g1_v3.knobs import ATIVO
 
 A = ATIVO.alvos
-P0, P1, P2, P3, B1, B2, B3 = range(7)
-B_IDX = (B1, B2, B3)
+P0, P1, P2, P3, B1, B3 = range(6)
+B_IDX = (B1, B3)
 DT = ATIVO.contrato.decimacao * ATIVO.contrato.dt_fisica  # 0,02 s, passo da política
 V_PARADA = 0.05  # PD-39 (Alvos.v_parada)
 # tempo de permanência por alvo, na ordem de ALVOS (mesma tabela da E3): P0 e P1 = 0
-TEMPOS = torch.tensor([0, 0, A.tempo_p2, A.tempo_p3, A.tempo_b1, A.tempo_b2, A.tempo_b3], dtype=torch.float64)
+TEMPOS = torch.tensor([0, 0, A.tempo_p2, A.tempo_p3, A.tempo_b1, A.tempo_b3], dtype=torch.float64)
 
 
-def ok(indice, d_caixa=0.0, apoio=10.0, peso=10.0, afasta=(0.20, 0.20), apoiada=True,
+def ok(indice, d_caixa=0.0, apoio=10.0, peso=10.0, afasta=(0.20, 0.20),
        vel=0.0, dpelve=0.0, dtronco=0.0, dpalmas=0.0, invariantes=1.0, k=A):
-    # Um passo sintético (E = 1). Os defaults cumprem as condições de B1..B3 ao mesmo tempo; o caso troca só a sua.
+    # Um passo sintético (E = 1). Os defaults cumprem as condições do B1 e do B3 ao mesmo tempo; o caso troca só a sua.
     return comando.ok_agora_botar(
         torch.tensor([indice], dtype=torch.long),
         torch.tensor([float(d_caixa)]),
         torch.tensor([float(apoio)]),
         torch.tensor([float(peso)]),
         torch.tensor([list(afasta)]),
-        torch.tensor([apoiada]),
         torch.tensor([[float(vel), 0.0, 0.0]]),
         torch.tensor([float(dpelve)]),
         torch.tensor([float(dtronco)]),
@@ -50,8 +49,8 @@ def efetivo(z):
 
 
 class OkAgoraBotar(unittest.TestCase):
-    def test_defaults_cumprem_b1_a_b3(self):
-        # Teste (F1): os defaults cumprem as três condições; ok vale em B1, B2 e B3.
+    def test_defaults_cumprem_b1_e_b3(self):
+        # Teste (F1): os defaults cumprem as condições; ok vale no B1 e no B3.
         for i in B_IDX:
             self.assertTrue(ok(i), f"índice {i}")
 
@@ -79,12 +78,14 @@ class OkAgoraBotar(unittest.TestCase):
         self.assertFalse(ok(B1, d_caixa=0.15, k=efetivo(0.0)))
         self.assertTrue(ok(B1, d_caixa=0.15, k=efetivo(1.0)))
 
-    def test_b2_palmas_apoio_e_velocidade_dentro_e_fora(self):
-        # Teste (F1): B2, as duas palmas a ≥ 5 cm dos planos das faces, caixa apoiada e ‖v‖ < 0,05 m/s (PD-39).
-        self.assertTrue(ok(B2, afasta=(A.b2_afasta + 0.01, A.b2_afasta + 0.01), vel=V_PARADA - 0.01))
-        self.assertFalse(ok(B2, afasta=(A.b2_afasta - 0.01, A.b2_afasta + 0.01)))  # uma palma só
-        self.assertFalse(ok(B2, apoiada=False))
-        self.assertFalse(ok(B2, vel=V_PARADA + 0.01))
+    def test_b1_pousar_e_soltar_pede_as_palmas_afastadas(self):
+        # 03/12, T28: o B1 fecha com a caixa no raio, apoiada, parada e as duas palmas a ≥ afasta_b1 da face (5 cm); com as
+        # palmas encostadas (0) ou uma só afastada, não fecha
+        self.assertTrue(ok(B1, afasta=(A.afasta_b1 + 0.01, A.afasta_b1 + 0.01), vel=V_PARADA - 0.01))
+        self.assertFalse(ok(B1, afasta=(0.0, 0.0)))
+        self.assertFalse(ok(B1, afasta=(A.afasta_b1 - 0.01, A.afasta_b1 + 0.01)))  # uma palma só
+        self.assertFalse(ok(B1, afasta=(A.afasta_b1 + 0.01, A.afasta_b1 + 0.01), vel=V_PARADA + 0.01))
+        self.assertFalse(ok(B1, afasta=(A.afasta_b1 + 0.01, A.afasta_b1 + 0.01), apoio=0.0))
 
     def test_b3_pelve_e_tronco_dentro_e_fora(self):
         # Teste (F1): B3, |pelve − pelve_de_pe| ≤ 3 cm e |tronco| ≤ 5°; o sinal não importa.
@@ -97,7 +98,7 @@ class OkAgoraBotar(unittest.TestCase):
         self.assertFalse(ok(B3, dpalmas=0.06))
         self.assertTrue(ok(B3, dpalmas=0.04))
 
-    def test_invariante_menor_que_1_bloqueia_b1_a_b3(self):
+    def test_invariante_menor_que_1_bloqueia_b1_e_b3(self):
         # Teste (F1): `& (invariantes == 1)`: com o produto 0,99 nenhum alvo B vale (S §8.2).
         for i in B_IDX:
             self.assertFalse(ok(i, invariantes=0.99), f"índice {i}")
@@ -110,19 +111,18 @@ class OkAgoraBotar(unittest.TestCase):
 
 def _cumpre(i):
     # Só as condições de B_i ficam verdadeiras; as dos outros B ficam falsas (o `ok` do passo da cadeia).
-    base = dict(d_caixa=1.0, apoio=0.0, afasta=(0.0, 0.0), apoiada=False, vel=1.0, dpelve=1.0, dtronco=90.0)
+    base = dict(d_caixa=1.0, apoio=0.0, afasta=(0.0, 0.0), vel=1.0, dpelve=1.0, dtronco=90.0)
     cumpre = {
-        B1: dict(d_caixa=0.0, apoio=10.0, vel=0.0),  # 13/11, A4: o B1 pede a caixa parada
-        B2: dict(afasta=(0.2, 0.2), apoiada=True, vel=0.0),
+        B1: dict(d_caixa=0.0, apoio=10.0, afasta=(0.2, 0.2), vel=0.0),  # 13/11, A4: o B1 pede a caixa parada; T28: e as palmas afastadas
         B3: dict(dpelve=0.0, dtronco=0.0),
     }[i]
     return {**base, **cumpre}
 
 
 class CadeiaBotar(unittest.TestCase):
-    def test_cadeia_b1_a_b3_com_os_tempos_do_knobs(self):
-        # Teste (F1); 23/11, T14: a cadeia B1 → B3 avança com `alvos.avanca` e os tempos de Alvos: B1 em 15 passos (0,3 s),
-        # B2 em 25 (0,5 s), B3 em 25 (0,5 s); depois do B3 o índice vira −1.
+    def test_cadeia_b1_b3_com_os_tempos_do_knobs(self):
+        # Teste (F1); 03/12, T28: a cadeia B1 → B3 avança com `alvos.avanca` e os tempos de Alvos: B1 em 15 passos (0,3 s),
+        # B3 em 25 (0,5 s); depois do B3 o índice vira −1.
         idx = torch.tensor([B1], dtype=torch.long)
         rel = torch.zeros(1, dtype=torch.float64)
         visitados, passos = [], []
@@ -136,8 +136,8 @@ class CadeiaBotar(unittest.TestCase):
                 visitados.append(i)
                 passos.append(n)
                 n = 0
-        self.assertEqual(visitados, [B1, B2, B3])
-        self.assertEqual(passos, [15, 25, 25])
+        self.assertEqual(visitados, [B1, B3])
+        self.assertEqual(passos, [15, 25])
         self.assertEqual(idx.item(), -1)
         self.assertEqual(rel.dtype, torch.float64)
 
@@ -156,7 +156,7 @@ class CadeiaBotar(unittest.TestCase):
         for _ in range(15):
             okn = ok(B1, invariantes=1.0)
             idx, rel, av = alvos.avanca(idx, torch.tensor([okn]), rel, DT, TEMPOS)
-        self.assertEqual(idx.item(), B2)
+        self.assertEqual(idx.item(), B3)
 
     def test_ok_falso_no_meio_zera_o_relogio_do_b1(self):
         # Teste (F1): a permanência em B1 é contínua; um passo com ok falso zera o relógio (§8.2).
@@ -170,7 +170,7 @@ class CadeiaBotar(unittest.TestCase):
             idx, rel, _ = alvos.avanca(idx, torch.tensor([True]), rel, DT, TEMPOS)
         self.assertEqual(idx.item(), B1)
         idx, rel, _ = alvos.avanca(idx, torch.tensor([True]), rel, DT, TEMPOS)
-        self.assertEqual(idx.item(), B2)
+        self.assertEqual(idx.item(), B3)
 
 
 def sucesso(b3, falhou, perdeu):

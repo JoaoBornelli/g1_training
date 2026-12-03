@@ -45,7 +45,7 @@ def fator_pouso(v_vertical: torch.Tensor, fundo_sobre_laje: torch.Tensor, sigma,
     e fica pleno em `altura` (0,05 m). Acima de `altura_inicio` vale 1; abaixo de `altura`, o
     exp(−(v/σ)²) inteiro. Sem degrau: com o degrau antigo em `altura`, Φ cortava no passo de
     entrada na janela.
-    Multiplica o k_principal da caixa no B1 e no B2. Sem termo novo: é só o fator do pouso.
+    Multiplica o k_principal da caixa no B1. Sem termo novo: é só o fator do pouso.
     ⚠ A velocidade entra ao quadrado: cair e subir pagam igual. O sinal não importa aqui.
     """
     s = torch.clamp((altura_inicio - fundo_sobre_laje) / (altura_inicio - altura), 0.0, 1.0)

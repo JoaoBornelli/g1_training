@@ -42,7 +42,7 @@ if TYPE_CHECKING:
 K = knobs.ATIVO
 ANDAR, CARREGAR, BOTAR = (knobs.TAREFAS.index(n) for n in ("ANDAR", "CARREGAR", "BOTAR"))
 N_TAREFAS = len(knobs.TAREFAS)  # 6 canais one-hot (§6.5 `tarefa`)
-# 13/11, M7: P0–B3 (7), pega fechada, bota fechada, perda e "nenhum" (§6.5 `alvo_macro`; 23/11, T14: eram 9 etapas, 13 canais)
+# 13/11, M7: P0–B3 (6), pega fechada, bota fechada, perda e "nenhum" (§6.5 `alvo_macro`; 03/12, T28: o B2 saiu, 10 canais)
 N_ALVO_MACRO = len(knobs.ALVOS) + 4
 _CAMERA = "d435"  # site da D435i no torso (cena.py); o eixo x é o óptico (PD-11)
 # Os 9 pontos da caixa (PD-11), em fração da meia aresta: o centro (o primeiro, que o `visivel` exige) e os 8 cantos.
@@ -89,8 +89,8 @@ def _magnitude(k: knobs.Estimador, g: int, degraus: int) -> dict:
             "perda": no_degrau(*k.perda, g, degraus), "vies_meia": no_degrau(*k.vies_meia, g, degraus),
             "vies_pos": no_degrau(*k.vies_pos, g, degraus), "rajada_taxa": no_degrau(*k.rajada_taxa, g, degraus)}
 
-# Índices de ALVOS: P0–P2, B1 e B2 usam a pose de IK da pelve e do tronco; P3 usa a pose com caixa; B3, de pé.
-_IK = [knobs.ALVOS.index(n) for n in ("P0", "P1", "P2", "B1", "B2")]
+# Índices de ALVOS: P0–P2 e B1 usam a pose de IK da pelve e do tronco; P3 usa a pose com caixa; B3, de pé.
+_IK = [knobs.ALVOS.index(n) for n in ("P0", "P1", "P2", "B1")]
 _P3 = knobs.ALVOS.index("P3")
 _B3 = knobs.ALVOS.index("B3")
 
@@ -113,13 +113,14 @@ def passo_de_percepcao(filtro, dist, dirs_s, sensor_pos_w, sensor_rot_w, base_po
     return filtro.recorte()
 
 
-def referencia_do_alvo(indice, h, a, ref: alvos.Referencias, k: knobs.Alvos) -> torch.Tensor:
-    """Canais da referência do alvo corrente (E,8): palmas (6), pelve (1) e tronco (1). §6.6.
+def referencia_do_alvo(indice, h, a, ref: alvos.Referencias, k: knobs.Alvos, s) -> torch.Tensor:
+    """Canais da referência do alvo corrente (E,8): palmas (6), pelve (1) e tronco (1). §6.6. `s` (E,) em [0, 1] é o apoio da
+    caixa na laje, que afasta as palmas no B1 (`alvos.palmas_alvo_caixa`).
 
     ⚠ Zero (nunca NaN) com alvo −1: `torch.where` com ramo zero, e não multiplicação (NaN × 0 = NaN).
-    ⚠ `torch.where` avalia os dois ramos; por isso `ref.pelve_z` roda para todo env mesmo fora de P0–B2.
+    ⚠ `torch.where` avalia os dois ramos; por isso `ref.pelve_z` roda para todo env mesmo fora de P0–P2 e B1.
     """
-    palmas = alvos.palmas_alvo_caixa(indice, a, k).reshape(-1, 6)
+    palmas = alvos.palmas_alvo_caixa(indice, a, k, s).reshape(-1, 6)
     ik = torch.isin(indice, torch.tensor(_IK, device=indice.device))
     p3 = indice == _P3
     b3 = indice == _B3
@@ -280,11 +281,11 @@ def alvo_verdade(env: ManagerBasedRlEnv) -> torch.Tensor:
 
 
 def alvo_macro(env: ManagerBasedRlEnv) -> torch.Tensor:
-    """One-hot (E,11) do estado da cadeia (13/11, M7; 23/11, T14): 0–6 o índice de ALVOS (P0–B3), 7 pega fechada, 8 bota
-    fechada, 9 perda, 10 nenhum. Prioridade: perda, bota fechada, pega fechada (com o índice no P3), índice < 0, índice.
+    """One-hot (E,10) do estado da cadeia (13/11, M7; 03/12, T28): 0–5 o índice de ALVOS (P0–B3), 6 pega fechada, 7 bota
+    fechada, 8 perda, 9 nenhum. Prioridade: perda, bota fechada, pega fechada (com o índice no P3), índice < 0, índice.
 
     ⚠ O crítico precisa ver o que a renda lê: a pega fechada paga 24/s e a aberta 18·h + 3Φ·c·q; o ANDAR final (bota fechada)
-    paga 42/s e o ANDAR depois da perda 0, e os três tinham o mesmo "nenhum". O `PPOPorTarefa._grupo` lê esta fatia.
+    paga 36/s e o ANDAR depois da perda 0, e os três tinham o mesmo "nenhum". O `PPOPorTarefa._grupo` lê esta fatia.
     """
     na = len(knobs.ALVOS)
     idx = env.v3_alvo_idx

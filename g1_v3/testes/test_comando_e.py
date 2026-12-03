@@ -1,7 +1,7 @@
 """Testes dos núcleos puros da cadeia B de g1_v3/comando.py (E3 do plano; §6.3 "Fase E: núcleos puros (29/10)",
 §12.1; S §8.2, §10, §11.3; PD-36, PD-50). Escritos antes do código: o ImportError é esperado até a lane E3.
 
-Convenções: `indice` é long em ALVOS (P0..P3 = 0..3, B1..B3 = 4..6, −1 = nenhum; 23/11, T14: eram 9 etapas). Estados sintéticos de E = 1, sem
+Convenções: `indice` é long em ALVOS (P0..P3 = 0..3, B1 = 4, B3 = 5, −1 = nenhum; 03/12, T28: eram 7 etapas). Estados sintéticos de E = 1, sem
 env. O relógio do avanço é float64, para que 25 passos de 0,02 s somem 0,5 s dentro de `_EPS` de alvos.py.
 `invariantes` entram como número: 1,0 quando o caso não os mede; o caso do P3 a 40° monta-os com a rampa de
 `potencial` (o `portoes_do_alvo` da E4 ainda não existe).
@@ -20,12 +20,11 @@ from g1_v3.knobs import ATIVO, Estimador
 
 A = ATIVO.alvos
 T = ATIVO.terminacao
-P0, P1, P2, P3, B1, B2, B3 = range(7)
+P0, P1, P2, P3, B1, B3 = range(6)
 DT = ATIVO.contrato.decimacao * ATIVO.contrato.dt_fisica  # 0,02 s, passo da política
 INCL_LIM = A.incl_inicio_graus  # 30°: limite de inclinação (S §8.2)
-DELTA_INCL = A.delta_incl_graus  # 15°: tolerância da rampa de inclinação
 # tempo de permanência por alvo, na ordem de ALVOS (23/11, T14: P0 e P1 ficam em 0)
-TEMPOS = torch.tensor([0, 0, A.tempo_p2, A.tempo_p3, A.tempo_b1, A.tempo_b2, A.tempo_b3], dtype=torch.float64)
+TEMPOS = torch.tensor([0, 0, A.tempo_p2, A.tempo_p3, A.tempo_b1, A.tempo_b3], dtype=torch.float64)
 
 
 def estado(indice, d_palmas=0.2, contatos=(False, False), apoio=True, d_transporte=0.5, d_pelve=0.5,
@@ -285,10 +284,10 @@ class TestOkAgoraPegar(unittest.TestCase):
         self.assertEqual((int(idx), rel.item(), avancou.item()), (P3, 0.0, False))
 
     def test_p3_nao_avanca_com_a_caixa_a_40_graus(self):
-        # E3, linha "Teste": não avança no P3 com a caixa a 40°, porque o invariante incl = rampa(40°) = 1/3 < 1
-        # (limite de 30°). O invariante é incl · maos, com maos = 1 (duas palmas em contato).
+        # E3, linha "Teste": não avança no P3 com a caixa a 40°, porque o invariante incl = 1 − tanh(40°/45°) < 1 (03/12, T28;
+        # o fecho passa 40° ao portão, fora do limite de 30°). O invariante é incl · maos, com maos = 1 (duas palmas em contato).
         contatos = torch.tensor([[True, True]])
-        inv = potencial.rampa(torch.tensor([40.0]), INCL_LIM, DELTA_INCL) * contatos.sum(-1) / 2
+        inv = (1 - torch.tanh(torch.tensor([40.0]) / A.escala_incl_graus)) * contatos.sum(-1) / 2
         s = estado(P3, apoio=False, subida=A.subida_min_p3, d_transporte=0.01, d_pelve=0.01, contatos=(True, True),
                    invariantes=inv.item())
         self.assertFalse(ok(s).item())
@@ -299,7 +298,7 @@ class TestOkAgoraPegar(unittest.TestCase):
     def test_invariante_abaixo_de_1_bloqueia_o_p3_mesmo_com_a_pose_ok(self):
         # E3, §6.3 e S §8.2: `ok_agora` exige invariantes == 1. Com uma palma fora do contato, maos = 0,5 e o P3
         # trava, embora a pose final (sem apoio, caixa no ponto, pelve no lugar) esteja certa.
-        inv = potencial.rampa(torch.tensor([10.0]), INCL_LIM, DELTA_INCL) * torch.tensor([[True, False]]).sum(-1) / 2
+        inv = torch.tensor([[True, False]]).sum(-1) / 2
         self.assertFalse(ok(estado(P3, apoio=False, contatos=(True, False), invariantes=inv.item(),
                                    subida=A.subida_min_p3, d_transporte=0.01, d_pelve=0.01)).item())
         self.assertTrue(ok(estado(P3, apoio=False, contatos=(True, True), invariantes=1.0,
@@ -319,9 +318,9 @@ class TestOkAgoraPegar(unittest.TestCase):
         self.assertFalse(ok(estado(P2, contatos=(True, False))).item())
         self.assertTrue(ok(estado(P2, contatos=(True, True))).item())
 
-    def test_b1_a_b3_e_nenhum_dao_falso_no_pegar(self):
-        # E3, §6.3: B1..B3 e −1 dão False, mesmo com todas as condições de pega verdadeiras
-        for i in (B1, B2, B3, -1):
+    def test_b1_b3_e_nenhum_dao_falso_no_pegar(self):
+        # E3, §6.3: B1, B3 e −1 dão False, mesmo com todas as condições de pega verdadeiras
+        for i in (B1, B3, -1):
             with self.subTest(indice=i):
                 s = estado(i, d_palmas=0.0, contatos=(True, True), apoio=False, d_transporte=0.0, d_pelve=0.0,
                            subida=1.0)
@@ -524,15 +523,15 @@ class TestCadeiaBotarEnvFalso(unittest.TestCase):
         obj._env.v3_relogio_alvo[:] = A.tempo_b1 - DT  # o B1 fecha neste passo
         m["caixa_p"] = torch.tensor([[0.03, 0.0, 0.5]])
         _alvos_botar(obj, comando.B1, m, ok=True)
-        self.assertEqual(obj._env.v3_alvo_idx.tolist(), [comando.B2])
+        self.assertEqual(obj._env.v3_alvo_idx.tolist(), [comando.B3])
         self.assertEqual([round(v, 6) for v in obj._env.v3_ponto_apoio[0].tolist()], [0.03, 0.0, 0.5])
 
     def test_o_invariante_recebe_cada_deslocamento_no_argumento_certo(self):
         # 13/11, A5: no BOTAR sem perda, `portoes_do_alvo` recebe 0 no desloc da pega e ‖caixa − ponto de apoio‖ (xy) no
-        # desloc do apoio. Antes o do apoio ia no lugar do da pega e o zero no lugar do apoio (o B2 e o B3 ignoravam o arrasto).
+        # desloc do apoio. Antes o do apoio ia no lugar do da pega e o zero no lugar do apoio (o B3 ignorava o arrasto).
         obj = _cadeia_de_trechos()
         env = obj._env
-        env.v3_alvo_idx[:] = comando.B2
+        env.v3_alvo_idx[:] = comando.B3
         env.v3_tarefa[:] = comando.BOTAR
         env.v3_ponto_apoio[:] = torch.tensor([[0.03, 0.0, 0.5]])
         env.v3_caixa_pega_w[:] = 0.0
@@ -549,15 +548,17 @@ class TestCadeiaBotarEnvFalso(unittest.TestCase):
         self.assertEqual(desloc_pega.tolist(), [0.0])
         self.assertAlmostEqual(desloc_apoio.item(), 0.05, places=6)
 
-    def test_afasta_e_zero_com_a_palma_no_contato_e_o_b2_fecha_a_5_cm(self):
-        # F9 S3: `afasta` mede da face, a + palma_face. Com a palma encostada dá 0; a 5 cm além (e 1 mm), o B2 fecha
+    def test_afasta_e_zero_com_a_palma_no_contato_e_o_b1_fecha_a_5_cm(self):
+        # F9 S3: `afasta` mede da face, a + palma_face. Com a palma encostada dá 0; a 5 cm além (e 1 mm), o B1 fecha (03/12, T28:
+        # com a caixa no raio, apoiada e parada)
         obj = _cadeia_de_trechos()
         a_face = 0.1 + A.palma_face
 
         def afasta_e_ok(y):
-            obj._env.v3_alvo_idx[:] = comando.B2
+            obj._env.v3_alvo_idx[:] = comando.B1
             obj._env.v3_tarefa[:] = comando.BOTAR
             m = _medidas()
+            m["apoio_N"] = torch.ones(1)  # o peso do `_medidas` é 1 N: a caixa toda na laje
             m["palmas_c"] = torch.tensor([[[0.0, y, 0.0], [0.0, -y, 0.0]]])
             capturas = []
             real = comando.ok_agora_botar
@@ -578,9 +579,28 @@ class TestCadeiaBotarEnvFalso(unittest.TestCase):
         afasta, ok = afasta_e_ok(a_face)
         self.assertAlmostEqual(afasta.abs().max().item(), 0.0, places=6)
         self.assertFalse(ok.item())
-        afasta, ok = afasta_e_ok(a_face + A.b2_afasta + 0.001)
-        self.assertAlmostEqual(afasta.min().item(), A.b2_afasta + 0.001, places=6)
+        afasta, ok = afasta_e_ok(a_face + A.afasta_b1 + 0.001)
+        self.assertAlmostEqual(afasta.min().item(), A.afasta_b1 + 0.001, places=6)
         self.assertTrue(ok.item())
+
+    def test_o_fecho_do_b1_compara_a_inclinacao_com_o_limite_do_degrau(self):
+        # 03/12, T28: o portão `incl` vale 1 só em 0° (1 − tanh); o fecho passa 0 à cadeia dentro do limite do degrau e a
+        # inclinação real fora dele. Com o limite em 30°, o B1 pronto fecha a 20° e não fecha a 35°
+        for incl, fecha in ((20.0, True), (35.0, False)):
+            with self.subTest(incl=incl):
+                obj = _cadeia_de_trechos()
+                env = obj._env
+                env.v3_alvo_idx[:] = comando.B1
+                env.v3_tarefa[:] = comando.BOTAR
+                env.v3_relogio_alvo[:] = A.tempo_b1 - DT  # o B1 fecha neste passo, se o invariante for 1
+                m = _medidas()
+                m["apoio_N"] = torch.ones(1)  # caixa no raio (alvo mockado na caixa), apoiada e parada
+                m["palmas_c"] = torch.tensor([[[0.0, 0.1 + A.palma_face + 0.06, 0.0], [0.0, -(0.1 + A.palma_face + 0.06), 0.0]]])
+                m["incl_graus"] = torch.tensor([incl])
+                with mock.patch.object(recompensas, "alvo_da_caixa_w", return_value=torch.zeros(1, 3)), \
+                        mock.patch.object(recompensas, "incl_lim", return_value=torch.tensor([30.0])):
+                    obj._alvos(m, DT)
+                self.assertEqual(env.v3_avancou.item(), fecha)
 
     def test_primeiro_toque_grava_a_vz_de_antes_do_pouso_e_o_segundo_nao_muda(self):
         # F9 P3: o primeiro contato do apoio no BOTAR grava −vz do passo anterior (a descida); o segundo não muda

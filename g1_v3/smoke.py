@@ -872,10 +872,10 @@ def s23_tamanho_do_critico_confere_com_6_5():
     try:
         obs, _ = env.reset()
         # §6.5: os dez do ator com o mesmo histórico (1 457), mais vel_lin_base (3×5), caixa_verdade (7),
-        # alvo_verdade (3), alvo_macro (11; M7; T14), referencia (8), niveis (4), degrau (1), massa (1), forca_caixa (1),
-        # privilegiados (4; M7, sem a fase desde a T4 de 16/11), tarefa_critico (6). Total: 1 518.
-        esperado = dim_ator() + 3 * 5 + 7 + 3 + 11 + 8 + 4 + 1 + 1 + 1 + 4 + 6
-        check("crítico = 1 457 do ator + 61 de §6.5 e da M7 (= 1 518)", obs["critic"].shape[-1] == esperado,
+        # alvo_verdade (3), alvo_macro (10; M7; T28), referencia (8), niveis (4), degrau (1), massa (1), forca_caixa (1),
+        # privilegiados (4; M7, sem a fase desde a T4 de 16/11), tarefa_critico (6). Total: 1 517.
+        esperado = dim_ator() + 3 * 5 + 7 + 3 + 10 + 8 + 4 + 1 + 1 + 1 + 4 + 6
+        check("crítico = 1 457 do ator + 60 de §6.5 e da M7 (= 1 517)", obs["critic"].shape[-1] == esperado,
               f"{obs['critic'].shape[-1]} != {esperado}")
     finally:
         env.close()
