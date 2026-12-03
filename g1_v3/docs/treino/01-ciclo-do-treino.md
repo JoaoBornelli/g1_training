@@ -1,6 +1,6 @@
 # Ciclo do treino, PPO e métricas
 
-Código descrito: `g1_v3` no commit `943bad5`.
+Código descrito: `g1_v3` no commit `43f5d81`.
 
 Fontes lidas:
 
@@ -57,7 +57,7 @@ O módulo `tarefa.py` registra, no momento do import, duas tasks com `register_m
 | `Mjlab-G1-V3` (`tarefa.py:23`) | `make_env_cfg()` | `make_env_cfg(play=True)` | `rl_cfg()` | `RunnerV3` |
 | `Mjlab-G1-V3-SemPercepcao` (`tarefa.py:26`) | `make_env_cfg(_sem_percepcao())` | `make_env_cfg(_sem_percepcao(), play=True)` | `rl_cfg()` | `RunnerV3` |
 
-`_sem_percepcao` copia os knobs com `Percepcao.ligada` = False (`tarefa.py:53-54`). Com `ligada` = False, o termo `mapa` sai dos dois grupos de observação (`observacoes.py:401-402`).
+`_sem_percepcao` copia os knobs com `Percepcao.ligada` = False (`tarefa.py:53-54`). Com `ligada` = False, o termo `mapa` sai dos dois grupos de observação (`observacoes.py:402-403`).
 
 Os knobs ativos são `ATIVO = Knobs()` (`knobs.py:576`). A função `rl_cfg()` parte de `unitree_g1_ppo_runner_cfg()` do mjlab e troca quatro campos (`tarefa.py:45-50`): `experiment_name` = `"g1_v3"` (`tarefa.py:27,46`), `algorithm.class_name` = `"g1_v3.algoritmo:PPOPorTarefa"` (`algoritmo.py:27`), `algorithm.entropy_coef` = 0,001 e `num_steps_per_env` = `Balanceador.passos_por_iteracao` = 24 (`knobs.py:408`). O resto vem do mjlab (seção 11).
 
@@ -118,14 +118,14 @@ A criação do env roda uma vez e precede o primeiro passo. A ordem é (`mjlab/e
 2. Cria a cena e a simulação (`manager_based_rl_env.py:196-209`).
 3. Zera `common_step_counter` e `episode_length_buf` (`manager_based_rl_env.py:231-234`).
 4. Cria os managers na ordem: eventos, comandos, ação, observações, terminações, recompensas, currículo, métricas, gravador (`manager_based_rl_env.py:306-346`). O manager de eventos precede os demais, para o modelo expandir os campos de randomização de domínio (`manager_based_rl_env.py:306-309`).
-5. O construtor do termo de comando `cadeia` chama `garante_v3`, que cria o objeto de currículo `v3_cur` e os buffers `v3_*` (`comando.py:293`, `curriculo.py:39-93`).
+5. O construtor do termo de comando `cadeia` chama `garante_v3`, que cria o objeto de currículo `v3_cur` e os buffers `v3_*` (`comando.py:292`, `curriculo.py:39-93`).
 6. O construtor do `ObservationManager` chama cada função de termo uma vez, para medir a dimensão do termo (`observation_manager.py:446`). Essas chamadas incluem os termos `caixa` e `mapa`, que rodam o estimador (seção 5.6).
 7. Roda os eventos de modo `startup`, na ordem do dicionário (seção 6.5), com `apply(mode="startup")` (`manager_based_rl_env.py:352-354`).
 8. O wrapper do rsl_rl chama `env.reset()` (`mjlab/rl/vecenv_wrapper.py:25`). Esse reset roda `_reset_idx` em todos os envs (`manager_based_rl_env.py:364-376`). É a primeira chamada do termo de currículo `v3`.
 
 O `reset()` do env roda `_reset_idx`, `scene.write_data_to_sim()`, `sim.forward()`, `command_manager.compute(dt=0.0)`, `sim.sense()` e `observation_manager.compute(update_history=True)`, nesta ordem (`manager_based_rl_env.py:369-374`). Ele também zera `extras["log"]` e chama `recorder_manager.record_post_reset` (`manager_based_rl_env.py:368,375`).
 
-No primeiro `reset()`, `common_step_counter` vale 0, e a chamada do item 6 acima já gravou `v3_percepcao_passo` = 0. A guarda `atualiza_percepcao` (seção 5.6) então não roda de novo: as observações `caixa` e `mapa` desse reset saem do cálculo feito na criação do env (`observacoes.py:145-151`, `curriculo.py:60-61`).
+No primeiro `reset()`, `common_step_counter` vale 0, e a chamada do item 6 acima já gravou `v3_percepcao_passo` = 0. A guarda `atualiza_percepcao` (seção 5.6) então não roda de novo: as observações `caixa` e `mapa` desse reset saem do cálculo feito na criação do env (`observacoes.py:146-152`, `curriculo.py:60-61`).
 
 ## 5. A ordem exata dentro de um passo do env
 
@@ -192,30 +192,30 @@ A seção 7 explica a soma e a multiplicação por `dt`.
 
 O `CommandManager.compute` chama `compute(dt)` de cada termo, na ordem do dicionário: `cadeia`, depois `twist` (`mjlab/managers/command_manager.py:249-251`, `env_cfg.py:118-128`).
 
-**Termo `cadeia`** (`CadeiaCmd`). A classe substitui o `compute` do mjlab (`comando.py:599-632`). A ordem dentro dele:
+**Termo `cadeia`** (`CadeiaCmd`). A classe substitui o `compute` do mjlab (`comando.py:600-633`). A ordem dentro dele:
 
-1. `_mede`: lê base, caixa, laje, palmas, contatos e tronco (`comando.py:601`).
-2. `_perda`: escreve o pulso `v3_perdeu_agora` (`comando.py:602`, `comando.py:397-423`). O pulso vale True nos envs em que a caixa foi perdida neste passo, em tarefa diferente de ANDAR e com `episode_length_buf` maior que 0 (`comando.py:412-414`). Com `Cadeia.caixa_perdida_vira_andar` = True (`knobs.py:161`), a perda marca `v3_perdeu`, põe o alvo em B3 e publica a tarefa ANDAR (`comando.py:415-423`).
-3. Publica o pulso em `env.extras["v3_perdeu_agora"]` (`comando.py:604`). É o mesmo tensor do buffer, não uma cópia.
-4. `_abre_p0`: abre o alvo P0 do PEGAR na primeira leitura válida da caixa (`comando.py:605`, `comando.py:371-395`).
-5. `_alvos`: avalia o fecho do alvo corrente e avança o alvo (`comando.py:606`).
-6. Atualiza o latch `v3_aviso` com o fecho do alvo do trecho (`comando.py:609-610`).
-7. `avanca_trecho`: avança o relógio do trecho e decide o fim (`comando.py:611-612`). Uma caixa perdida congela o trecho (`comando.py:613-616`).
-8. Marca `v3_fim` no fim da cadeia e registra o BOTAR pendente no balanceador (`comando.py:617-619`).
-9. `_abre_trecho` para os envs que avançaram de trecho (`comando.py:620-622`).
-10. Dá um passo na odometria `v3_odo` (`comando.py:626-628`).
-11. `_grava_chegada` e `v3_vz_caixa_ant[:] = vz da caixa` (`comando.py:629-632`).
+1. `_mede`: lê base, caixa, laje, palmas, contatos e tronco (`comando.py:602`).
+2. `_perda`: escreve o pulso `v3_perdeu_agora` (`comando.py:603`, `comando.py:395-421`). O pulso vale True nos envs em que a caixa foi perdida neste passo, em tarefa diferente de ANDAR e com `episode_length_buf` maior que 0 (`comando.py:410-412`). Com `Cadeia.caixa_perdida_vira_andar` = True (`knobs.py:161`), a perda marca `v3_perdeu`, põe o alvo em B3 e publica a tarefa ANDAR (`comando.py:413-421`).
+3. Publica o pulso em `env.extras["v3_perdeu_agora"]` (`comando.py:605`). É o mesmo tensor do buffer, não uma cópia.
+4. `_abre_p0`: abre o alvo P0 do PEGAR na primeira leitura válida da caixa (`comando.py:606`, `comando.py:369-393`).
+5. `_alvos`: avalia o fecho do alvo corrente e avança o alvo (`comando.py:607`).
+6. Atualiza o latch `v3_aviso` com o fecho do alvo do trecho (`comando.py:610-611`).
+7. `avanca_trecho`: avança o relógio do trecho e decide o fim (`comando.py:612-613`). Uma caixa perdida congela o trecho (`comando.py:614-617`).
+8. Marca `v3_fim` no fim da cadeia e registra o BOTAR pendente no balanceador (`comando.py:618-620`).
+9. `_abre_trecho` para os envs que avançaram de trecho (`comando.py:621-623`).
+10. Dá um passo na odometria `v3_odo` (`comando.py:627-629`).
+11. `_grava_chegada` e `v3_vz_caixa_ant[:] = vz da caixa` (`comando.py:630-633`).
 
 **Termo `twist`** (`TwistV3`, que herda `UniformVelocityCommand`). O `compute` vem do `CommandTerm` (`mjlab/managers/command_manager.py:109-115`, `mjlab/tasks/velocity/mdp/velocity_command.py:200-201`). A ordem:
 
-1. `_update_metrics` (`comando.py:814-881`). Esse método, nesta ordem: soma `dt` no relógio do episódio `_agora` e guarda a pose do fim do passo em `pose_ult` (813-815); fecha e abre segmentos quando `command_counter` difere de `seg_visto` (818-821); acumula a velocidade e o comando no segmento e a inclinação máxima da caixa (823-832); trata a âncora (834-842); chama o `_update_metrics` do fabricante (`error_vel_xy`, `error_vel_yaw`) e atualiza `razao_marcha` (844-850); acumula a velocidade desde a âncora e atualiza o filtro `v_filt` com a constante `Comando.tau_fracao` = 0,4 s (`knobs.py:136`) (854-858); atualiza o acerto do relógio de marcha, o filtro `q_filt`, o fator `g_marcha`, a fase `v3_fase_marcha` e `acerto_relogio` (863-877).
+1. `_update_metrics` (`comando.py:815-882`). Esse método, nesta ordem: soma `dt` no relógio do episódio `_agora` e guarda a pose do fim do passo em `pose_ult` (813-815); fecha e abre segmentos quando `command_counter` difere de `seg_visto` (818-821); acumula a velocidade e o comando no segmento e a inclinação máxima da caixa (823-832); trata a âncora (834-842); chama o `_update_metrics` do fabricante (`error_vel_xy`, `error_vel_yaw`) e atualiza `razao_marcha` (844-850); acumula a velocidade desde a âncora e atualiza o filtro `v_filt` com a constante `Comando.tau_fracao` = 0,4 s (`knobs.py:136`) (854-858); atualiza o acerto do relógio de marcha, o filtro `q_filt`, o fator `g_marcha`, a fase `v3_fase_marcha` e `acerto_relogio` (863-877).
 2. `time_left -= dt` (`mjlab/managers/command_manager.py:111`).
-3. Os envs com `time_left <= 0` reamostram: `time_left` ← sorteio uniforme em `Comando.reamostra_s` = (3,0; 8,0) s (`knobs.py:137`, `env_cfg.py:122-123`), `_resample_command` e `command_counter += 1` (`mjlab/managers/command_manager.py:112-114,117-129`). O `_resample_command` do `TwistV3` sorteia por célula do currículo (`comando.py:901-945`). No ANDAR, ele liga `is_heading_env` nos envs de terreno com comando linear de norma ≥ `Comando.limiar_canal` e, no começo do episódio, grava `heading_target` (`comando.py:936-941`). Num CARREGAR da fatia B, ele fixa `time_left` em infinito: o comando fica constante no trecho (`comando.py:943-945`).
-4. `_update_command` chama o do fabricante, que põe o wz de rumo (`heading_control_stiffness` × erro de rumo, com teto na faixa de giro) nos envs com `is_heading_env`. Depois zera o wz de módulo menor que `Comando.giro_min` nesses envs (`comando.py:947-951`). Fora do terreno do ANDAR nenhum env liga `is_heading_env`, então o método não muda nada.
+3. Os envs com `time_left <= 0` reamostram: `time_left` ← sorteio uniforme em `Comando.reamostra_s` = (3,0; 8,0) s (`knobs.py:137`, `env_cfg.py:122-123`), `_resample_command` e `command_counter += 1` (`mjlab/managers/command_manager.py:112-114,117-129`). O `_resample_command` do `TwistV3` sorteia por célula do currículo (`comando.py:902-946`). No ANDAR, ele liga `is_heading_env` nos envs de terreno com comando linear de norma ≥ `Comando.limiar_canal` e, no começo do episódio, grava `heading_target` (`comando.py:937-942`). Num CARREGAR da fatia B, ele fixa `time_left` em infinito: o comando fica constante no trecho (`comando.py:944-946`).
+4. `_update_command` chama o do fabricante, que põe o wz de rumo (`heading_control_stiffness` × erro de rumo, com teto na faixa de giro) nos envs com `is_heading_env`. Depois zera o wz de módulo menor que `Comando.giro_min` nesses envs (`comando.py:948-952`). Fora do terreno do ANDAR nenhum env liga `is_heading_env`, então o método não muda nada.
 
-O sorteio da velocidade pela função `sorteia_velocidade` está em `comando.py:118-158`. O `_resample_command` roda dentro do `_resample` do mjlab, que sorteia `time_left` antes (`mjlab/managers/command_manager.py:117-123`).
+O sorteio da velocidade pela função `sorteia_velocidade` está em `comando.py:117-157`. O `_resample_command` roda dentro do `_resample` do mjlab, que sorteia `time_left` antes (`mjlab/managers/command_manager.py:117-123`).
 
-**A cadeia de trechos.** O trecho é um pedaço do episódio com uma tarefa publicada. `_monta` define a tabela de trechos de cada fatia (`comando.py:171-194`). A duração, ou o atraso, de cada trecho é sorteada quando o trecho abre (no reset, ou quando o trecho anterior acaba), uniforme em [lo; hi), com `lo + (hi − lo) × u` (`comando.py:581-582`). Um trecho "por aviso" só avança depois que o latch `v3_aviso` liga, e conta o atraso a partir do aviso (`comando.py:201-216`).
+**A cadeia de trechos.** O trecho é um pedaço do episódio com uma tarefa publicada. `_monta` define a tabela de trechos de cada fatia (`comando.py:170-193`). A duração, ou o atraso, de cada trecho é sorteada quando o trecho abre (no reset, ou quando o trecho anterior acaba), uniforme em [lo; hi), com `lo + (hi − lo) × u` (`comando.py:582-583`). Um trecho "por aviso" só avança depois que o latch `v3_aviso` liga, e conta o atraso a partir do aviso (`comando.py:200-215`).
 
 | Fatia | Trecho | Tarefa | Por aviso | Faixa (s) | Knob |
 |---|---|---|---|---|---|
@@ -229,7 +229,7 @@ O sorteio da velocidade pela função `sorteia_velocidade` está em `comando.py:
 | C | 4 | BOTAR | sim | (0,0; 1,5) | `Cadeia.atraso_botar_s` (`knobs.py:159`) |
 | C | 5 | ANDAR | não | (1,5; 1,5) | `Cadeia.andar_final_s` (`knobs.py:157`) |
 
-Ao acabar o último trecho da fatia, `avanca_trecho` devolve `fim`, `v3_fim` liga, e a terminação `time_out` dispara no passo seguinte (seção 8). No terreno do ANDAR, o `time_out` dispara também na travessia (seção 8). O aviso do trecho PEGAR é o fecho do P3, e o do trecho BOTAR é o fecho do B3 (`comando.py:609-610`).
+Ao acabar o último trecho da fatia, `avanca_trecho` devolve `fim`, `v3_fim` liga, e a terminação `time_out` dispara no passo seguinte (seção 8). No terreno do ANDAR, o `time_out` dispara também na travessia (seção 8). O aviso do trecho PEGAR é o fecho do P3, e o do trecho BOTAR é o fecho do B3 (`comando.py:610-611`).
 
 ### 5.5 Os eventos de passo e de intervalo (itens 11 e 12)
 
@@ -243,29 +243,29 @@ O `compute(update_history=True)` calcula, para cada grupo (`actor` e `critic`), 
 2. aplica ruído, se o termo tem (linhas 331-334);
 3. aplica `clip`, se houver (linhas 335-336);
 4. multiplica pela `scale` (linhas 337-340);
-5. confere NaN e infinito só se `nan_policy` do grupo não é `disabled`; o padrão é `disabled` e `grupos` não o muda, então a conferência não roda (linhas 342-346, `observation_manager.py:100`, `observacoes.py:419-422`);
+5. confere NaN e infinito só se `nan_policy` do grupo não é `disabled`; o padrão é `disabled` e `grupos` não o muda, então a conferência não roda (linhas 342-346, `observation_manager.py:100`, `observacoes.py:420-423`);
 6. passa pelo buffer de atraso, se `delay_max_lag > 0` (linhas 348-351);
 7. passa pelo buffer de histórico, se `history_length > 0`, e entrega o buffer achatado (linhas 352-362). O buffer só recebe um valor novo se `update_history` é True ou se ele ainda não foi inicializado (linha 354).
 
-Depois, concatena os termos do grupo (`observation_manager.py:377-380`). Os dois grupos têm `concatenate_terms=True`. O grupo `actor` tem `enable_corruption=True`, e o `critic` tem `enable_corruption=False` (`observacoes.py:419-422`). Com `enable_corruption` False, o manager zera o ruído de cada termo (`observation_manager.py:436-437`).
+Depois, concatena os termos do grupo (`observation_manager.py:377-380`). Os dois grupos têm `concatenate_terms=True`. O grupo `actor` tem `enable_corruption=True`, e o `critic` tem `enable_corruption=False` (`observacoes.py:420-423`). Com `enable_corruption` False, o manager zera o ruído de cada termo (`observation_manager.py:436-437`).
 
 | Elemento | Valor | Referência |
 |---|---|---|
-| Termos do ator, em ordem | `giro_base`, `gravidade`, `comando`, `fase`, `juntas`, `vel_juntas`, `acao`, `tarefa`, `caixa`, `mapa` | `observacoes.py:389-400` |
-| Termos do crítico, em ordem | os mesmos do ator (com `juntas` sem viés) e depois `vel_lin_base`, `caixa_verdade`, `alvo_verdade`, `alvo_macro`, `referencia`, `niveis`, `degrau`, `massa`, `forca_caixa`, `privilegiados`, `tarefa_critico` | `observacoes.py:403-418` |
-| Escala e histórico | `Contrato.blocos_ator`: (nome, canais, escala, histórico). Escalas: `giro_base` 0,2, `vel_juntas` 0,05 e 1,0 nos demais (`knobs.py:58-63`). O histórico vem do quarto elemento de cada tupla: 5 passos em todos os blocos, exceto `mapa` (0). O campo `Contrato.historico` = 5 (`knobs.py:56`) não é lido por nenhum código lido. No crítico, `vel_lin_base` tem histórico 5 pelo literal `hist_padrao=5` (`observacoes.py:407`), e os termos fora de `blocos_ator` têm histórico 0. | `knobs.py:58-63`, `observacoes.py:368-369,373-381,405-408` |
-| Ruído do ator | uniforme em [−r, +r), somado ao valor bruto; a escala multiplica o resultado depois: `giro_base` ±0,2; `gravidade` ±0,05; `juntas` ±0,01; `vel_juntas` ±1,5 (`DR.ruido_obs`) | `knobs.py:523`, `observacoes.py:380`, `mjlab/utils/noise/noise_cfg.py:20,76-80` |
-| Termos do ator com atraso | `giro_base`, `gravidade`, `juntas`, `vel_juntas`, `mapa` | `observacoes.py:55,376-386` |
-| Atraso | `delay_min_lag` = 0, `delay_max_lag` = `DR.atraso_refino[1]` = 3, `delay_update_period` = `NUNCA` (10⁹), `delay_per_env_phase` = False | `observacoes.py:382-386`, `knobs.py:47,518` |
+| Termos do ator, em ordem | `giro_base`, `gravidade`, `comando`, `fase`, `juntas`, `vel_juntas`, `acao`, `tarefa`, `caixa`, `mapa` | `observacoes.py:390-401` |
+| Termos do crítico, em ordem | os mesmos do ator (com `juntas` sem viés) e depois `vel_lin_base`, `caixa_verdade`, `alvo_verdade`, `alvo_macro`, `referencia`, `niveis`, `degrau`, `massa`, `forca_caixa`, `privilegiados`, `tarefa_critico` | `observacoes.py:404-419` |
+| Escala e histórico | `Contrato.blocos_ator`: (nome, canais, escala, histórico). Escalas: `giro_base` 0,2, `vel_juntas` 0,05 e 1,0 nos demais (`knobs.py:58-63`). O histórico vem do quarto elemento de cada tupla: 5 passos em todos os blocos, exceto `mapa` (0). O campo `Contrato.historico` = 5 (`knobs.py:56`) não é lido por nenhum código lido. No crítico, `vel_lin_base` tem histórico 5 pelo literal `hist_padrao=5` (`observacoes.py:408`), e os termos fora de `blocos_ator` têm histórico 0. | `knobs.py:58-63`, `observacoes.py:369-370,374-382,406-409` |
+| Ruído do ator | uniforme em [−r, +r), somado ao valor bruto; a escala multiplica o resultado depois: `giro_base` ±0,2; `gravidade` ±0,05; `juntas` ±0,01; `vel_juntas` ±1,5 (`DR.ruido_obs`) | `knobs.py:523`, `observacoes.py:381`, `mjlab/utils/noise/noise_cfg.py:20,76-80` |
+| Termos do ator com atraso | `giro_base`, `gravidade`, `juntas`, `vel_juntas`, `mapa` | `observacoes.py:55,377-387` |
+| Atraso | `delay_min_lag` = 0, `delay_max_lag` = `DR.atraso_refino[1]` = 3, `delay_update_period` = `NUNCA` (10⁹), `delay_per_env_phase` = False | `observacoes.py:383-387`, `knobs.py:47,518` |
 | Entrada do ator com percepção ligada | 1 457 números (soma de canais × histórico, `mapa` uma vez) | `knobs.py:58-63,580-582` |
-| Entrada do crítico | 1 457 (os mesmos termos do ator) + 46 (`caixa_verdade` 7, `alvo_verdade` 3, `alvo_macro` 11, `referencia` 8, `niveis` 4, `degrau` 1, `massa` 1, `forca_caixa` 1, `privilegiados` 4, `tarefa_critico` 6) + 5 × (canais de `robot/imu_lin_vel`) = 1 503 + 5 × (canais). Os canais de `imu_lin_vel` ficam na seção 17. | `observacoes.py:46,267-336,403-418` |
-| Último termo do crítico | `tarefa_critico`: one-hot de 6 canais da tarefa (`TAREFAS`) | `observacoes.py:417`, `knobs.py:42` |
+| Entrada do crítico | 1 457 (os mesmos termos do ator) + 46 (`caixa_verdade` 7, `alvo_verdade` 3, `alvo_macro` 11, `referencia` 8, `niveis` 4, `degrau` 1, `massa` 1, `forca_caixa` 1, `privilegiados` 4, `tarefa_critico` 6) + 5 × (canais de `robot/imu_lin_vel`) = 1 503 + 5 × (canais). Os canais de `imu_lin_vel` ficam na seção 17. | `observacoes.py:46,268-337,404-419` |
+| Último termo do crítico | `tarefa_critico`: one-hot de 6 canais da tarefa (`TAREFAS`) | `observacoes.py:418`, `knobs.py:42` |
 
 O sorteio do atraso. O `DelayBuffer` sorteia o atraso por env, com `randint(min_lag, max_lag + 1)`, quando `(step_count + fase) % update_period == 0` (`mjlab/utils/buffers/delay_buffer.py:247-258`, `_sample_lags` em `delay_buffer.py:260`). Com `update_period` = 10⁹ e fase 0, isso vale só quando `step_count` é 0. O reset do buffer zera `step_count` (`mjlab/utils/buffers/delay_buffer.py:194-209`). Então o sorteio acontece uma vez por episódio, na primeira observação calculada depois do reset do env, e o valor vale até o fim do episódio. O teto do sorteio é o atributo `max_lag` do buffer, que o evento `atraso` e o termo `v3` ajustam (seção 6.5 e seção 9).
 
-⚠ Divergência: o comentário de `observacoes.py:54` diz atraso de 0 a 1 passo; o código sorteia em [0; `max_lag`], com `max_lag` = `DR.atraso_inicio[1]` = 0 no startup e até `DR.atraso_refino[1]` = 3 depois (`observacoes.py:382-386`, `knobs.py:518-521`, `eventos.py:244-258`).
+⚠ Divergência: o comentário de `observacoes.py:54` diz atraso de 0 a 1 passo; o código sorteia em [0; `max_lag`], com `max_lag` = `DR.atraso_inicio[1]` = 0 no startup e até `DR.atraso_refino[1]` = 3 depois (`observacoes.py:383-387`, `knobs.py:518-521`, `eventos.py:244-258`).
 
-O termo `mapa` e o termo `caixa` chamam `atualiza_percepcao`. A função roda o estimador uma vez por valor de `common_step_counter`, mesmo com dois grupos lendo (`observacoes.py:140-163`).
+O termo `mapa` e o termo `caixa` chamam `atualiza_percepcao`. A função roda o estimador uma vez por valor de `common_step_counter`, mesmo com dois grupos lendo (`observacoes.py:141-164`).
 
 ## 6. A ordem exata dentro do reset de um env (`_reset_idx`)
 
@@ -355,25 +355,25 @@ Nos termos 9, 10 e 11, as faixas valem `ini` no degrau global 0 e chegam ao valo
 | Eventos | Chama o `reset` dos termos de evento que são classe (`forca_caixa`). Esse `reset` zera a força aplicada e sorteia de novo o tempo de espera até o próximo impulso. Não reinicia o relógio de `empurrao`, que é uma função. | `mjlab/managers/event_manager.py:217-234`, `mjlab/envs/mdp/events.py:584-605` |
 | Terminações | Loga `Episode_Termination/<termo>` = número de envs resetados em que o termo disparou. Chama o `reset` dos termos que são classe. | `mjlab/managers/termination_manager.py:88-100` |
 
-**Reset do termo `cadeia`.** A classe usa o `reset` do mjlab, que chama `_resample` (`mjlab/managers/command_manager.py:99-107`). O `_resample` da `CadeiaCmd` roda assim (`comando.py:642-664`):
+**Reset do termo `cadeia`.** A classe usa o `reset` do mjlab, que chama `_resample` (`mjlab/managers/command_manager.py:99-107`). O `_resample` da `CadeiaCmd` roda assim (`comando.py:643-665`):
 
 0. O `reset` herdado do `CommandTerm` não loga métrica (o `cadeia` não tem métrica), zera `command_counter` e chama `_resample` (`mjlab/managers/command_manager.py:99-107`).
-1. Registra no balanceador o PEGAR e o BOTAR que estão abertos nos envs resetados. O resultado conta como falha quando o episódio acabou por terminação que não é `time_out` (`falhou = ~time_outs`) (`comando.py:644-648`, `comando.py:524-543`).
-2. Para cada visita de zona aberta, soma 1 às visitas da etapa, sem somar fecho (`comando.py:649-653`).
-3. Zera os buffers `v3_pegou`, `v3_perdeu`, `v3_pega_fechada`, `v3_bota_fechada`, `v3_perdeu_agora`, `v3_avancou`, `v3_aviso` e `v3_fim` (`comando.py:654-656`).
-4. Põe `v3_relogio_alvo` em 0, `v3_sigma` em 1, `v3_phi` em −1, `v3_h` em 1, `v3_phi_melhor` em 0 e `v3_v_chegada` em −1 (`comando.py:657-661`).
-5. Abre o trecho inicial da fatia do env com `_abre_trecho` (`comando.py:663-664`). Esse método sorteia a duração do trecho, publica a tarefa e, no PEGAR e no ANDAR, deixa o alvo em −1 (`comando.py:571-597`). A publicação chama `_publica`, que escreve `v3_tarefa`, `v3_freio` e `v3_degrau` e chama o `_resample` do termo `twist` nos mesmos envs (`comando.py:511-522`). Esse `_resample` sorteia `time_left`, o comando de velocidade e soma 1 em `command_counter` do `twist`.
+1. Registra no balanceador o PEGAR e o BOTAR que estão abertos nos envs resetados. O resultado conta como falha quando o episódio acabou por terminação que não é `time_out` (`falhou = ~time_outs`) (`comando.py:645-649`, `comando.py:525-544`).
+2. Para cada visita de zona aberta, soma 1 às visitas da etapa, sem somar fecho (`comando.py:650-654`).
+3. Zera os buffers `v3_pegou`, `v3_perdeu`, `v3_pega_fechada`, `v3_bota_fechada`, `v3_perdeu_agora`, `v3_avancou`, `v3_aviso` e `v3_fim` (`comando.py:655-657`).
+4. Põe `v3_relogio_alvo` em 0, `v3_sigma` em 1, `v3_phi` em −1, `v3_h` em 1, `v3_phi_melhor` em 0 e `v3_v_chegada` em −1 (`comando.py:658-662`).
+5. Abre o trecho inicial da fatia do env com `_abre_trecho` (`comando.py:664-665`). Esse método sorteia a duração do trecho, publica a tarefa e, no PEGAR e no ANDAR, deixa o alvo em −1 (`comando.py:572-598`). A publicação chama `_publica`, que escreve `v3_tarefa`, `v3_freio` e `v3_degrau` e chama o `_resample` do termo `twist` nos mesmos envs (`comando.py:512-523`). Esse `_resample` sorteia `time_left`, o comando de velocidade e soma 1 em `command_counter` do `twist`.
 
-**Reset do termo `twist`.** O `reset` do `TwistV3` (`comando.py:883-899`):
+**Reset do termo `twist`.** O `reset` do `TwistV3` (`comando.py:884-900`):
 
-1. Fecha o segmento aberto de cada env resetado, com falha quando o episódio acabou por terminação que não é `time_out` (`comando.py:886-887`). O fecho registra a nota do segmento na célula do currículo (`comando.py:763-798`).
-2. Zera o relógio `_agora`, a fase `_fase_t`, o filtro `v_filt`, o acerto de marcha e suas somas. Põe `q_filt` em 0,5 e `g_marcha` em 0 (`comando.py:888-896`).
-3. Chama o `reset` do mjlab (zera as métricas e o contador e chama `_resample`, que sorteia o comando e o `time_left`) (`comando.py:897`, `mjlab/managers/command_manager.py:99-107,117-129`).
-4. Abre o segmento novo (`comando.py:898`, `comando.py:739-755`).
+1. Fecha o segmento aberto de cada env resetado, com falha quando o episódio acabou por terminação que não é `time_out` (`comando.py:887-888`). O fecho registra a nota do segmento na célula do currículo (`comando.py:764-799`).
+2. Zera o relógio `_agora`, a fase `_fase_t`, o filtro `v_filt`, o acerto de marcha e suas somas. Põe `q_filt` em 0,5 e `g_marcha` em 0 (`comando.py:889-897`).
+3. Chama o `reset` do mjlab (zera as métricas e o contador e chama `_resample`, que sorteia o comando e o `time_left`) (`comando.py:898`, `mjlab/managers/command_manager.py:99-107,117-129`).
+4. Abre o segmento novo (`comando.py:899`, `comando.py:740-756`).
 
 O comando de velocidade do episódio novo é sorteado duas vezes, as duas depois de `v3_tarefa`, `v3_fatia` e a célula do trecho já estarem escritos: a primeira dentro do reset da `cadeia` (item 5 acima) e a segunda dentro do `super().reset` do `twist` (item 3). O segundo sorteio sobrescreve o primeiro e vale para o episódio. O `super().reset` do `twist` zera `command_counter` antes do segundo sorteio, que o deixa em 1, e o `_abre` guarda esse valor em `seg_visto`.
 
-A pose usada no fecho do segmento é `pose_ult`, gravada no `compute` do passo anterior. Ela existe porque o `_reset_idx` teletransporta o robô (item 4 da tabela 6, evento `base`), e o reset dos comandos vem depois (`comando.py:734-736,818-819`).
+A pose usada no fecho do segmento é `pose_ult`, gravada no `compute` do passo anterior. Ela existe porque o `_reset_idx` teletransporta o robô (item 4 da tabela 6, evento `base`), e o reset dos comandos vem depois (`comando.py:735-737,819-820`).
 
 ### 6.5 Os eventos de startup (uma vez, na criação do env)
 
@@ -413,13 +413,13 @@ A recompensa do passo é a soma dos termos. O PPO recebe esse total (`manager_ba
 
 O `make_env_cfg` monta um `RewardTermCfg` por termo, com `func = recompensas.<nome>`, `weight` = campo de mesmo nome em `Recompensa` e `params = {"tarefas": ...}` (`env_cfg.py:131-134`). Duas exceções: `progresso` tem peso 1,0 e `perda_caixa` tem peso −1,0, fixos no cfg (`env_cfg.py:57`).
 
-Os termos que usam `_fim` valem 0 fora das suas tarefas. `_fim` aplica `torch.where(mascara, valor, 0)` (`recompensas.py:378-382`), com a máscara de `curriculo.mascara(env, tarefas)`: True onde `v3_tarefa` está em `tarefas` (`curriculo.py:96-103`). Com `paga=True`, `_fim` também zera o valor nos envs com `v3_perdeu` True (`recompensas.py:380-381`). Os termos `perda_caixa` e `terminacao` chamam `_fim` sem `paga` (`recompensas.py:997,985`).
+Os termos que usam `_fim` valem 0 fora das suas tarefas. `_fim` aplica `torch.where(mascara, valor, 0)` (`recompensas.py:379-383`), com a máscara de `curriculo.mascara(env, tarefas)`: True onde `v3_tarefa` está em `tarefas` (`curriculo.py:96-103`). Com `paga=True`, `_fim` também zera o valor nos envs com `v3_perdeu` True (`recompensas.py:381-382`). Os termos `perda_caixa` e `terminacao` chamam `_fim` sem `paga` (`recompensas.py:1007,995`).
 
 ⚠ Divergência: o docstring de `n_terminacao` diz peso −200 no knob; o código lê `Recompensa.terminacao` = −300,0 (`recompensas.py:230`, `knobs.py:372`).
 
 Os grupos de tarefas são `TODAS` = (ANDAR, PEGAR, CARREGAR, BOTAR), `ANDAR_CARREGAR`, `PEGAR_BOTAR` e `PEGAR_CARREGAR_BOTAR` (`env_cfg.py:33-36`).
 
-Exemplos de escala. Qualquer terminação que não é `time_out` (`queda`, `caixa_perdida`, `chegada` ou `batente`) paga `1 × (−300) × 0,02` = −6,0 no passo em que dispara (`terminacao` = −300,0, `knobs.py:372`; valor 1 quando `terminated` é True e `time_outs` é False; se as duas valem True no mesmo passo, o valor é 0, `recompensas.py:229-231,982-985`). A perda da caixa paga `240 × (−1,0) × 0,02` = −4,8, no passo em que o pulso `v3_perdeu_agora` é lido (`perda_caixa` = 240,0, `knobs.py:373`, `recompensas.py:328-330,977-979`).
+Exemplos de escala. Qualquer terminação que não é `time_out` (`queda`, `caixa_perdida`, `chegada` ou `batente`) paga `1 × (−300) × 0,02` = −6,0 no passo em que dispara (`terminacao` = −300,0, `knobs.py:372`; valor 1 quando `terminated` é True e `time_outs` é False; se as duas valem True no mesmo passo, o valor é 0, `recompensas.py:229-231,992-995`). A perda da caixa paga `240 × (−1,0) × 0,02` = −4,8, no passo em que o pulso `v3_perdeu_agora` é lido (`perda_caixa` = 240,0, `knobs.py:373`, `recompensas.py:329-331,988-990`).
 
 Os 33 termos, na ordem do dicionário (`env_cfg.py:42-54`):
 
@@ -470,8 +470,8 @@ O episódio de um env acaba quando `reset_buf` é True, ou seja, quando algum te
 | `time_out` | truncamento (`time_out=True`) | todas, sem máscara | `episode_length_buf >= max_episode_length` ou `v3_fim` True ou travessia. A travessia vale só no ANDAR em terreno (`v3_fatia` = ANDAR e coluna ≠ 0): a distância no plano xy entre o `pose_ult` do `twist` e a origem da célula passa de `Terreno.dist_travessia` = 3,5 m (`knobs.py:448`), com `episode_length_buf > 2`. O término sai um passo depois da posição que passou, porque o `pose_ult` é o do passo anterior. `max_episode_length` vale 1000 no treino. | `terminacoes.py:53-72`, `env_cfg.py:138` |
 | `queda` | terminação | todas | Por tarefa (abaixo). | `terminacoes.py:35-50,86-112`, `env_cfg.py:140` |
 | `caixa_perdida` | terminação | PEGAR, CARREGAR, BOTAR | `v3_perdeu_agora` True e `Cadeia.caixa_perdida_vira_andar` False. O valor é True (`knobs.py:161`), então o termo vale sempre False no cfg atual. | `terminacoes.py:75-83,115-125`, `env_cfg.py:141-142` |
-| `chegada` | terminação | BOTAR | Primeiro contato do sensor `apoio_caixa` e `−v3_vz_caixa_ant > limite`. O limite vale `1,0 + (0,25 − 1,0) × v3_degrau / 5` m/s (`Terminacao.chegada` = (1,0; 0,25), `knobs.py:387`; `Balanceador.degraus` = 5, `knobs.py:407`). | `terminacoes.py:128-151`, `recompensas.py:464-467`, `balanceador.py:48-51`, `env_cfg.py:144` |
-| `batente` | terminação | todas | Alguma das 29 juntas com `\|q − centro\| / meio > Terminacao.batente_frac` (1,0, `knobs.py:389`; `centro` e `meio` são a média e a meia diferença de `joint_pos_limits`, `terminacoes.py:177-180`), ou `\|hip_yaw\|` de qualquer perna maior que `Terminacao.hip_yaw_max` (1,0 rad, `knobs.py:388`), e `v3_degrau >= Refino.degrau_batente` (1, `knobs.py:554`; `v3_degrau` é o degrau da tarefa publicada, `comando.py:515-521`). Os comparadores dos limites são estritos (`>`); o do degrau é `>=`. | `terminacoes.py:154-183`, `potencial.py:70-75`, `env_cfg.py:146` |
+| `chegada` | terminação | BOTAR | Primeiro contato do sensor `apoio_caixa` e `−v3_vz_caixa_ant > limite`. O limite vale `1,0 + (0,25 − 1,0) × v3_degrau / 5` m/s (`Terminacao.chegada` = (1,0; 0,25), `knobs.py:387`; `Balanceador.degraus` = 5, `knobs.py:407`). | `terminacoes.py:128-151`, `recompensas.py:465-468`, `balanceador.py:48-51`, `env_cfg.py:144` |
+| `batente` | terminação | todas | Alguma das 29 juntas com `\|q − centro\| / meio > Terminacao.batente_frac` (1,0, `knobs.py:389`; `centro` e `meio` são a média e a meia diferença de `joint_pos_limits`, `terminacoes.py:177-180`), ou `\|hip_yaw\|` de qualquer perna maior que `Terminacao.hip_yaw_max` (1,0 rad, `knobs.py:388`), e `v3_degrau >= Refino.degrau_batente` (1, `knobs.py:554`; `v3_degrau` é o degrau da tarefa publicada, `comando.py:516-522`). Os comparadores dos limites são estritos (`>`); o do degrau é `>=`. | `terminacoes.py:154-183`, `potencial.py:70-75`, `env_cfg.py:146` |
 
 A condição de `queda`, por tarefa (`terminacoes.py:35-50`). A inclinação é `incl = acos(clamp(−projected_gravity_b[z], −1, 1))` (`terminacoes.py:97`).
 
@@ -503,8 +503,8 @@ No play, o termo `v3` não existe (seção 15). Nenhum fecho roda.
 
 O fecho consome somas que o env registra durante a iteração, com `cur.registra(célula, n, soma)`. A função só acumula `n` medidas e a `soma` das notas na célula (`balanceador.py:150-153`). Duas rotinas do env registram:
 
-- **`TwistV3._fecha`** registra os segmentos de comando do ANDAR e do CARREGAR. Ela roda na fronteira de segmento, quando o contador de comandos muda (`comando.py:822-825`), e no reset do env (`comando.py:887`). Num segmento de tarefa com caixa (`seg_carrega`, tarefa diferente de ANDAR na abertura), a nota é o sucesso 0/1 de `sucesso_do_segmento`, e o segmento registra se fecha depois da âncora ou se a falha vale (`comando.py:227-244,773-794`). Na fronteira de segmento, a falha vale quando `v3_perdeu` e `seg_carrega` são True; no reset do env, quando o episódio acabou por terminação que não é `time_out` (`comando.py:824,886-887`). Num segmento do ANDAR, a nota é a média de dois canais, linear e giro. O canal comandado (norma do comando maior ou igual a `Comando.limiar_canal` = 0,02, `knobs.py:138`) vale `clamp(razão, 0, 1)`, com a razão entre a velocidade média projetada no comando e a norma do comando. O canal sem comando vale `exp(−‖v̄‖² / σ²)`, com σ = `Recompensa.sigma_rastreio` = 0,5 (`knobs.py:239`). Uma terminação que não é `time_out` zera a nota. O segmento do ANDAR registra se tem duração depois da âncora (`seg_dur > 0`) ou se a falha vale (`comando.py:778-794`).
-- **`CadeiaCmd._registra`** registra o PEGAR e o BOTAR da cadeia. O PEGAR registra na abertura do BOTAR e no reset. O BOTAR registra no fim da cadeia e no reset (`comando.py:524-543,592,618-619,644-648`). O sucesso do PEGAR é `v3_pega_fechada & ~falhou & ~v3_perdeu`, e o do BOTAR é `v3_bota_fechada & ~falhou & ~v3_perdeu` (`comando.py:68-70,91-93`). Os dois exigem também que todas as zonas da tarefa valham 0: `max(z[:4]) == 0` para o PEGAR e `max(z[4:]) == 0` para o BOTAR (`comando.py:536-540`). Sem isso, o episódio registra como falha.
+- **`TwistV3._fecha`** registra os segmentos de comando do ANDAR e do CARREGAR. Ela roda na fronteira de segmento, quando o contador de comandos muda (`comando.py:823-826`), e no reset do env (`comando.py:888`). Num segmento de tarefa com caixa (`seg_carrega`, tarefa diferente de ANDAR na abertura), a nota é o sucesso 0/1 de `sucesso_do_segmento`, e o segmento registra se fecha depois da âncora ou se a falha vale (`comando.py:226-243,774-795`). Na fronteira de segmento, a falha vale quando `v3_perdeu` e `seg_carrega` são True; no reset do env, quando o episódio acabou por terminação que não é `time_out` (`comando.py:825,887-888`). Num segmento do ANDAR, a nota é a média de dois canais, linear e giro. O canal comandado (norma do comando maior ou igual a `Comando.limiar_canal` = 0,02, `knobs.py:138`) vale `clamp(razão, 0, 1)`, com a razão entre a velocidade média projetada no comando e a norma do comando. O canal sem comando vale `exp(−‖v̄‖² / σ²)`, com σ = `Recompensa.sigma_rastreio` = 0,5 (`knobs.py:239`). Uma terminação que não é `time_out` zera a nota. O segmento do ANDAR registra se tem duração depois da âncora (`seg_dur > 0`) ou se a falha vale (`comando.py:779-795`).
+- **`CadeiaCmd._registra`** registra o PEGAR e o BOTAR da cadeia. O PEGAR registra na abertura do BOTAR e no reset. O BOTAR registra no fim da cadeia e no reset (`comando.py:525-544,593,619-620,645-649`). O sucesso do PEGAR é `v3_pega_fechada & ~falhou & ~v3_perdeu`, e o do BOTAR é `v3_bota_fechada & ~falhou & ~v3_perdeu` (`comando.py:68-70,90-92`). Os dois exigem também que todas as zonas da tarefa valham 0: `max(z[:4]) == 0` para o PEGAR e `max(z[4:]) == 0` para o BOTAR (`comando.py:537-541`). Sem isso, o episódio registra como falha.
 
 ### 9.3 O que o fecho faz
 
@@ -564,7 +564,7 @@ O `PPOPorTarefa.compute_returns` (`algoritmo.py:137-169`) executa:
 2. Confere que as 6 últimas colunas da observação do crítico somam 1 em cada amostra, com tolerância de 1e-3 (`algoritmo.py:149-153`).
 3. Recalcula a vantagem crua `retornos − valores` (`algoritmo.py:157`) e o grupo de cada amostra (`algoritmo.py:158`).
 4. Substitui `st.advantages` pela vantagem normalizada por grupo (`algoritmo.py:159`).
-5. Se `fatia_alvo` existe, atualiza `v_grupo`: soma e conta os valores do rollout por grupo, e `v_grupo` vira `soma / contagem` nos grupos com amostra e mantém o valor anterior nos demais (`algoritmo.py:160-169`). O vetor `v_grupo` tem `1 + 6 × n` posições, com `n` = largura da fatia `alvo_macro` do crítico = 11 (`algoritmo.py:162-163`, `observacoes.py:46`).
+5. Se `fatia_alvo` existe, atualiza `v_grupo`: soma e conta os valores do rollout por grupo, e `v_grupo` vira `soma / contagem` nos grupos com amostra e mantém o valor anterior nos demais (`algoritmo.py:160-169`). O vetor `v_grupo` tem `1 + 6 × n` posições, com `n` = largura da fatia `alvo_macro` do crítico = 10 (`algoritmo.py:162-163`, `observacoes.py:46`).
 
 ### 10.4 `update`
 
@@ -680,7 +680,7 @@ O `estado()` do currículo devolve `it`, as células (`aberta`, `s`, `n`), os ac
 2. Se `load_cfg` é `None` e alguma chave do crítico do checkpoint não existe no crítico atual ou tem forma diferente, define `load_cfg = {"actor": True, "critic": False, "optimizer": False, "iteration": True}` e imprime um aviso (`runner.py:97-101`). Nesse caso, o crítico e o otimizador nascem novos. A conferência olha só as chaves do checkpoint. Uma chave que existe só no crítico atual não dispara a troca.
 3. Chama o `load` do mjlab (`runner.py:102`). Ele migra formatos antigos de checkpoint, chama `alg.load`, troca `current_learning_iteration` por `iter` se `load_cfg["iteration"]` é verdadeiro e restaura `common_step_counter` de `infos["env_state"]` (`mjlab/rl/runner.py:97-141`, `ppo.py:372-394`).
 4. Se `infos` não tem `v3_curriculo` ou o valor é vazio, imprime um aviso e devolve. O currículo começa do zero (`runner.py:103-109`).
-5. Senão, chama `v3_cur.carrega(estado)` e imprime `currículo restaurado: it=<it>` (`runner.py:110-111`). O `carrega` restaura células, acumuladores, níveis, degraus, travas de DR, `it_abertura`, `rampa`, zonas e, na chave `terreno`, as linhas por coluna, as visitas e as travessias. Num checkpoint sem a chave, as colunas 1 a 8 voltam à `linha_min` sem visitas. Cada linha lida vale `max(linha lida, linha_min)`: um checkpoint com linhas abaixo de 1 sobe a 1. O `nivel_ter` do ANDAR no checkpoint não volta: o nível de terreno dele é a linha por coluna. Limita o nível de cada uma das quatro tarefas ao máximo atual dela (`balanceador.py:409-446`). Não restaura `taxa`: o valor volta a −1 só quando o estado da zona tem tamanho diferente do atual (`balanceador.py:439-446`).
+5. Senão, chama `v3_cur.carrega(estado)` e imprime `currículo restaurado: it=<it>` (`runner.py:110-111`). O `carrega` restaura células, acumuladores, níveis, degraus, travas de DR, `it_abertura`, `rampa`, zonas e, na chave `terreno`, as linhas por coluna, as visitas e as travessias. Num checkpoint sem a chave, as colunas 1 a 8 voltam à `linha_min` sem visitas. Cada linha lida vale `max(linha lida, linha_min)`: um checkpoint com linhas abaixo de 1 sobe a 1. O `nivel_ter` do ANDAR no checkpoint não volta: o nível de terreno dele é a linha por coluna. Limita o nível de cada uma das quatro tarefas ao máximo atual dela (`balanceador.py:409-447`). Não restaura `taxa`: o valor volta a −1 só quando o estado da zona tem tamanho diferente do atual (`balanceador.py:439-447`).
 
 ## 14. A pasta de log e os checkpoints
 
@@ -715,7 +715,7 @@ Consequências do `cfg.curriculum` vazio:
 - O fecho da iteração nunca roda (seção 9.1).
 - `v3_iter` fica em −1 (`curriculo.py:58-59`).
 - `eventos.atraso` só roda no startup, com `DR.atraso_inicio[1]` = 0. O teto do atraso nunca sobe, então o sorteio do atraso dá 0 (seção 5.6).
-- O objeto `v3_cur` existe, porque o construtor do `CadeiaCmd` o cria (`comando.py:293`). O estado dele vem do checkpoint, carregado pelo `RunnerV3.load` (`runner.py:103-111`).
+- O objeto `v3_cur` existe, porque o construtor do `CadeiaCmd` o cria (`comando.py:292`). O estado dele vem do checkpoint, carregado pelo `RunnerV3.load` (`runner.py:103-111`).
 - Os sorteios que leem `cur.dr()` e `cur.nivel(...)` (atritos, `vies_imu`, `cena`, `fatia`) usam o estado restaurado.
 
 O `g1_v3/play.py` importa `g1_v3.tarefa` e chama `mjlab.scripts.play.main` (`play.py:7-11`). O restante do play vem do script do mjlab (`mjlab/scripts/play.py:59-209`):
@@ -754,7 +754,7 @@ O `Logger` do rsl_rl acumula e agrega em quatro níveis.
 | `Episode_Reward/<termo>` | média, sobre os envs resetados, da soma do episódio do termo (já com `dt`) dividida por `max_episode_length_s` = 20,0 s | `reward_manager.py:100-111` |
 | `Episode_Termination/<termo>` | número de envs resetados em que o termo disparou | `termination_manager.py:88-97` |
 | `Episode_Metrics/<termo>` | métrica de `metricas.py` conforme o `reduce` (seção 16.3) | `metrics_manager.py:107-133` |
-| `Metrics/<comando>/<métrica>` | métricas do termo de comando. O `cadeia` não tem métrica. O `twist` tem `error_vel_xy`, `error_vel_yaw` (fabricante) e `razao_marcha`, `acerto_relogio`, `eficiencia_min`, `eficiencia_media`, `segmentos`. | `command_manager.py:99-107,241-247`, `velocity_command.py:50-51`, `comando.py:690,707-708` |
+| `Metrics/<comando>/<métrica>` | métricas do termo de comando. O `cadeia` não tem métrica. O `twist` tem `error_vel_xy`, `error_vel_yaw` (fabricante) e `razao_marcha`, `acerto_relogio`, `eficiencia_min`, `eficiencia_media`, `segmentos`. | `command_manager.py:99-107,241-247`, `velocity_command.py:50-51`, `comando.py:691,708-709` |
 | `Curriculum/v3/<chave>` | o dicionário que o termo `v3` devolve (seção 6.2) | `curriculum_manager.py:95-110`, `curriculo.py:130-146` |
 | `Episodio/<nome>` | valor por episódio dos termos de métrica que são classe | `metricas.py:81-90` |
 
@@ -784,13 +784,13 @@ Nos termos com `reduce="last"` e a marca "flag", o `__call__` devolve 1 se o epi
 | `forca_de_pouso` | `mean` | Média, sobre os pés no passo do primeiro contato, da norma da força do contato, em N. 0 nos outros passos. | `metricas.py:169-174` |
 | `passo_medio` | `last` | Classe. Média corrente, desde o reset, do comprimento do passo no toque, em m. Só conta toque com a norma xy do comando maior ou igual a `Comando.limiar_canal` = 0,02 (`knobs.py:138`). O comprimento vem de `recompensas.comprimento_do_passo`. | `metricas.py:177-220`, `metricas.py:550-554` |
 | `fracao_mapa_visto` | `mean` | Fração das confianças do mapa (a segunda metade do vetor `v3_mapa_obs`, de 882 canais, `knobs.py:62`; são 441) acima de `Percepcao.limiar_visto` = 0,5 (`knobs.py:510`). 0 sem mapa. | `metricas.py:223-233`, `metricas.py:555-556` |
-| `phi_P0`, `phi_P1`, `phi_P2`, `phi_P3`, `phi_B1`, `phi_B2`, `phi_B3` | `last` | Classe, flag "teve o alvo". Soma o potencial `v3_phi` nos passos em que `v3_alvo_idx` é o alvo e a tarefa tem caixa (PEGAR, CARREGAR ou BOTAR). `Episodio/phi_<alvo>` = média desse potencial no episódio. | `metricas.py:246-271,559-560` |
+| `phi_P0`, `phi_P1`, `phi_P2`, `phi_P3`, `phi_B1`, `phi_B3` | `last` | Classe, flag "teve o alvo". Soma o potencial `v3_phi` nos passos em que `v3_alvo_idx` é o alvo e a tarefa tem caixa (PEGAR, CARREGAR ou BOTAR). `Episodio/phi_<alvo>` = média desse potencial no episódio. | `metricas.py:246-271,559-560` |
 | `tempo_P0` ... `tempo_B3` (7 termos) | `last` | Classe, flag "teve o alvo". Conta os passos em que `v3_alvo_idx` é o alvo e a tarefa tem caixa. `Episodio/tempo_<alvo>` = passos × `step_dt`, em s. | `metricas.py:274-295,559-561` |
 | `inclinacao_caixa_p3` | `max` | Inclinação da caixa, em rad, no passo em que o alvo é P3. 0 nos outros passos. | `metricas.py:330-336,562` |
 | `forca_robo_caixa` | `mean` | Soma dos módulos das forças do sensor `caixa_robo`, em N. | `metricas.py:339-346,563` |
 | `deslocamento_caixa_laje` | `max` | Classe. Deslocamento xy da caixa desde a posição do primeiro passo com alvo P0, nos passos com alvo P0, P1 ou P2, em m. 0 fora deles. | `metricas.py:349-374,564` |
 | `velocidade_de_chegada` | `last` | Classe, flag "teve toque" (`v3_v_chegada >= 0`). `Episodio/velocidade_de_chegada` = `v3_v_chegada`, a velocidade de descida da caixa no primeiro contato com a laje no BOTAR, em m/s. | `metricas.py:377-396,565` |
-| `deslocamento_depois_do_apoio` | `last` | Classe, flag "teve apoio". Maior deslocamento xy da caixa em relação a `v3_ponto_apoio` nos passos com alvo B2 ou B3 e sem `v3_perdeu`. `Episodio/deslocamento_depois_do_apoio` = esse maior valor, em m. | `metricas.py:399-425,566` |
+| `deslocamento_depois_do_apoio` | `last` | Classe, flag "teve apoio". Maior deslocamento xy da caixa em relação a `v3_ponto_apoio` nos passos com alvo B3 e sem `v3_perdeu`. `Episodio/deslocamento_depois_do_apoio` = esse maior valor, em m. | `metricas.py:399-425,566` |
 | `idade_leituras` | `mean` | Idade, em s, da leitura do estimador da caixa (coluna 7 de `saida_b`). 0 onde a tarefa não tem caixa. 0 se o estimador ou a odometria não existem. | `metricas.py:495-508,567` |
 | `fracao_avisos` | `mean` | O latch `v3_aviso` como 0 ou 1. A média do episódio é a fração dos passos com o aviso ligado. | `metricas.py:511-520,568` |
 | `fracao_fora_da_plataforma` | `last` | Classe, flag "teve passo de evento". Evento: tarefa CARREGAR, fatia B e episódio de terreno (`terrain_types > 0`). Conta os passos em que o chão sob a pelve difere do z da origem em mais de 1 cm. `Episodio/fracao_fora_da_plataforma` = passos fora ÷ passos do evento. | `metricas.py:428-457,569` |
@@ -801,7 +801,7 @@ Dois comentários sobre a leitura dos termos de classe com flag. O termo roda no
 
 ## 17. Não determinado pelo código lido
 
-- Não determinado pelo código lido: o número de canais de `robot/imu_lin_vel`, que entra no termo `vel_lin_base` do crítico (`observacoes.py:406-407`). O `g1.xml` declara o sensor como `velocimeter`, mas o código lido não fixa o número de canais. Com 3 canais, a entrada do crítico seria 1 518. A dimensão de `caixa_verdade` (7), `alvo_verdade` (3), `referencia` (8), `niveis` (4) e `privilegiados` (4) vem das docstrings das funções, e não de uma instrução que o código lido execute como contagem.
+- Não determinado pelo código lido: o número de canais de `robot/imu_lin_vel`, que entra no termo `vel_lin_base` do crítico (`observacoes.py:407-408`). O `g1.xml` declara o sensor como `velocimeter`, mas o código lido não fixa o número de canais. Com 3 canais, a entrada do crítico seria 1 518. A dimensão de `caixa_verdade` (7), `alvo_verdade` (3), `referencia` (8), `niveis` (4) e `privilegiados` (4) vem das docstrings das funções, e não de uma instrução que o código lido execute como contagem.
 - Não determinado pelo código lido: o que `Sensor.reset` faz em cada subclasse de sensor além de invalidar o cache (`mjlab/sensor/sensor.py:129-139`). As subclasses de sensor não foram lidas.
 - Não determinado pelo código lido: se os 9 grupos de atuadores caem num só buffer de atraso fundido. A regra de fusão está em `mjlab/actuator/builtin_group.py:111-121` (mesma classe, mesmo tipo de transmissão e mesma configuração de atraso), mas o valor da propriedade `has_delay` não foi lido.
 - Não determinado pelo código lido: o que `NativeMujocoViewer` e `ViserPlayViewer` fazem fora de `_execute_step` (`mjlab/viewer/base.py:282-294`), por exemplo como o viewer reage a um reset.

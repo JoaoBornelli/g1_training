@@ -1,6 +1,6 @@
 # Tarefa ANDAR
 
-Código descrito: `g1_v3` no commit `7c89fd6`.
+Código descrito: `g1_v3` no commit `43f5d81`.
 
 Fontes lidas:
 - `g1_v3/env_cfg.py`, `knobs.py`, `comando.py`, `eventos.py`, `balanceador.py`, `curriculo.py`, `recompensas.py`, `terminacoes.py`, `observacoes.py`, `cena.py`, `metricas.py`.
@@ -28,27 +28,27 @@ Ação. A ação da política tem 29 valores, um por junta. O alvo de cada junta
 Termos usados daqui em diante:
 
 - Env: um dos mundos de simulação que rodam em paralelo. Cada env tem um robô e uma cena.
-- Tarefa: o rótulo que diz o que o env faz agora. Fica no buffer `v3_tarefa`. `TAREFAS` tem seis nomes e o ANDAR é o índice 0 (`knobs.py:42`, `comando.py:30`). O env publica só as quatro primeiras (`comando.py:516`).
+- Tarefa: o rótulo que diz o que o env faz agora. Fica no buffer `v3_tarefa`. `TAREFAS` tem seis nomes e o ANDAR é o índice 0 (`knobs.py:42`, `comando.py:30`). O env publica só as quatro primeiras (`comando.py:517`).
 - Fatia: o grupo de episódios que seguem a mesma lista de trechos. `FATIAS` = ANDAR, B, C (`knobs.py:43`). O env recebe a fatia no reset.
-- Trecho: a parte do episódio que tem uma tarefa só e uma duração sorteada (`comando.py:163-194`).
-- Cadeia: o termo de comando `cadeia`. Ele guarda o trecho corrente e publica a tarefa (`comando.py:282-287`).
-- Twist: o termo de comando `twist`. Ele guarda o comando de velocidade (`comando.py:693`).
+- Trecho: a parte do episódio que tem uma tarefa só e uma duração sorteada (`comando.py:162-193`).
+- Cadeia: o termo de comando `cadeia`. Ele guarda o trecho corrente e publica a tarefa (`comando.py:281-286`).
+- Twist: o termo de comando `twist`. Ele guarda o comando de velocidade (`comando.py:694`).
 
 ### 1.1 Quando o env está na tarefa ANDAR
 
-O env está no ANDAR quando `v3_tarefa` vale 0. A tabela de trechos define quatro situações (`comando.py:175-180`).
+O env está no ANDAR quando `v3_tarefa` vale 0. A tabela de trechos define quatro situações (`comando.py:174-179`).
 
 | Situação | Fatia | Posição do trecho | Duração | Comando de velocidade |
 |---|---|---|---|---|
-| ANDAR pleno | ANDAR | único (`comando.py:176`) | `Cadeia.episodio_s` = 20,0 s, valor fixo (`knobs.py:160`) | sorteado (seção 3) |
-| Espera antes do PEGAR | B | primeiro (`comando.py:177`) | U(`Cadeia.espera_s`) = U(0,5; 1,0) s (`knobs.py:154`) | zero |
-| Espera antes do PEGAR | C | primeiro (`comando.py:178`) | U(0,5; 1,0) s | zero |
-| ANDAR final | C | último (`comando.py:179`) | `Cadeia.andar_final_s` = 1,5 s, valor fixo (`knobs.py:157`) | zero |
-| ANDAR depois da perda da caixa | B ou C | do instante da perda até o fim do episódio | o trecho congela (`comando.py:613-616`) | zero |
+| ANDAR pleno | ANDAR | único (`comando.py:175`) | `Cadeia.episodio_s` = 20,0 s, valor fixo (`knobs.py:160`) | sorteado (seção 3) |
+| Espera antes do PEGAR | B | primeiro (`comando.py:176`) | U(`Cadeia.espera_s`) = U(0,5; 1,0) s (`knobs.py:154`) | zero |
+| Espera antes do PEGAR | C | primeiro (`comando.py:177`) | U(0,5; 1,0) s | zero |
+| ANDAR final | C | último (`comando.py:178`) | `Cadeia.andar_final_s` = 1,5 s, valor fixo (`knobs.py:157`) | zero |
+| ANDAR depois da perda da caixa | B ou C | do instante da perda até o fim do episódio | o trecho congela (`comando.py:614-617`) | zero |
 
-O comando é zero nas situações com caixa porque o twist só sorteia velocidade para "ANDAR na fatia ANDAR" e para "CARREGAR na fatia B" (`comando.py:909`).
+O comando é zero nas situações com caixa porque o twist só sorteia velocidade para "ANDAR na fatia ANDAR" e para "CARREGAR na fatia B" (`comando.py:910`).
 
-A caixa perdida vira ANDAR só com `Cadeia.caixa_perdida_vira_andar` = True (`knobs.py:161`). Com essa chave, o env publica a tarefa ANDAR no passo da perda e marca `v3_perdeu` (`comando.py:415-423`). A perda vale quando a caixa cai, é arremessada ou sai da laje (`comando.py:59-65`). A condição completa fica fora deste documento.
+A caixa perdida vira ANDAR só com `Cadeia.caixa_perdida_vira_andar` = True (`knobs.py:161`). Com essa chave, o env publica a tarefa ANDAR no passo da perda e marca `v3_perdeu` (`comando.py:413-421`). A perda vale quando a caixa cai, é arremessada ou sai da laje (`comando.py:59-65`). A condição completa fica fora deste documento.
 
 Resumo do que a tarefa ANDAR significa no código: o robô mantém o equilíbrio e segue um comando de velocidade (vx, vy, wz) no frame da base. O comando entra no ator pelo termo `comando`.
 
@@ -71,7 +71,7 @@ A fatia B abre no fecho de iteração em que o nível do ANDAR é ≥ `Balancead
 
 ### 1.3 Sorteio da tarefa
 
-Não existe um sorteio separado para a tarefa. A fatia escolhe o primeiro trecho da tabela, e o trecho dá a tarefa (`comando.py:664`, `comando.py:578`). Para o ANDAR pleno, o trecho único tem duração `lo + (hi − lo)·U`, com `lo` = `hi` = 20,0 s. O valor é fixo (`comando.py:581-582`). O sorteio acontece no reset, em `_abre_trecho`.
+Não existe um sorteio separado para a tarefa. A fatia escolhe o primeiro trecho da tabela, e o trecho dá a tarefa (`comando.py:665`, `comando.py:579`). Para o ANDAR pleno, o trecho único tem duração `lo + (hi − lo)·U`, com `lo` = `hi` = 20,0 s. O valor é fixo (`comando.py:582-583`). O sorteio acontece no reset, em `_abre_trecho`.
 
 ### 1.4 Sorteio do terreno e da célula do ANDAR
 
@@ -196,20 +196,20 @@ O ANDAR não carrega nada. A caixa de 1,0 kg está parada na laje estacionada. O
 
 ### 2.8 Comando, trecho e estado de episódio
 
-Depois dos eventos, o termo `cadeia` roda `_resample` (`comando.py:642-664`). Ele faz, nesta ordem:
+Depois dos eventos, o termo `cadeia` roda `_resample` (`comando.py:643-665`). Ele faz, nesta ordem:
 
-1. Registra no currículo o PEGAR e o BOTAR que estavam abertos. O ANDAR não tem registro aqui (`comando.py:646-648`). Em seguida, conta como falha a visita de zona aberta no reset e a encerra; o ANDAR não abre visita (`comando.py:649-653`).
-2. Zera os flags do episódio: `v3_pegou`, `v3_perdeu`, `v3_pega_fechada`, `v3_bota_fechada`, `v3_perdeu_agora`, `v3_avancou`, `v3_aviso`, `v3_fim` (`comando.py:654-656`).
-3. Zera `v3_relogio_alvo`, põe `v3_sigma` = 1,0, `v3_phi` = −1,0, `v3_h` = 1,0, `v3_phi_melhor` = 0,0, `v3_v_chegada` = −1,0 e `v3_cima_caixa_b` = (0, 0, 1) (`comando.py:657-662`).
-4. Abre o primeiro trecho da fatia (`comando.py:664`). A abertura sorteia a duração, põe `v3_trecho`, zera o relógio do trecho e o aviso e publica a tarefa (`comando.py:571-590`).
+1. Registra no currículo o PEGAR e o BOTAR que estavam abertos. O ANDAR não tem registro aqui (`comando.py:647-649`). Em seguida, conta como falha a visita de zona aberta no reset e a encerra; o ANDAR não abre visita (`comando.py:650-654`).
+2. Zera os flags do episódio: `v3_pegou`, `v3_perdeu`, `v3_pega_fechada`, `v3_bota_fechada`, `v3_perdeu_agora`, `v3_avancou`, `v3_aviso`, `v3_fim` (`comando.py:655-657`).
+3. Zera `v3_relogio_alvo`, põe `v3_sigma` = 1,0, `v3_phi` = −1,0, `v3_h` = 1,0, `v3_phi_melhor` = 0,0, `v3_v_chegada` = −1,0 e `v3_cima_caixa_b` = (0, 0, 1) (`comando.py:658-663`).
+4. Abre o primeiro trecho da fatia (`comando.py:665`). A abertura sorteia a duração, põe `v3_trecho`, zera o relógio do trecho e o aviso e publica a tarefa (`comando.py:572-591`).
 
-A publicação grava `v3_tarefa` = ANDAR, `v3_freio` = nível do ANDAR + 1 e `v3_degrau` = degrau de refino do ANDAR (`comando.py:511-522`). Depois ela chama `twist._resample` (`comando.py:522`). Na abertura de um trecho ANDAR, o alvo da cadeia fica em −1 (`comando.py:588-590`). A publicação da perda da caixa não mexe nesse índice: no passo da perda ele vira B3 (índice 6) (`comando.py:418`), e o B3 da caixa perdida fecha pela pose de pé (`comando.py:457`, `comando.py:463-469`, `comando.py:478-484`). Quando o B3 fecha, o índice volta a −1 e `v3_bota_fechada` fica verdadeiro (`comando.py:495-504`, `alvos.py:199-214`).
+A publicação grava `v3_tarefa` = ANDAR, `v3_freio` = nível do ANDAR + 1 e `v3_degrau` = degrau de refino do ANDAR (`comando.py:512-523`). Depois ela chama `twist._resample` (`comando.py:523`). Na abertura de um trecho ANDAR, o alvo da cadeia fica em −1 (`comando.py:589-591`). A publicação da perda da caixa não mexe nesse índice: no passo da perda ele vira B3 (índice 6) (`comando.py:416`), e o B3 da caixa perdida fecha pela pose de pé (`comando.py:455`, `comando.py:461-470`, `comando.py:479-485`). Quando o B3 fecha, o índice volta a −1 e `v3_bota_fechada` fica verdadeiro (`comando.py:496-505`, `alvos.py:200-215`).
 
-O termo `twist` roda depois da cadeia (`env_cfg.py:118-128`). O `reset` do twist fecha o segmento do episódio anterior com `falha` = não foi `time_out` (`comando.py:886-887`). Depois ele zera `_agora`, a fase da marcha, o filtro de velocidade `v_filt`, o filtro do acerto do relógio (`q_filt` = 0,5), o fator `g_marcha` e os acumuladores (`comando.py:888-896`). Por fim, ele chama `super().reset`, que sorteia o comando de novo (`comando.py:897`). Por isso o comando é sorteado duas vezes no reset: a primeira vez pela publicação da cadeia e a segunda pelo `reset` do twist. Vale o segundo sorteio. Só nele o alvo de rumo do ANDAR de terreno é fixado: o `_agora` do twist já vale 0 e a pose da base já é a nova (seção 3.4). O twist abre o segmento com o comando vigente (`comando.py:898`).
+O termo `twist` roda depois da cadeia (`env_cfg.py:118-128`). O `reset` do twist fecha o segmento do episódio anterior com `falha` = não foi `time_out` (`comando.py:887-888`). Depois ele zera `_agora`, a fase da marcha, o filtro de velocidade `v_filt`, o filtro do acerto do relógio (`q_filt` = 0,5), o fator `g_marcha` e os acumuladores (`comando.py:889-897`). Por fim, ele chama `super().reset`, que sorteia o comando de novo (`comando.py:898`). Por isso o comando é sorteado duas vezes no reset: a primeira vez pela publicação da cadeia e a segunda pelo `reset` do twist. Vale o segundo sorteio. Só nele o alvo de rumo do ANDAR de terreno é fixado: o `_agora` do twist já vale 0 e a pose da base já é a nova (seção 3.4). O twist abre o segmento com o comando vigente (`comando.py:899`).
 
 ### 2.9 Atraso e ruído de observação
 
-O atraso é sorteado uma vez por episódio. O `DelayBuffer` zera o lag e o contador de passos no reset (`delay_buffer.py:194-208`). No primeiro `compute` depois do reset, o buffer sorteia um lag inteiro uniforme entre `min_lag` e `max_lag`, por env. Não existe novo sorteio no episódio porque `delay_update_period` = `NUNCA` = 10⁹ passos (`delay_buffer.py:247-258`, `cena.py:196-197`, `observacoes.py:383-385`, `knobs.py:47`). O teto efetivo é `max_lag`, definido na seção 2.1. Enquanto o buffer tem poucas amostras, o lag aplicado é no máximo `amostras − 1` (`delay_buffer.py:242`). Cada termo de observação do ator com atraso tem um buffer, com um lag por env (`observation_manager.py:466-475`, `delay_buffer.py:269-278`). O atuador tem um buffer por grupo de atuador, e grupos fundidos compartilham o buffer (`cena.py:188-198`, `eventos.py:253-255`, `actuator.py:314-322`).
+O atraso é sorteado uma vez por episódio. O `DelayBuffer` zera o lag e o contador de passos no reset (`delay_buffer.py:194-208`). No primeiro `compute` depois do reset, o buffer sorteia um lag inteiro uniforme entre `min_lag` e `max_lag`, por env. Não existe novo sorteio no episódio porque `delay_update_period` = `NUNCA` = 10⁹ passos (`delay_buffer.py:247-258`, `cena.py:196-197`, `observacoes.py:384-386`, `knobs.py:47`). O teto efetivo é `max_lag`, definido na seção 2.1. Enquanto o buffer tem poucas amostras, o lag aplicado é no máximo `amostras − 1` (`delay_buffer.py:242`). Cada termo de observação do ator com atraso tem um buffer, com um lag por env (`observation_manager.py:466-475`, `delay_buffer.py:269-278`). O atuador tem um buffer por grupo de atuador, e grupos fundidos compartilham o buffer (`cena.py:188-198`, `eventos.py:253-255`, `actuator.py:314-322`).
 
 ### 2.10 O primeiro passo depois do reset
 
@@ -234,17 +234,17 @@ Por isso a recompensa e a terminação de um passo leem o estado dos comandos gr
 
 ## 3. Comando ou alvo
 
-O robô recebe um comando de velocidade (vx, vy, wz) no frame da base. O vx é para a frente, o vy é para a esquerda e o wz é o giro em torno do eixo vertical. O comando fica em `vel_command_b` do twist (`velocity_command.py:38`, `velocity_command.py:57-59`). O ANDAR não tem alvo de posição. O alvo da cadeia é −1 na abertura do trecho ANDAR (`comando.py:588-590`). Depois da perda da caixa ele vale B3 até o B3 fechar (seção 2.8).
+O robô recebe um comando de velocidade (vx, vy, wz) no frame da base. O vx é para a frente, o vy é para a esquerda e o wz é o giro em torno do eixo vertical. O comando fica em `vel_command_b` do twist (`velocity_command.py:38`, `velocity_command.py:57-59`). O ANDAR não tem alvo de posição. O alvo da cadeia é −1 na abertura do trecho ANDAR (`comando.py:589-591`). Depois da perda da caixa ele vale B3 até o B3 fechar (seção 2.8).
 
 ### 3.1 Como o twist sorteia o comando
 
-O twist sorteia o comando em `_resample_command` (`comando.py:901-945`). Para um env de ANDAR na fatia ANDAR:
+O twist sorteia o comando em `_resample_command` (`comando.py:902-946`). Para um env de ANDAR na fatia ANDAR:
 
-1. A célula é a `terreno` se o env está num episódio de terreno (`terrain_types ≠ 0`). Senão, a célula é sorteada entre as células abertas do ANDAR com a fração da célula `terreno` forçada a zero (`comando.py:918-922`, `balanceador.py:308-318`). Como a célula `andar` é a única restante, o sorteio sempre devolve `andar`.
-2. O nível da velocidade é `v3_cur.nivel("ANDAR")` no instante do sorteio (`comando.py:924`).
-3. A função `sorteia_velocidade` devolve (vx, vy, wz) (`comando.py:925-929`).
+1. A célula é a `terreno` se o env está num episódio de terreno (`terrain_types ≠ 0`). Senão, a célula é sorteada entre as células abertas do ANDAR com a fração da célula `terreno` forçada a zero (`comando.py:919-923`, `balanceador.py:308-318`). Como a célula `andar` é a única restante, o sorteio sempre devolve `andar`.
+2. O nível da velocidade é `v3_cur.nivel("ANDAR")` no instante do sorteio (`comando.py:925`).
+3. A função `sorteia_velocidade` devolve (vx, vy, wz) (`comando.py:926-930`).
 
-A função `sorteia_velocidade` para o ANDAR segue estes passos (`comando.py:125-147`). Os tetos usam `n` = nível:
+A função `sorteia_velocidade` para o ANDAR segue estes passos (`comando.py:124-146`). Os tetos usam `n` = nível:
 
 | Teto | Fórmula | Knobs e valores |
 |---|---|---|
@@ -253,11 +253,11 @@ A função `sorteia_velocidade` para o ANDAR segue estes passos (`comando.py:125
 | `tras` | `min(andar_inicio + andar_passo·n, tras_teto_max)` | `Comando.tras_teto_max` = 0,5 (`knobs.py:123`) |
 | `giro` | `min(andar_giro_inicio + andar_passo·n, giro_tetos[-1])` | `Comando.andar_giro_inicio` = 0,3 (`knobs.py:131`), `Comando.giro_tetos[-1]` = 0,5 (`knobs.py:125`) |
 
-Na célula `terreno`, `frente` e `tras` ainda passam por `min(·, Comando.terreno_v_max)` com `terreno_v_max` = 1,0 (`knobs.py:148`, `comando.py:131-132`). Esse corte não muda nada, porque `frente` ≤ 1,0 e `tras` ≤ 0,5. O corte vale só para a escolha dos tetos: na célula `terreno` o `tras` não entra no sorteio (adiante).
+Na célula `terreno`, `frente` e `tras` ainda passam por `min(·, Comando.terreno_v_max)` com `terreno_v_max` = 1,0 (`knobs.py:148`, `comando.py:130-131`). Esse corte não muda nada, porque `frente` ≤ 1,0 e `tras` ≤ 0,5. O corte vale só para a escolha dos tetos: na célula `terreno` o `tras` não entra no sorteio (adiante).
 
-O sorteio em si (`comando.py:136-146`). Na célula `terreno` o código faz só o passo 1 e põe `vx = frente · r`, `vy = 0` e `wz = 0` (`comando.py:137-138`). O ANDAR de terreno recebe só comando para a frente. O giro dele vem do rumo (seção 3.4). Os passos 5 a 7 valem para as duas células.
+O sorteio em si (`comando.py:135-145`). Na célula `terreno` o código faz só o passo 1 e põe `vx = frente · r`, `vy = 0` e `wz = 0` (`comando.py:136-137`). O ANDAR de terreno recebe só comando para a frente. O giro dele vem do rumo (seção 3.4). Os passos 5 a 7 valem para as duas células.
 
-Cada U abaixo é um sorteio uniforme em [0; 1) novo e independente, tirado de `v3_gerador` (`comando.py:98-99`).
+Cada U abaixo é um sorteio uniforme em [0; 1) novo e independente, tirado de `v3_gerador` (`comando.py:97-98`).
 
 1. `r = sqrt(U)` e `ang = π·(U − 0,5)`. O ângulo vai de −π/2 a +π/2.
 2. O semieixo x é `+frente` com probabilidade `frente / (frente + tras)` e `−tras` com a probabilidade restante.
@@ -286,7 +286,7 @@ O nível máximo do ANDAR é `round((frente_tetos[-1] − andar_inicio) / andar_
 
 ⚠ Divergência: o comentário em `balanceador.py:71` diz que o ANDAR tem 10 níveis; o código dá 7 (`balanceador.py:72`).
 
-Os knobs `Comando.piso_velocidade`, `Comando.piso_lado`, `Comando.frente_tetos[0:-1]` e `Comando.giro_tetos[0:-1]` não entram no sorteio do ANDAR. Eles servem ao CARREGAR (`comando.py:102-110`, `comando.py:148-158`).
+Os knobs `Comando.piso_velocidade`, `Comando.piso_lado`, `Comando.frente_tetos[0:-1]` e `Comando.giro_tetos[0:-1]` não entram no sorteio do ANDAR. Eles servem ao CARREGAR (`comando.py:101-109`, `comando.py:147-157`).
 
 ### 3.2 Quando o comando muda
 
@@ -294,29 +294,29 @@ O twist sorteia o comando nestes momentos:
 
 | Momento | Mecanismo | Fonte |
 |---|---|---|
-| No reset do episódio (duas vezes; vale a segunda) | `cadeia._publica` e `twist.reset` | `comando.py:522`, `comando.py:897` |
+| No reset do episódio (duas vezes; vale a segunda) | `cadeia._publica` e `twist.reset` | `comando.py:523`, `comando.py:898` |
 | Quando `time_left` do twist chega a 0 ou menos | `CommandTerm.compute` | `command_manager.py:109-115` |
-| Quando o trecho muda e a cadeia publica uma tarefa nova. No ANDAR pleno o trecho nunca muda. A publicação também acontece na perda da caixa, e aí o comando do ANDAR é zero (seção 1.1) | `cadeia._publica` | `comando.py:423`, `comando.py:522` |
+| Quando o trecho muda e a cadeia publica uma tarefa nova. No ANDAR pleno o trecho nunca muda. A publicação também acontece na perda da caixa, e aí o comando do ANDAR é zero (seção 1.1) | `cadeia._publica` | `comando.py:421`, `comando.py:523` |
 
 Cada sorteio do comando também sorteia o próximo `time_left` = U(`Comando.reamostra_s`) = U(3,0; 8,0) s, passado ao twist como `resampling_time_range` (`knobs.py:137`, `env_cfg.py:122-123`, `command_manager.py:117-123`). A média é 5,5 s (derivado). O `time_left` cai `step_dt` por passo, dentro do `compute` do twist, depois das recompensas do passo (`command_manager.py:109-112`, `manager_based_rl_env.py:440-456`). Num episódio de 20 s, o ANDAR pleno tem, em média, 20 / 5,5 ≈ 3,6 reamostras depois do comando sorteado no reset (derivado).
 
-O twist não muda vx e vy durante o segmento. O método `_update_command` só age nos envs de rumo, que dão o wz a cada passo (seção 3.4) (`comando.py:947-952`).
+O twist não muda vx e vy durante o segmento. O método `_update_command` só age nos envs de rumo, que dão o wz a cada passo (seção 3.4) (`comando.py:948-953`).
 
-Nos trechos ANDAR das fatias B e C o comando é zero (seção 1.1). O `v3_celula` do env fica em −1 nesses trechos (`comando.py:905`).
+Nos trechos ANDAR das fatias B e C o comando é zero (seção 1.1). O `v3_celula` do env fica em −1 nesses trechos (`comando.py:906`).
 
 ### 3.3 O que o robô observa do comando
 
-O ator observa o comando pelo termo `comando` (3 números, histórico de 5 passos, escala 1,0) (`knobs.py:60`, `observacoes.py:392`). A observação inclui também a fase da marcha (seção 9).
+O ator observa o comando pelo termo `comando` (3 números, histórico de 5 passos, escala 1,0) (`knobs.py:60`, `observacoes.py:393`). A observação inclui também a fase da marcha (seção 9).
 
 ### 3.4 Rumo do ANDAR de terreno
 
-O ANDAR de terreno segue um rumo, e não um giro sorteado. `TwistV3Cfg.heading_command` = True liga a classe do fabricante (`comando.py:682`). `ranges.heading` = (−π; π) existe só porque o fabricante o exige (`env_cfg.py:127`). `rel_heading_envs` = 0: o sorteio do fabricante nunca liga o rumo, e a marca `is_heading_env` é do twist (`comando.py:683`).
+O ANDAR de terreno segue um rumo, e não um giro sorteado. `TwistV3Cfg.heading_command` = True liga a classe do fabricante (`comando.py:683`). `ranges.heading` = (−π; π) existe só porque o fabricante o exige (`env_cfg.py:127`). `rel_heading_envs` = 0: o sorteio do fabricante nunca liga o rumo, e a marca `is_heading_env` é do twist (`comando.py:684`).
 
-1. No `_resample_command` de um env de ANDAR em terreno, `is_heading_env` fica verdadeiro se o comando linear sorteado tem `‖c_xy‖` ≥ `Comando.limiar_canal` = 0,02. Comando parado (`andar_parado` ou `linear_min`) fica sem rumo. Em todos os outros envs, a marca vira falsa (`comando.py:907`, `comando.py:936`).
-2. No começo do episódio (`_agora` = 0), o alvo `heading_target` é o múltiplo de π/2 mais próximo do rumo de partida da base. O rumo vem do `qpos`, porque o `xquat` ainda é o do fim do episódio anterior. O alvo é a normal de uma face da célula (`comando.py:937-941`). O alvo vale para todo env de terreno, mesmo sem comando linear; um segmento seguinte pode ter comando. O alvo não muda nos segmentos seguintes.
+1. No `_resample_command` de um env de ANDAR em terreno, `is_heading_env` fica verdadeiro se o comando linear sorteado tem `‖c_xy‖` ≥ `Comando.limiar_canal` = 0,02. Comando parado (`andar_parado` ou `linear_min`) fica sem rumo. Em todos os outros envs, a marca vira falsa (`comando.py:908`, `comando.py:937`).
+2. No começo do episódio (`_agora` = 0), o alvo `heading_target` é o múltiplo de π/2 mais próximo do rumo de partida da base. O rumo vem do `qpos`, porque o `xquat` ainda é o do fim do episódio anterior. O alvo é a normal de uma face da célula (`comando.py:938-942`). O alvo vale para todo env de terreno, mesmo sem comando linear; um segmento seguinte pode ter comando. O alvo não muda nos segmentos seguintes.
 3. A cada passo, `_update_command` chama o fabricante, que põe `wz = clip(heading_control_stiffness · erro_de_rumo, −0,5; 0,5)` nos envs de rumo. A rigidez vale 1,0 (`velocity_command.py:284`) e a faixa de giro vem de `ranges.ang_vel_z` = (−0,5; 0,5) (`env_cfg.py:126`, `velocity_command.py:117-123`).
-4. Depois, o twist zera o wz com módulo abaixo de `giro_min` = 0,1 rad/s: uma tolerância de ±0,1 rad (±5,7°) no rumo (`comando.py:947-952`).
-5. Na abertura de um segmento, a cópia do comando (`seg_cmd`) zera o wz dos envs de rumo. O canal de giro da nota do segmento fica "sem comando" e cobra a deriva, e a nota não cobra o giro de alinhamento (`comando.py:742-746`, seção 5.2).
+4. Depois, o twist zera o wz com módulo abaixo de `giro_min` = 0,1 rad/s: uma tolerância de ±0,1 rad (±5,7°) no rumo (`comando.py:948-953`).
+5. Na abertura de um segmento, a cópia do comando (`seg_cmd`) zera o wz dos envs de rumo. O canal de giro da nota do segmento fica "sem comando" e cobra a deriva, e a nota não cobra o giro de alinhamento (`comando.py:743-747`, seção 5.2).
 
 Com o erro de rumo inicial uniforme em ±π/4 (o alvo é o múltiplo de π/2 mais próximo), a fração dos episódios com erro abaixo do corte de `giro_min` é 0,1 / (π/4) = 0,127, e a fração com wz saturado em 0,5 é 1 − 0,5 / (π/4) = 0,363 (derivado, conta direta, sem simulação). A hipótese: o robô começa com yaw uniforme em (−π; π) (seção 2.3), então o erro ao múltiplo de π/2 mais próximo é uniforme em ±π/4.
 
@@ -324,57 +324,57 @@ Com o erro de rumo inicial uniforme em ±π/4 (o alvo é o múltiplo de π/2 mai
 
 ## 4. Etapas dentro do episódio e critério de avanço
 
-A tarefa ANDAR não tem etapas. As etapas P0 a P3 e B1 a B3 são do PEGAR e do BOTAR (`knobs.py:44`). No ANDAR, o índice do alvo `v3_alvo_idx` vale −1 na abertura do trecho (`comando.py:588-590`). Depois da perda da caixa ele vale B3 até o B3 fechar (seção 2.8). A zona adaptativa por etapa e a renda por etapa não pagam no ANDAR: o termo `progresso` zera a etapa com a caixa perdida e paga só a etapa 7 no ANDAR final (seção 7).
+A tarefa ANDAR não tem etapas. As etapas P0 a P3, B1 e B3 são do PEGAR e do BOTAR (`knobs.py:44`). No ANDAR, o índice do alvo `v3_alvo_idx` vale −1 na abertura do trecho (`comando.py:589-591`). Depois da perda da caixa ele vale B3 até o B3 fechar (seção 2.8). A zona adaptativa por etapa e a renda por etapa não pagam no ANDAR: o termo `progresso` zera a etapa com a caixa perdida e paga só a etapa 6 no ANDAR final (seção 7).
 
 O episódio do ANDAR tem dois níveis de divisão no tempo: os trechos e os segmentos.
 
 ### 4.1 Trechos
 
-O trecho é a parte do episódio que tem uma tarefa. Na fatia ANDAR existe um trecho só. O trecho avança por tempo. A função `avanca_trecho` calcula, por passo (`comando.py:201-216`):
+O trecho é a parte do episódio que tem uma tarefa. Na fatia ANDAR existe um trecho só. O trecho avança por tempo. A função `avanca_trecho` calcula, por passo (`comando.py:200-215`):
 
 - `rel = relogio + dt`.
 - `avancou = rel ≥ alvo − 1e-6`, com `alvo` = a duração sorteada do trecho (20,0 s no ANDAR pleno).
 - `fim = avancou & (proximo < 0)`.
 
-No ANDAR pleno, o trecho não tem próximo. Quando `avancou` fica verdadeiro, `v3_fim` marca o fim da cadeia (`comando.py:616-617`) e a terminação `time_out` dispara no passo seguinte (seção 8). Os 20,0 s do trecho correspondem a `max_episode_length` = `ceil(20,0 / 0,02)` = 1000 passos (derivado de `knobs.py:160` e `manager_based_rl_env.py:281-283`). O relógio do trecho soma `dt` no `compute` da cadeia, que roda depois das terminações (`manager_based_rl_env.py:436`, `manager_based_rl_env.py:456`, `comando.py:209`). No passo 1000, a terminação `episode_length_buf ≥ max_episode_length` dispara antes de o relógio chegar a 20,0 s (ele vale 999 × 0,02 = 19,98 s). Por isso o `time_out` do ANDAR pleno vem do contador de passos, e o `v3_fim` desse trecho não chega a disparar (derivado).
+No ANDAR pleno, o trecho não tem próximo. Quando `avancou` fica verdadeiro, `v3_fim` marca o fim da cadeia (`comando.py:617-618`) e a terminação `time_out` dispara no passo seguinte (seção 8). Os 20,0 s do trecho correspondem a `max_episode_length` = `ceil(20,0 / 0,02)` = 1000 passos (derivado de `knobs.py:160` e `manager_based_rl_env.py:281-283`). O relógio do trecho soma `dt` no `compute` da cadeia, que roda depois das terminações (`manager_based_rl_env.py:436`, `manager_based_rl_env.py:456`, `comando.py:208`). No passo 1000, a terminação `episode_length_buf ≥ max_episode_length` dispara antes de o relógio chegar a 20,0 s (ele vale 999 × 0,02 = 19,98 s). Por isso o `time_out` do ANDAR pleno vem do contador de passos, e o `v3_fim` desse trecho não chega a disparar (derivado).
 
 O episódio de terreno do ANDAR tem um segundo fim: a travessia. A terminação `time_out` dispara quando a base passa de `Terreno.dist_travessia` = 3,5 m da origem da célula (seção 8). Por isso o episódio de terreno dura menos que 20 s quando o robô anda (seção 11.2).
 
-Nas fatias B e C, os trechos ANDAR avançam por tempo também: o `por_detector` desses trechos é False (`comando.py:177-179`). O trecho de espera avança quando `rel ≥ U(0,5; 1,0) s − 1e-6`. O ANDAR final da fatia C avança com 1,5 s e fecha a cadeia (`comando.py:179`).
+Nas fatias B e C, os trechos ANDAR avançam por tempo também: o `por_detector` desses trechos é False (`comando.py:176-178`). O trecho de espera avança quando `rel ≥ U(0,5; 1,0) s − 1e-6`. O ANDAR final da fatia C avança com 1,5 s e fecha a cadeia (`comando.py:178`).
 
-Depois da perda da caixa, o trecho congela até o fim do episódio. A cadeia substitui o `novo` trecho pelo atual e anula `avancou` e `fim` (`comando.py:613-616`).
+Depois da perda da caixa, o trecho congela até o fim do episódio. A cadeia substitui o `novo` trecho pelo atual e anula `avancou` e `fim` (`comando.py:614-617`).
 
 ### 4.2 Segmentos do comando
 
-O segmento é o intervalo em que o comando de velocidade fica igual. A fronteira de segmento é a mudança do contador de comando (`command_counter`) (`comando.py:820-825`). Cada segmento é o que o currículo mede (seção 5).
+O segmento é o intervalo em que o comando de velocidade fica igual. A fronteira de segmento é a mudança do contador de comando (`command_counter`) (`comando.py:821-826`). Cada segmento é o que o currículo mede (seção 5).
 
-O twist abre um segmento em `_abre`: ele copia o comando, o id da célula e a marca "tarefa com caixa", e zera os acumuladores do segmento (`comando.py:739-755`). Nos envs de rumo (seção 3.4), a cópia zera o wz (`comando.py:746`). A função `_fecha` calcula a nota e a registra no currículo (seção 5.2).
+O twist abre um segmento em `_abre`: ele copia o comando, o id da célula e a marca "tarefa com caixa", e zera os acumuladores do segmento (`comando.py:740-756`). Nos envs de rumo (seção 3.4), a cópia zera o wz (`comando.py:747`). A função `_fecha` calcula a nota e a registra no currículo (seção 5.2).
 
-A âncora é o instante a partir do qual o segmento conta a velocidade. Ela é `max(t_abertura, t_empurrão) + Comando.ancora_s` = `max(...) + 1,5 s` (`knobs.py:145`, `comando.py:221-224`, `comando.py:838-840`). A velocidade só entra na nota quando `_agora ≥ âncora` (`comando.py:859-861`). O primeiro 1,5 s de cada segmento e o 1,5 s depois de cada empurrão não entram na nota.
+A âncora é o instante a partir do qual o segmento conta a velocidade. Ela é `max(t_abertura, t_empurrão) + Comando.ancora_s` = `max(...) + 1,5 s` (`knobs.py:145`, `comando.py:220-223`, `comando.py:839-841`). A velocidade só entra na nota quando `_agora ≥ âncora` (`comando.py:860-862`). O primeiro 1,5 s de cada segmento e o 1,5 s depois de cada empurrão não entram na nota.
 
 ### 4.3 O que cada termo de comando faz em um passo
 
-O `compute` da cadeia faz, nesta ordem (`comando.py:599-632`):
+O `compute` da cadeia faz, nesta ordem (`comando.py:600-633`):
 
-1. Mede a base, a caixa, a laje, as palmas e os contatos (`_mede`, `comando.py:317-346`).
-2. Detecta a perda da caixa e escreve `v3_perdeu_agora`. Com a chave `Cadeia.caixa_perdida_vira_andar` ligada, publica o ANDAR (`_perda`, `comando.py:397-423`). A detecção exclui o env que já está na tarefa ANDAR e o primeiro passo do episódio (`comando.py:413`).
-3. Abre o P0 do PEGAR quando há leitura válida da caixa. O ANDAR não entra (`_abre_p0`, `comando.py:371-395`).
-4. Avança o alvo (`_alvos`, `comando.py:425-507`). No ANDAR pleno o índice é −1 e nada avança.
-5. Latch do aviso, avanço do trecho, congelamento do trecho depois da perda, `v3_fim`, registro do BOTAR pendente e abertura do trecho novo (`comando.py:607-622`).
-6. Dá um passo na odometria com a deriva do degrau global (`comando.py:626-628`).
-7. Grava a velocidade de chegada e a velocidade vertical da caixa (`comando.py:629-632`).
+1. Mede a base, a caixa, a laje, as palmas e os contatos (`_mede`, `comando.py:316-345`).
+2. Detecta a perda da caixa e escreve `v3_perdeu_agora`. Com a chave `Cadeia.caixa_perdida_vira_andar` ligada, publica o ANDAR (`_perda`, `comando.py:395-421`). A detecção exclui o env que já está na tarefa ANDAR e o primeiro passo do episódio (`comando.py:411`).
+3. Abre o P0 do PEGAR quando há leitura válida da caixa. O ANDAR não entra (`_abre_p0`, `comando.py:369-393`).
+4. Avança o alvo (`_alvos`, `comando.py:423-508`). No ANDAR pleno o índice é −1 e nada avança.
+5. Latch do aviso, avanço do trecho, congelamento do trecho depois da perda, `v3_fim`, registro do BOTAR pendente e abertura do trecho novo (`comando.py:608-623`).
+6. Dá um passo na odometria com a deriva do degrau global (`comando.py:627-629`).
+7. Grava a velocidade de chegada e a velocidade vertical da caixa (`comando.py:630-633`).
 
-O `compute` do twist (`_update_metrics`, mais o `time_left` do mjlab) faz, nesta ordem (`comando.py:814-881`, `command_manager.py:109-115`):
+O `compute` do twist (`_update_metrics`, mais o `time_left` do mjlab) faz, nesta ordem (`comando.py:815-882`, `command_manager.py:109-115`):
 
-1. Soma `dt` em `_agora` e grava a pose do fim do passo (`comando.py:817-819`).
-2. Fecha e reabre o segmento se o contador de comando mudou (`comando.py:820-825`).
-3. Acumula `Σ(v·ĉ)dt`, `Σ|c|dt` e `Σ(ω·sinal)dt` do segmento e a inclinação máxima da caixa (`comando.py:826-836`).
-4. Atualiza o instante da âncora e grava a pose na âncora quando o instante chega (`comando.py:837-846`).
-5. Atualiza as métricas do fabricante, a razão de marcha, a velocidade desde a âncora, `seg_dur` e o filtro `v_filt` (`comando.py:847-862`).
-6. Atualiza o relógio de marcha, o acerto, `q_filt`, `g_marcha`, a fase e `v3_marcha_on` (`comando.py:863-881`).
+1. Soma `dt` em `_agora` e grava a pose do fim do passo (`comando.py:818-820`).
+2. Fecha e reabre o segmento se o contador de comando mudou (`comando.py:821-826`).
+3. Acumula `Σ(v·ĉ)dt`, `Σ|c|dt` e `Σ(ω·sinal)dt` do segmento e a inclinação máxima da caixa (`comando.py:827-837`).
+4. Atualiza o instante da âncora e grava a pose na âncora quando o instante chega (`comando.py:838-847`).
+5. Atualiza as métricas do fabricante, a razão de marcha, a velocidade desde a âncora, `seg_dur` e o filtro `v_filt` (`comando.py:848-863`).
+6. Atualiza o relógio de marcha, o acerto, `q_filt`, `g_marcha`, a fase e `v3_marcha_on` (`comando.py:864-882`).
 7. Subtrai `dt` de `time_left` e reamostra o comando dos envs com `time_left ≤ 0` (`command_manager.py:109-115`).
 
-As regras de sucesso por segmento com caixa (`sucesso_do_segmento`, `Comando.razao_portao` = 0,50, `Comando.deriva_pos_m`, `Comando.deriva_pos_inicio`, `Comando.deriva_rumo_rad`, `Comando.incl_max_terreno_graus`) não valem para segmento do ANDAR. Para esse segmento o código usa a nota da seção 5.2 (`comando.py:793-794`; `knobs.py:146`, `knobs.py:142-144`, `knobs.py:149`).
+As regras de sucesso por segmento com caixa (`sucesso_do_segmento`, `Comando.razao_portao` = 0,50, `Comando.deriva_pos_m`, `Comando.deriva_pos_inicio`, `Comando.deriva_rumo_rad`, `Comando.incl_max_terreno_graus`) não valem para segmento do ANDAR. Para esse segmento o código usa a nota da seção 5.2 (`comando.py:794-795`; `knobs.py:146`, `knobs.py:142-144`, `knobs.py:149`).
 
 ---
 
@@ -386,7 +386,7 @@ Esta seção descreve como a tarefa ANDAR progride durante o treino. O estado do
 
 A cadeia de medida é:
 
-1. O twist mede cada segmento do ANDAR e calcula a nota (`comando.py:763-798`).
+1. O twist mede cada segmento do ANDAR e calcula a nota (`comando.py:764-799`).
 2. O twist chama `Curriculo.registra(célula, n, soma)`. O método acumula `n` e `soma` da célula (`balanceador.py:150-153`).
 3. No fecho de iteração, `Curriculo.fecha_iteracao` atualiza a nota `s` da célula com os acumulados (`balanceador.py:155-170`).
 4. O fecho de iteração roda dentro do termo de currículo `v3`, no primeiro reset depois que `common_step_counter // 24` muda (`curriculo.py:122-125`).
@@ -395,19 +395,19 @@ Uma iteração do balanceador dura `Balanceador.passos_por_iteracao` = 24 passos
 
 ### 5.2 Nota de um segmento do ANDAR
 
-`TwistV3._fecha` calcula a nota do segmento (`comando.py:784-798`). Seja `c` o comando do segmento e `v̄` a velocidade média da base depois da âncora, em frame da base.
+`TwistV3._fecha` calcula a nota do segmento (`comando.py:785-799`). Seja `c` o comando do segmento e `v̄` a velocidade média da base depois da âncora, em frame da base.
 
-- `seg_nota` soma `v·dt` com `v = (vx, vy, wz)` da base, só nos passos depois da âncora. `seg_dur` soma `dt` nesses passos (`comando.py:858-861`).
-- `v̄ = seg_nota / max(seg_dur, 1e-6)` (`comando.py:785`).
-- `ativo_lin = ‖c_xy‖ ≥ Comando.limiar_canal` e `ativo_giro = |c_z| ≥ limiar_canal`, com `limiar_canal` = 0,02 (`knobs.py:138`, `comando.py:786-787`).
-- Razão do canal linear: `clamp((v̄_xy · c_xy) / ‖c_xy‖² , 0, 1)`. Razão do canal de giro: `clamp(v̄_z · sinal(c_z) / |c_z|, 0, 1)` (`comando.py:788-790`). O denominador é o módulo do comando, com piso `limiar_canal`.
-- Deriva do canal sem comando: `exp(−‖v̄_xy‖² / σ²)` no linear e `exp(−v̄_z² / σ²)` no giro, com σ = `Recompensa.sigma_rastreio` = 0,5 (`knobs.py:239`, `comando.py:791`).
-- Nota do segmento: a média dos dois canais, onde cada canal vale a razão (canal com comando) ou a deriva (canal sem comando) (`comando.py:792`).
-- Segmento que acaba em queda tem nota 0. O código multiplica a nota por `(~falha)` (`comando.py:793`).
-- Nos envs de rumo (seção 3.4), o `c_z` do segmento vale 0: o canal de giro é "sem comando" e cobra a deriva (`comando.py:746`).
-- O segmento entra no registro quando `seg_dur > 0` ou quando acaba em falha (`comando.py:794`). `falha` é "terminação que não é `time_out`" no reset (`comando.py:887`).
+- `seg_nota` soma `v·dt` com `v = (vx, vy, wz)` da base, só nos passos depois da âncora. `seg_dur` soma `dt` nesses passos (`comando.py:859-862`).
+- `v̄ = seg_nota / max(seg_dur, 1e-6)` (`comando.py:786`).
+- `ativo_lin = ‖c_xy‖ ≥ Comando.limiar_canal` e `ativo_giro = |c_z| ≥ limiar_canal`, com `limiar_canal` = 0,02 (`knobs.py:138`, `comando.py:787-788`).
+- Razão do canal linear: `clamp((v̄_xy · c_xy) / ‖c_xy‖² , 0, 1)`. Razão do canal de giro: `clamp(v̄_z · sinal(c_z) / |c_z|, 0, 1)` (`comando.py:789-791`). O denominador é o módulo do comando, com piso `limiar_canal`.
+- Deriva do canal sem comando: `exp(−‖v̄_xy‖² / σ²)` no linear e `exp(−v̄_z² / σ²)` no giro, com σ = `Recompensa.sigma_rastreio` = 0,5 (`knobs.py:239`, `comando.py:792`).
+- Nota do segmento: a média dos dois canais, onde cada canal vale a razão (canal com comando) ou a deriva (canal sem comando) (`comando.py:793`).
+- Segmento que acaba em queda tem nota 0. O código multiplica a nota por `(~falha)` (`comando.py:794`).
+- Nos envs de rumo (seção 3.4), o `c_z` do segmento vale 0: o canal de giro é "sem comando" e cobra a deriva (`comando.py:747`).
+- O segmento entra no registro quando `seg_dur > 0` ou quando acaba em falha (`comando.py:795`). `falha` é "terminação que não é `time_out`" no reset (`comando.py:888`).
 
-O twist registra a nota por célula: `registra(célula, n_segmentos, soma_das_notas)` (`comando.py:796-798`). A célula é a que o env recebeu no sorteio (`seg_cel`). Segmentos com célula −1 não são registrados (`comando.py:796`).
+O twist registra a nota por célula: `registra(célula, n_segmentos, soma_das_notas)` (`comando.py:797-799`). A célula é a que o env recebeu no sorteio (`seg_cel`). Segmentos com célula −1 não são registrados (`comando.py:797`).
 
 ### 5.3 Nota da célula (`s`) e fecho de iteração
 
@@ -444,7 +444,7 @@ O que muda no env quando o nível sobe:
 
 - Os tetos do sorteio de velocidade (seção 3.1). A mudança vale a partir do próximo sorteio de comando.
 - A `restricao` e, por ela, os fatores das cercas e do estilo (seção 5.8 e seção 7).
-- O freio publicado em `v3_freio` = nível + 1 e a observação `niveis` do crítico (`comando.py:518`, `observacoes.py:327-335`).
+- O freio publicado em `v3_freio` = nível + 1 e a observação `niveis` do crítico (`comando.py:519`, `observacoes.py:328-336`).
 
 O nível 5 do ANDAR abre a fatia B (seção 1.2).
 
@@ -474,7 +474,7 @@ A célula `terreno` do ANDAR não sobe de nível pelo portão: `_sobe` só move 
 
 ### 5.7 Zona adaptativa e subnível
 
-A zona adaptativa e o subnível não agem no ANDAR. O vetor de zona `Curriculo.z` tem sete posições, uma por etapa P0 a B3 (`balanceador.py:33`, `balanceador.py:107`). O subnível existe só para PEGAR e BOTAR (`balanceador.py:92-94`). O crítico recebe o valor de `z` da etapa corrente; com o índice de alvo −1 o valor é 0, e depois da perda da caixa, com o índice em B3, o valor é o `z` do B3 (`observacoes.py:316-318`).
+A zona adaptativa e o subnível não agem no ANDAR. O vetor de zona `Curriculo.z` tem seis posições, uma por etapa P0 a B3 (`balanceador.py:33`, `balanceador.py:107`). O subnível existe só para PEGAR e BOTAR (`balanceador.py:92-94`). O crítico recebe o valor de `z` da etapa corrente; com o índice de alvo −1 o valor é 0, e depois da perda da caixa, com o índice em B3, o valor é o `z` do B3 (`observacoes.py:317-319`).
 
 ### 5.8 Degrau de refino, degrau global e restrição
 
@@ -485,10 +485,10 @@ O degrau de refino é um contador de 0 a `Balanceador.degraus` = 5 (`knobs.py:40
 - O contador `_cont` soma 1 por fecho de iteração com essa condição verdadeira e zera com a condição falsa (`balanceador.py:244-247`).
 - Com `_cont ≥ Balanceador.iters_refino` = 100 (`knobs.py:406`), o degrau soma 1 e o contador zera (`balanceador.py:248-250`).
 
-O degrau do ANDAR nunca desce. O env publica o degrau no `v3_degrau` na abertura de cada trecho (`comando.py:519-521`). Efeitos:
+O degrau do ANDAR nunca desce. O env publica o degrau no `v3_degrau` na abertura de cada trecho (`comando.py:520-522`). Efeitos:
 
 - A terminação `batente` liga para o env quando `v3_degrau ≥ Refino.degrau_batente` = 1 (`knobs.py:554`, `terminacoes.py:164`, `terminacoes.py:177-181`).
-- O crítico observa `v3_degrau / 5` (`observacoes.py:338-340`, `observacoes.py:60`).
+- O crítico observa `v3_degrau / 5` (`observacoes.py:339-341`, `observacoes.py:60`).
 
 O degrau global é o menor degrau entre as quatro tarefas (`balanceador.py:343-345`). Ele controla o refino das perturbações da seção 6 (ganhos, força do motor, `solref`, RFI, atraso, deriva da odometria e ruído do estimador da caixa) pela função `no_degrau(ini, fim, d, degraus) = ini + (fim − ini)·d/degraus` (`balanceador.py:48-51`). O ANDAR sozinho não move o degrau global enquanto as outras três tarefas estão em 0.
 
@@ -529,16 +529,16 @@ Cada linha diz quando a perturbação acontece, a distribuição, a faixa e a co
 | Empurrão | Por intervalo, por env | Soma à velocidade da base em x e y (mundo) um valor U(−`DR.empurrao`; `DR.empurrao`) = U(−0,5; 0,5) m/s, por eixo. O intervalo é U(`DR.periodo_empurrao_s`) = U(3,0; 7,0) s, sorteado de novo a cada empurrão. O reset do episódio não sorteia o intervalo de novo: o tempo restante segue de um episódio para o outro (seção 6, abaixo da tabela) | Sempre ligado no treino. Sai do play. Não segue o currículo | `env_cfg.py:200-205`, `knobs.py:524`, `knobs.py:527`, `events.py:336`, `event_manager.py:278-288` |
 | Atrito do pé | Startup, uma vez por env | U(`DR.atrito_pe`) = U(0,3; 1,0), valor absoluto, só no eixo tangencial (eixo 0) e único para as 14 geoms de pé do env | Sempre | `env_cfg.py:185-187`, `knobs.py:515`, `geom.py:117-147` |
 | Massa do tronco | Startup, uma vez por env | Soma U(`DR.massa_tronco`) = U(−1,0; 3,0) kg ao `torso_link` | Sempre | `env_cfg.py:188-190`, `knobs.py:516`, `body.py:285-326` |
-| Viés do encoder | Startup, uma vez por env e por junta | U(−`DR.vies_encoder`; `DR.vies_encoder`) = U(−0,015; 0,015) rad | Sempre. O viés entra na observação `juntas` do ator | `env_cfg.py:191-192`, `knobs.py:517`, `joint.py:209-241`, `observacoes.py:394` |
-| Viés do IMU | Reset | Viés do giro: U(−0,05; 0,05) rad/s por eixo (`DR.vies_imu_giro`). Inclinação do IMU: U(−1,0°; 1,0°) em x e em y, 0 em z (`DR.vies_imu_incl_graus`) | Trava `vies` (seção 5.9). Sem a trava, giro 0 e inclinação identidade. A mesma inclinação gira os raios do lidar (`percepcao_lidar.py:56`, `:63-64`, `observacoes.py:232`) | `eventos.py:495-512`, `knobs.py:528-529` |
+| Viés do encoder | Startup, uma vez por env e por junta | U(−`DR.vies_encoder`; `DR.vies_encoder`) = U(−0,015; 0,015) rad | Sempre. O viés entra na observação `juntas` do ator | `env_cfg.py:191-192`, `knobs.py:517`, `joint.py:209-241`, `observacoes.py:395` |
+| Viés do IMU | Reset | Viés do giro: U(−0,05; 0,05) rad/s por eixo (`DR.vies_imu_giro`). Inclinação do IMU: U(−1,0°; 1,0°) em x e em y, 0 em z (`DR.vies_imu_incl_graus`) | Trava `vies` (seção 5.9). Sem a trava, giro 0 e inclinação identidade. A mesma inclinação gira os raios do lidar (`percepcao_lidar.py:56`, `:63-64`, `observacoes.py:233`) | `eventos.py:495-512`, `knobs.py:528-529` |
 | Atraso | Teto no startup e no currículo. Lag sorteado uma vez por episódio | Lag inteiro uniforme em [0; teto], por env. A ação e as observações `giro_base`, `gravidade`, `juntas`, `vel_juntas` e `mapa` usam o atraso. O atuador conta o teto em passos de física: teto × `decimacao` | O teto vale 0 no startup. O currículo o sobe com a `restricao` e o degrau global (seção 2.1) | `env_cfg.py:197-198`, `eventos.py:244-258`, `observacoes.py:55`, `cena.py:188-198`, `delay_buffer.py:260-277` |
 | Ganho PD (kp e kd) | Reset | Fator U(`pd`) com `pd` = (`no_degrau(1; 0,9; g; 5)`, `no_degrau(1; 1,1; g; 5)`), para `g` = degrau global. Cada junta sorteia kp e kd independentes | Só no treino | `eventos.py:526-534`, `balanceador.py:370-371`, `balanceador.py:387`, `knobs.py:542`, `actuator.py:30-130` |
 | Força do motor | Reset | Fator U(`forca_motor`). Pernas e cintura: (`no_degrau(1; 0,9; g; 5)`, `no_degrau(1; 1,1; g; 5)`). Braços: (`no_degrau(1; 0,8; g; 5)`, `no_degrau(1; 1,1; g; 5)`). Uma amostra por env e por alvo de atuador | Só no treino | `eventos.py:537-548`, `balanceador.py:388-389`, `knobs.py:543-544`, `actuator.py:192-255` |
 | `solref[0]` | Reset | U(`no_degrau(0,02; 0,015; g; 5)`; `no_degrau(0,02; 0,03; g; 5)`), um valor por env, em pés, almofadas, dorsos, laje e caixa | Só no treino | `eventos.py:551-568`, `balanceador.py:390`, `knobs.py:546-547`, `env_cfg.py:177-180` |
 | RFI (ruído de torque) | A cada passo | Torque = (2·U − 1)·s·`TAU_MAX` por junta e por env. O `s` vale `no_degrau(DR.rfi[0]; DR.rfi[1]; g; 5)` = de 0,05 a 0,10 | Só com a trava `subida` ligada. Sem ela, `s` = 0 | `eventos.py:608-618`, `balanceador.py:386`, `knobs.py:541`, `env_cfg.py:210` |
-| Ruído de observação do ator | A cada passo | Uniforme, soma antes da escala: `giro_base` ±0,2, `gravidade` ±0,05, `juntas` ±0,01, `vel_juntas` ±1,5 (`DR.ruido_obs`) | Só no ator, com corrupção ligada | `observacoes.py:373-387`, `knobs.py:523`, `env_cfg.py:112-114` |
+| Ruído de observação do ator | A cada passo | Uniforme, soma antes da escala: `giro_base` ±0,2, `gravidade` ±0,05, `juntas` ±0,01, `vel_juntas` ±1,5 (`DR.ruido_obs`) | Só no ator, com corrupção ligada | `observacoes.py:374-388`, `knobs.py:523`, `env_cfg.py:112-114` |
 | Ruído do lidar | A cada passo | Alcance N(0; `Percepcao.ruido_alcance`) = 0,02 m. Direção N(0; 0,15°) por componente (`ruido_angulo_graus`). Perda de raio com probabilidade `Percepcao.perda` = 0,01. Giro de inclinação N(0; `ruido_incl_graus`) = 0,5° por eixo. O raio é válido se sobrevive à perda e se o alcance fica em `Percepcao.alcance` = (0,1; 6,0) m (`knobs.py:497`) | Sempre que o lidar está ligado | `percepcao_lidar.py:58-65`, `knobs.py:498-501` |
-| Deriva da odometria | A cada passo | Ruído gaussiano com desvio `sqrt(deriva_odo²·\|Δp\| + pos_giro²·\|Δψ\|)` em x, y e z e `sqrt(rumo²·\|Δp\| + rumo_giro²·\|Δψ\|)` no rumo. Os quatro valores vão de (`deriva_odo`, `deriva_rumo`, `deriva_pos_giro`, `deriva_rumo_giro`) = (0,002; 0,002; 0,004; 0,0035) no degrau global 0 a (0,0075; 0,005; 0,008; 0,014) no degrau 5, por `no_degrau` | Sempre. O resultado transporta o mapa do lidar | `estimador.py:158-184`, `comando.py:247-250`, `comando.py:626-628`, `knobs.py:480-483`, `observacoes.py:227` |
+| Deriva da odometria | A cada passo | Ruído gaussiano com desvio `sqrt(deriva_odo²·\|Δp\| + pos_giro²·\|Δψ\|)` em x, y e z e `sqrt(rumo²·\|Δp\| + rumo_giro²·\|Δψ\|)` no rumo. Os quatro valores vão de (`deriva_odo`, `deriva_rumo`, `deriva_pos_giro`, `deriva_rumo_giro`) = (0,002; 0,002; 0,004; 0,0035) no degrau global 0 a (0,0075; 0,005; 0,008; 0,014) no degrau 5, por `no_degrau` | Sempre. O resultado transporta o mapa do lidar | `estimador.py:158-184`, `comando.py:246-249`, `comando.py:627-629`, `knobs.py:480-483`, `observacoes.py:228` |
 | Atrito de almofada e laje | Reset | Almofada: U(`mu_min_pad`; `DR.atrito_pad[1]`) com `DR.atrito_pad[1]` = 1,0. Laje: U(`DR.atrito_laje`) = U(0,3; 1,0). Sem a trava `portao0`, os dois valem o valor fixo da cena | Trava `portao0` (depende do PEGAR). No ANDAR, o efeito físico existe só se a palma tocar o chão | `eventos.py:467-492`, `knobs.py:530-531`, `balanceador.py:373-375` |
 | Força na caixa | Passo | Zerada no ANDAR | Não vale no ANDAR | `eventos.py:601-605` |
 
@@ -556,15 +556,15 @@ Não determinado pelo código lido: o atrito dos geoms do terreno (valor padrão
 
 Cada termo de recompensa devolve uma grandeza sem sinal por passo. O gerenciador do mjlab multiplica a grandeza pelo peso e por `step_dt` = 0,02 s, troca NaN e infinito por 0 e soma (`reward_manager.py:123-132`). O gerenciador pula um termo de peso 0 (`reward_manager.py:123-125`). A coluna "Peso" mostra o peso por segundo. O valor por passo é esse peso × 0,02 (derivado).
 
-A máscara de tarefa vale zero fora de `tarefas`: o invólucro `_fim` usa `torch.where(mascara, valor, 0)` (`recompensas.py:378-382`, `curriculo.py:96-103`). O parâmetro `paga` também zera o termo depois da perda da caixa (`v3_perdeu`).
+A máscara de tarefa vale zero fora de `tarefas`: o invólucro `_fim` usa `torch.where(mascara, valor, 0)` (`recompensas.py:379-383`, `curriculo.py:96-103`). O parâmetro `paga` também zera o termo depois da perda da caixa (`v3_perdeu`).
 
 Um termo fica no ANDAR quando a tupla de tarefas dele contém "ANDAR" (`env_cfg.py:42-54`). São 27 termos. Os 6 termos que não entram no ANDAR são `cerca_sola`, `cerca_recuo`, `contato_laje`, `freio`, `sacudida` e `aperto`.
 
 Fatores comuns usados nas linhas da tabela:
 
-- `estilo` = `por_restricao(env, Recompensa.estilo_inicio)` = `0,25 + 0,75·restricao`, com `estilo_inicio` = 0,25 (`knobs.py:264`, `recompensas.py:470-476`). O fator vale para todas as tarefas. No ANDAR ele multiplica `giro_xy`, `vel_junta`, `acel_junta` e `energia`. Três termos de postura (`postura_bracos`, `desvio_cintura`, `desvio_quadril`) não o usam no ANDAR: chamam `por_restricao(env, estilo_inicio, so="CARREGAR")`, e o fator vale 1 nos envs fora do CARREGAR. Eles pagam o peso cheio no ANDAR desde a iteração 0 (`recompensas.py:735-753`, `knobs.py:264`).
-- `cerca` = `por_restricao(env, 0,0, so="ANDAR")` = `restricao` nos envs ANDAR e 1 nos outros. O parâmetro `so` recebe o nome da tarefa (`recompensas.py:470-476`).
-- `avanço` = `_avanco(env)` = `piso + (1 − piso) · p`. O `p` é a tenda da fração entregue do comando, já multiplicada por `g_marcha`: a do canal linear se há comando linear (‖c_xy‖ ≥ `limiar_canal`), senão a do giro se há comando de giro, senão 1. O `piso` vai de 1,0 no nível 0 do ANDAR a `Recompensa.piso_avanco` = 0,25 no nível máximo, linear em `no_degrau` (`recompensas.py:625-634`, `knobs.py:246`). Só o `passo` e o `altura_pe` o usam.
+- `estilo` = `por_restricao(env, Recompensa.estilo_inicio)` = `0,25 + 0,75·restricao`, com `estilo_inicio` = 0,25 (`knobs.py:264`, `recompensas.py:471-477`). O fator vale para todas as tarefas. No ANDAR ele multiplica `giro_xy`, `vel_junta`, `acel_junta` e `energia`. Três termos de postura (`postura_bracos`, `desvio_cintura`, `desvio_quadril`) não o usam no ANDAR: chamam `por_restricao(env, estilo_inicio, so="CARREGAR")`, e o fator vale 1 nos envs fora do CARREGAR. Eles pagam o peso cheio no ANDAR desde a iteração 0 (`recompensas.py:743-761`, `knobs.py:264`).
+- `cerca` = `por_restricao(env, 0,0, so="ANDAR")` = `restricao` nos envs ANDAR e 1 nos outros. O parâmetro `so` recebe o nome da tarefa (`recompensas.py:471-477`).
+- `avanço` = `_avanco(env)` = `piso + (1 − piso) · p`. O `p` é a tenda da fração entregue do comando, já multiplicada por `g_marcha`: a do canal linear se há comando linear (‖c_xy‖ ≥ `limiar_canal`), senão a do giro se há comando de giro, senão 1. O `piso` vai de 1,0 no nível 0 do ANDAR a `Recompensa.piso_avanco` = 0,25 no nível máximo, linear em `no_degrau` (`recompensas.py:633-642`, `knobs.py:246`). Só o `passo` e o `altura_pe` o usam.
 - `f_sola` = `n_sola(contato, dist, acerto, alto_sola, tol_sola)`: por pé, `where(contato, fração dos 21 raios da sola apoiados, 1)`, em [0; 1]. Um raio conta como apoiado se acertou e a folga `dist − alto_sola` fica abaixo de `tol_sola` = 0,005 m (`recompensas.py:85-90`).
 - `restricao` = ver seção 5.8.
 
@@ -572,33 +572,33 @@ Fatores comuns usados nas linhas da tabela:
 
 | Termo | Peso (knob, valor) | Fórmula resumida | Fatores | Vale zero quando |
 |---|---|---|---|---|
-| `rastreio_linear` | `Recompensa.rastreio_linear` = 2,0 (`knobs.py:237`) | Canal com comando: tenda da fração entregue × exp(−v⊥²/σ²) × `g_marcha`, com v⊥ a velocidade perpendicular instantânea. Canal sem comando: exp(−‖cmd − v‖²/σ²) | `g_marcha`, perda da caixa | `v3_perdeu`; tarefa ≠ ANDAR/CARREGAR (`recompensas.py:615-617`, `:391-426`) |
-| `rastreio_angular` | `Recompensa.rastreio_angular` = 1,0 (`knobs.py:238`) | Idem no giro, sem o fator perpendicular | `g_marcha`, perda | idem (`recompensas.py:620-622`) |
-| `passo` | `Recompensa.passo` = 0,5 (`knobs.py:245`) | Σ dos 2 pés de 1[contato = apoio do relógio] × `f_sola` × `avanço` | `f_sola`, `avanço`, perda | `v3_perdeu` (`recompensas.py:637-654`) |
-| `vivo` | `Recompensa.vivo` = 1,0 (`knobs.py:251`) | 1 − `v3_perdeu` | nenhum | `v3_perdeu` (`recompensas.py:657-659`) |
-| `altura_pe` | `Recompensa.altura_pe` = 1,0 (`knobs.py:252`) | exp(−Σ_pés (h − 0,12)²·tanh(2,0·‖v_xy‖)/0,0025) × `avanço`, com h = folga do tornozelo sobre o terreno mais alto sob a sola e até 0,10 m (`adiante_pe`) à frente da ponta, descontada da subida do quadril; o pé em contato (`pes_chao.found`) tem custo 0 | comando ≠ 0, `avanço`, perda | ‖comando‖ = 0 exato; `v3_perdeu` (`recompensas.py:662-681`) |
-| `escorrego` | `Recompensa.escorrego` = −0,2 (`knobs.py:257`) | Σ_pés ‖v_xy do tornozelo‖·[pé em contato] | nenhum | nenhum pé em contato (`recompensas.py:684-689`) |
-| `vz` | `Recompensa.vz` = −2,0 (`knobs.py:258`) | v_z² da base no mundo | nenhum | nunca (valor 0 só se v_z = 0) (`recompensas.py:692-694`) |
-| `giro_xy` | `Recompensa.giro_xy` = −0,05 (`knobs.py:259`) | ω_x² + ω_y² da base no frame da base, mais o do `torso_link` no frame dele | `estilo` | ω_x = ω_y = 0 (`recompensas.py:697-702`) |
-| `vel_junta` | `Recompensa.vel_junta` = −0,001 (`knobs.py:260`) | Σ q̇² nas 29 juntas | `estilo` | juntas paradas (`recompensas.py:705-707`) |
-| `acel_junta` | `Recompensa.acel_junta` = −5e-8 (`knobs.py:261`) | Σ q̈² nas 29 juntas | `estilo` | sem aceleração (`recompensas.py:710-712`) |
-| `taxa_acao` | `Recompensa.taxa_acao` = −0,01 (`knobs.py:262`) | Σ (a − a_anterior)² da ação crua | nenhum | ação igual à anterior (`recompensas.py:715-718`) |
-| `energia` | `Recompensa.energia` = −2e-5 (`knobs.py:263`) | Σ \|τ·q̇\| com τ = `qfrc_actuator` | `estilo` | sem movimento ou sem torque (`recompensas.py:721-725`) |
-| `limite_junta` | `Recompensa.limite_junta` = −5,0 (`knobs.py:266`) | Σ_j relu(\|q − c\|/m − 0,95)/(1 − 0,95) | nenhum | todas as juntas abaixo de 95 % do curso (`recompensas.py:728-732`) |
-| `postura_bracos` | `Recompensa.postura_bracos` = +1,5 (`knobs.py:268`); `Recompensa.sigma_bracos` = 0,25 rad (`knobs.py:269`) | prêmio `exp(−média((q − q_de_pe)²) / σ²)` nas 14 juntas de braço, valor em [0, 1] | `estilo`, perda | `v3_perdeu`; vale 1 com os braços na pose de pé (`recompensas.py:735-741`) |
-| `desvio_cintura` | `Recompensa.desvio_cintura` = −1,0 (`knobs.py:270`) | Σ \|q − q_de_pe\| nas 3 juntas da cintura | `estilo` | cintura na pose de pé (`recompensas.py:744-747`) |
-| `desvio_quadril` | `Recompensa.desvio_quadril` = −1,0 (`knobs.py:271`) | Σ \|q − q_de_pe\| em `hip_roll` e `hip_yaw` das duas pernas (4 juntas) | `estilo` | quadril na pose de pé (`recompensas.py:750-753`) |
-| `tronco_plano` | `Recompensa.tronco_plano` = −20,0 (`knobs.py:272`) | ‖g_xy‖² da gravidade projetada no frame da base, mais o do `torso_link` | nenhum | base e tronco nivelados (`recompensas.py:756-762`) |
-| `altura_base` | `Recompensa.altura_base` = −10,0 (`knobs.py:273`) | (h_pelve − 0,78)² | nenhum | h_pelve = `alvo_base` = 0,78 m (`knobs.py:274`, `recompensas.py:765-768`) |
-| `cerca_giro` | `Recompensa.cerca_giro` = −0,03965 (`knobs.py:276`) | relu(max(−q_yaw_E,0)° − 30) + relu(max(q_yaw_D,0)° − 30) | `cerca` | hip_yaw para dentro ≤ 30° (`recompensas.py:779-782`) |
-| `cerca_tronco` | `Recompensa.cerca_tronco` = −0,04596 (`knobs.py:277`) | relu(incl_torso° − 15) | `cerca` | inclinação do torso ≤ 15° (`recompensas.py:785-793`) |
-| `cerca_com` | `Recompensa.cerca_com` = −22,09035 (`knobs.py:278`) | relu(0,03 − margem_do_CoM), só com os dois pés em contato | `cerca` | um pé no ar, ou margem ≥ 0,03 m (`recompensas.py:796-799`) |
-| `cerca_torque` | `Recompensa.cerca_torque` = −0,29615 (`knobs.py:279`) | Veja a fórmula na seção 7.2 | `cerca` | torques abaixo de 80 % do limite (`recompensas.py:802-807`) |
-| `cerca_pelve` | `Recompensa.cerca_pelve` = −4,45279 (`knobs.py:280`) | relu(\|h_pelve − `pelve_de_pe`\| − 0,08) | `cerca` | pelve a até 0,08 m da altura de pé (`recompensas.py:810-823`) |
-| `contato_fora` | `Recompensa.contato_fora` = −1,0 (`knobs.py:304`) | nº de contatos fora dos pés com força > 1 N + corpos em autocolisão + pés que tropeçam (‖F_xy‖ > 4 × |F_z|) + contatos robô-caixa > 1 N | nenhum | nenhum desses contatos (`recompensas.py:840-848`) |
-| `progresso` | +1,0 fixo (`env_cfg.py:57`) | No ANDAR: 0, exceto no ANDAR final da fatia C (42/s). Veja a seção 7.2 | nenhum | ANDAR pleno; espera; ANDAR depois da perda (`recompensas.py:851-919`) |
-| `perda_caixa` | −1,0 fixo (`env_cfg.py:57`) | `v3_perdeu_agora` × `Recompensa.perda_caixa` = 240 (`knobs.py:373`) | nenhum | passo sem perda recém-detectada (`recompensas.py:995-997`) |
-| `terminacao` | `Recompensa.terminacao` = −300,0 (`knobs.py:372`) | 1 numa terminação que não é `time_out` | nenhum | passo sem terminação (`recompensas.py:1000-1003`) |
+| `rastreio_linear` | `Recompensa.rastreio_linear` = 2,0 (`knobs.py:237`) | Canal com comando: tenda da fração entregue × exp(−v⊥²/σ²) × `g_marcha`, com v⊥ a velocidade perpendicular instantânea. Canal sem comando: exp(−‖cmd − v‖²/σ²) | `g_marcha`, perda da caixa | `v3_perdeu`; tarefa ≠ ANDAR/CARREGAR (`recompensas.py:623-625`, `:391-426`) |
+| `rastreio_angular` | `Recompensa.rastreio_angular` = 1,0 (`knobs.py:238`) | Idem no giro, sem o fator perpendicular | `g_marcha`, perda | idem (`recompensas.py:628-630`) |
+| `passo` | `Recompensa.passo` = 0,5 (`knobs.py:245`) | Σ dos 2 pés de 1[contato = apoio do relógio] × `f_sola` × `avanço` | `f_sola`, `avanço`, perda | `v3_perdeu` (`recompensas.py:645-662`) |
+| `vivo` | `Recompensa.vivo` = 1,0 (`knobs.py:251`) | 1 − `v3_perdeu` | nenhum | `v3_perdeu` (`recompensas.py:665-667`) |
+| `altura_pe` | `Recompensa.altura_pe` = 1,0 (`knobs.py:252`) | exp(−Σ_pés (h − 0,12)²·tanh(2,0·‖v_xy‖)/0,0025) × `avanço`, com h = folga do tornozelo sobre o terreno mais alto sob a sola e até 0,10 m (`adiante_pe`) à frente da ponta, descontada da subida do quadril; o pé em contato (`pes_chao.found`) tem custo 0 | comando ≠ 0, `avanço`, perda | ‖comando‖ = 0 exato; `v3_perdeu` (`recompensas.py:670-689`) |
+| `escorrego` | `Recompensa.escorrego` = −0,2 (`knobs.py:257`) | Σ_pés ‖v_xy do tornozelo‖·[pé em contato] | nenhum | nenhum pé em contato (`recompensas.py:692-697`) |
+| `vz` | `Recompensa.vz` = −2,0 (`knobs.py:258`) | v_z² da base no mundo | nenhum | nunca (valor 0 só se v_z = 0) (`recompensas.py:700-702`) |
+| `giro_xy` | `Recompensa.giro_xy` = −0,05 (`knobs.py:259`) | ω_x² + ω_y² da base no frame da base, mais o do `torso_link` no frame dele | `estilo` | ω_x = ω_y = 0 (`recompensas.py:705-710`) |
+| `vel_junta` | `Recompensa.vel_junta` = −0,001 (`knobs.py:260`) | Σ q̇² nas 29 juntas | `estilo` | juntas paradas (`recompensas.py:713-715`) |
+| `acel_junta` | `Recompensa.acel_junta` = −5e-8 (`knobs.py:261`) | Σ q̈² nas 29 juntas | `estilo` | sem aceleração (`recompensas.py:718-720`) |
+| `taxa_acao` | `Recompensa.taxa_acao` = −0,01 (`knobs.py:262`) | Σ (a − a_anterior)² da ação crua | nenhum | ação igual à anterior (`recompensas.py:723-726`) |
+| `energia` | `Recompensa.energia` = −2e-5 (`knobs.py:263`) | Σ \|τ·q̇\| com τ = `qfrc_actuator` | `estilo` | sem movimento ou sem torque (`recompensas.py:729-733`) |
+| `limite_junta` | `Recompensa.limite_junta` = −5,0 (`knobs.py:266`) | Σ_j relu(\|q − c\|/m − 0,95)/(1 − 0,95) | nenhum | todas as juntas abaixo de 95 % do curso (`recompensas.py:736-740`) |
+| `postura_bracos` | `Recompensa.postura_bracos` = +1,5 (`knobs.py:268`); `Recompensa.sigma_bracos` = 0,25 rad (`knobs.py:269`) | prêmio `exp(−média((q − q_de_pe)²) / σ²)` nas 14 juntas de braço, valor em [0, 1] | `estilo`, perda | `v3_perdeu`; vale 1 com os braços na pose de pé (`recompensas.py:743-749`) |
+| `desvio_cintura` | `Recompensa.desvio_cintura` = −1,0 (`knobs.py:270`) | Σ \|q − q_de_pe\| nas 3 juntas da cintura | `estilo` | cintura na pose de pé (`recompensas.py:752-755`) |
+| `desvio_quadril` | `Recompensa.desvio_quadril` = −1,0 (`knobs.py:271`) | Σ \|q − q_de_pe\| em `hip_roll` e `hip_yaw` das duas pernas (4 juntas) | `estilo` | quadril na pose de pé (`recompensas.py:758-761`) |
+| `tronco_plano` | `Recompensa.tronco_plano` = −20,0 (`knobs.py:272`) | ‖g_xy‖² da gravidade projetada no frame da base, mais o do `torso_link` | nenhum | base e tronco nivelados (`recompensas.py:764-770`) |
+| `altura_base` | `Recompensa.altura_base` = −10,0 (`knobs.py:273`) | (h_pelve − 0,78)² | nenhum | h_pelve = `alvo_base` = 0,78 m (`knobs.py:274`, `recompensas.py:773-776`) |
+| `cerca_giro` | `Recompensa.cerca_giro` = −0,03965 (`knobs.py:276`) | relu(max(−q_yaw_E,0)° − 30) + relu(max(q_yaw_D,0)° − 30) | `cerca` | hip_yaw para dentro ≤ 30° (`recompensas.py:787-790`) |
+| `cerca_tronco` | `Recompensa.cerca_tronco` = −0,04596 (`knobs.py:277`) | relu(incl_torso° − 15) | `cerca` | inclinação do torso ≤ 15° (`recompensas.py:793-801`) |
+| `cerca_com` | `Recompensa.cerca_com` = −22,09035 (`knobs.py:278`) | relu(0,03 − margem_do_CoM), só com os dois pés em contato | `cerca` | um pé no ar, ou margem ≥ 0,03 m (`recompensas.py:804-807`) |
+| `cerca_torque` | `Recompensa.cerca_torque` = −0,29615 (`knobs.py:279`) | Veja a fórmula na seção 7.2 | `cerca` | torques abaixo de 80 % do limite (`recompensas.py:810-815`) |
+| `cerca_pelve` | `Recompensa.cerca_pelve` = −4,45279 (`knobs.py:280`) | relu(\|h_pelve − `pelve_de_pe`\| − 0,08) | `cerca` | pelve a até 0,08 m da altura de pé (`recompensas.py:818-831`) |
+| `contato_fora` | `Recompensa.contato_fora` = −1,0 (`knobs.py:304`) | nº de contatos fora dos pés com força > 1 N + corpos em autocolisão + pés que tropeçam (‖F_xy‖ > 4 × |F_z|) + contatos robô-caixa > 1 N | nenhum | nenhum desses contatos (`recompensas.py:848-856`) |
+| `progresso` | +1,0 fixo (`env_cfg.py:57`) | No ANDAR: 0, exceto no ANDAR final da fatia C (36/s). Veja a seção 7.2 | nenhum | ANDAR pleno; espera; ANDAR depois da perda (`recompensas.py:859-930`) |
+| `perda_caixa` | −1,0 fixo (`env_cfg.py:57`) | `v3_perdeu_agora` × `Recompensa.perda_caixa` = 240 (`knobs.py:373`) | nenhum | passo sem perda recém-detectada (`recompensas.py:1005-1007`) |
+| `terminacao` | `Recompensa.terminacao` = −300,0 (`knobs.py:372`) | 1 numa terminação que não é `time_out` | nenhum | passo sem terminação (`recompensas.py:1010-1013`) |
 
 Os pesos das cercas vêm de `Recompensa` (`knobs.py:276-280`). Os limites das cercas são `lim_giro_graus` = 30,0 (`knobs.py:283`), `lim_tronco_graus` = 15,0 (`knobs.py:284`), `lim_com` = 0,03 (`knobs.py:285`), `lim_torque` = 0,8 (`knobs.py:286`), `banda_torque` = 0,2 (`knobs.py:287`) e `lim_pelve` = 0,08 (`knobs.py:288`).
 
@@ -606,48 +606,48 @@ Os pesos das cercas vêm de `Recompensa` (`knobs.py:276-280`). Os limites das ce
 
 Notação: `c` = comando do twist (vx, vy, wz). `v` = velocidade da base no frame da base. `v̄` = `twist.v_filt`. `σ` = `Recompensa.sigma_rastreio` = 0,5 (`knobs.py:239`). `limiar` = `Comando.limiar_canal` = 0,02 (`knobs.py:138`).
 
-**Velocidade filtrada `v̄`.** O twist atualiza `v_filt` a cada passo: `v_filt += (1 − exp(−dt/τ))·(v − v_filt)`, com τ = `Comando.tau_fracao` = 0,4 s (`knobs.py:136`, `comando.py:858`, `comando.py:862`). O vetor `v` é (vx, vy, wz) da base. O filtro zera no reset (`comando.py:890`). A recompensa lê o filtro atualizado no passo anterior, porque o `compute` do twist roda depois das recompensas (`manager_based_rl_env.py:440`, `manager_based_rl_env.py:456`).
+**Velocidade filtrada `v̄`.** O twist atualiza `v_filt` a cada passo: `v_filt += (1 − exp(−dt/τ))·(v − v_filt)`, com τ = `Comando.tau_fracao` = 0,4 s (`knobs.py:136`, `comando.py:859`, `comando.py:863`). O vetor `v` é (vx, vy, wz) da base. O filtro zera no reset (`comando.py:891`). A recompensa lê o filtro atualizado no passo anterior, porque o `compute` do twist roda depois das recompensas (`manager_based_rl_env.py:440`, `manager_based_rl_env.py:456`).
 
-**Fator de marcha `g`.** O twist calcula `g_marcha = clamp(2·q̄ − 1, 0, 1)`. O `q̄` é o acerto do relógio dos dois pés, filtrado com a mesma τ (`comando.py:872-875`). O acerto é `n_passo(contato, fase, fase_apoio, on).mean(-1)` (`comando.py:872`). Quando o relógio liga (`on` e não estava ligado), `q̄` vai a 0,5 (`comando.py:873`). O `q̄` começa em 0,5 no reset (`comando.py:891`).
+**Fator de marcha `g`.** O twist calcula `g_marcha = clamp(2·q̄ − 1, 0, 1)`. O `q̄` é o acerto do relógio dos dois pés, filtrado com a mesma τ (`comando.py:873-876`). O acerto é `n_passo(contato, fase, fase_apoio, on).mean(-1)` (`comando.py:873`). Quando o relógio liga (`on` e não estava ligado), `q̄` vai a 0,5 (`comando.py:874`). O `q̄` começa em 0,5 no reset (`comando.py:892`).
 
-**`rastreio_linear` (ANDAR).** Seja `n = ‖c_xy‖`. A recompensa vale (`recompensas.py:391-426`):
+**`rastreio_linear` (ANDAR).** Seja `n = ‖c_xy‖`. A recompensa vale (`recompensas.py:392-427`):
 
-- Se `n ≥ limiar`: `tenda · exp(−v⊥²/σ²) · g`, com `tenda = clamp(1 − |1 − p|, 0, 1)`, `p = (v̄_xy·c_xy)/n²` na velocidade filtrada e `v⊥² = max(‖v_xy‖² − (v_xy·c_xy/n)², 0)` na velocidade instantânea do passo (`recompensas.py:417-424`). A perpendicular instantânea nota o vaivém lateral de uma passada, que a média filtrada apagava. Parado vale 0. A entrega exata vale 1. O dobro vale 0.
-- Se `n < limiar`: `exp(−‖c_xy − v_xy‖²/σ²)`, com a velocidade instantânea (`recompensas.py:406-408`, `recompensas.py:426`).
+- Se `n ≥ limiar`: `tenda · exp(−v⊥²/σ²) · g`, com `tenda = clamp(1 − |1 − p|, 0, 1)`, `p = (v̄_xy·c_xy)/n²` na velocidade filtrada e `v⊥² = max(‖v_xy‖² − (v_xy·c_xy/n)², 0)` na velocidade instantânea do passo (`recompensas.py:418-425`). A perpendicular instantânea nota o vaivém lateral de uma passada, que a média filtrada apagava. Parado vale 0. A entrega exata vale 1. O dobro vale 0.
+- Se `n < limiar`: `exp(−‖c_xy − v_xy‖²/σ²)`, com a velocidade instantânea (`recompensas.py:407-409`, `recompensas.py:427`).
 
 **`rastreio_angular` (ANDAR).** Seja `n = |c_z|`.
 
-- Se `n ≥ limiar`: `clamp(1 − |1 − p|, 0, 1) · g`, com `p = v̄_z·sinal(c_z)/n` (`recompensas.py:423-424`).
-- Se `n < limiar`: `exp(−(c_z − wz)²/σ²)` (`recompensas.py:409-410`, `recompensas.py:426`).
+- Se `n ≥ limiar`: `clamp(1 − |1 − p|, 0, 1) · g`, com `p = v̄_z·sinal(c_z)/n` (`recompensas.py:424-425`).
+- Se `n < limiar`: `exp(−(c_z − wz)²/σ²)` (`recompensas.py:410-411`, `recompensas.py:427`).
 
 Os dois canais são decididos separadamente: um env com comando só linear paga a tenda no linear e a deriva no giro.
 
-**`passo`.** O relógio de marcha tem período `Comando.periodo_marcha` = 0,8 s (`knobs.py:140`). A fase é `remainder(_fase_t / 0,8, 1)`, e `_fase_t` soma `dt` só quando `on` (`comando.py:876-877`). `on` = `‖c‖ > Comando.limiar_marcha` = 0,1, com a norma dos três canais (`knobs.py:141`, `comando.py:867`). O pé esquerdo usa a fase e o direito usa `fase + 0,5` (módulo 1). O apoio vale quando `fase < Comando.fase_apoio` = 0,55 (`knobs.py:139`) ou quando `on` é falso. A recompensa é `Σ_pés [contato == apoio]` (`recompensas.py:75-82`). O máximo por passo é 2, e o peso 0,5 dá 1,0 por segundo. Cada pé em contato vale ainda × `f_sola`, a fração da sola apoiada. O sensor `sola` tem 21 raios por pé, dentro da sola: a origem fica `Recompensa.alto_sola` = 0,05 m acima da face de baixo da sola, e o raio desce na direção da sola (`cena.py:330-353`, `cena.py:431-435`, `knobs.py:247`). Um raio com acerto conta como apoiado se a folga `distância − alto_sola` fica abaixo de `Recompensa.tol_sola` = 0,005 m (`knobs.py:248`; `recompensas.py:85-90`, `recompensas.py:650-654`). Raio sem acerto não conta. O `f_sola` vale 1 com a sola chapada, no plano ou na rampa, e no pé no ar; sobre a quina de um degrau ele cai (com 6 dos 21 raios sobre o vão, vale 15/21). O valor vale × `avanço`: marchar no lugar com comando paga o `piso` (0,25 no nível máximo), e atravessar paga o valor inteiro. Sem comando, o `avanço` vale 1. O `passo` lê a fase do passo anterior (`recompensas.py:637-654`, `comando.py:863-866`).
+**`passo`.** O relógio de marcha tem período `Comando.periodo_marcha` = 0,8 s (`knobs.py:140`). A fase é `remainder(_fase_t / 0,8, 1)`, e `_fase_t` soma `dt` só quando `on` (`comando.py:877-878`). `on` = `‖c‖ > Comando.limiar_marcha` = 0,1, com a norma dos três canais (`knobs.py:141`, `comando.py:868`). O pé esquerdo usa a fase e o direito usa `fase + 0,5` (módulo 1). O apoio vale quando `fase < Comando.fase_apoio` = 0,55 (`knobs.py:139`) ou quando `on` é falso. A recompensa é `Σ_pés [contato == apoio]` (`recompensas.py:75-82`). O máximo por passo é 2, e o peso 0,5 dá 1,0 por segundo. Cada pé em contato vale ainda × `f_sola`, a fração da sola apoiada. O sensor `sola` tem 21 raios por pé, dentro da sola: a origem fica `Recompensa.alto_sola` = 0,05 m acima da face de baixo da sola, e o raio desce na direção da sola (`cena.py:330-353`, `cena.py:431-435`, `knobs.py:247`). Um raio com acerto conta como apoiado se a folga `distância − alto_sola` fica abaixo de `Recompensa.tol_sola` = 0,005 m (`knobs.py:248`; `recompensas.py:85-90`, `recompensas.py:658-662`). Raio sem acerto não conta. O `f_sola` vale 1 com a sola chapada, no plano ou na rampa, e no pé no ar; sobre a quina de um degrau ele cai (com 6 dos 21 raios sobre o vão, vale 15/21). O valor vale × `avanço`: marchar no lugar com comando paga o `piso` (0,25 no nível máximo), e atravessar paga o valor inteiro. Sem comando, o `avanço` vale 1. O `passo` lê a fase do passo anterior (`recompensas.py:645-662`, `comando.py:864-867`).
 
-**`altura_pe`.** `h` é a folga do tornozelo de cada pé sobre o terreno mais alto sob a sola e até `Recompensa.adiante_pe` = 0,10 m (`knobs.py:254`) à frente da ponta, do sensor `altura_pes`: diante de um degrau de subida o alvo vale sobre o degrau de cima, e `h` fica negativa com o tornozelo abaixo dele (`recompensas.py:675`, `cena.py:418-426`). A fórmula é `exp(−Σ_pés (h − alvo_pe)² · tanh(tanh_pe · ‖v_xy‖) / std_pe)`, com `alvo_pe` = 0,12 m (`knobs.py:253`), `tanh_pe` = 2,0 (`knobs.py:256`) e `std_pe` = 0,0025 m² (`knobs.py:255`). O `v_xy` é a velocidade horizontal do tornozelo no mundo (`recompensas.py:676`, `recompensas.py:98-109`). O pé em contato com o chão (`pes_chao.found > 0`, o mesmo contato do `passo`) não paga: o pé apoiado num piso curto vê o espelho seguinte e custaria ao pé no balanço, que divide o mesmo `exp` (`recompensas.py:98-109`, `recompensas.py:679`). O termo vale 0 quando `‖c‖` = 0 exato (`recompensas.py:678-681`). O termo vale × `avanço`. A altura `h` perde o desconto da subida do quadril pela inclinação da pelve: `h = altura_pes − (z_quadril − z_quadril_no_frame_da_pelve)`, em cada lado (corpos `left_hip_pitch_link` e `right_hip_pitch_link`). O desconto vale 0 com a pelve nivelada. O corpo que se inclina para erguer o pé não rende, e a perna que encurta rende (`recompensas.py:673-675`). O `alvo_pe` subiu de 0,10 para 0,12 m porque o sensor mede o tornozelo, a 3,5 cm do chão no apoio (comentário de `knobs.py:253`).
+**`altura_pe`.** `h` é a folga do tornozelo de cada pé sobre o terreno mais alto sob a sola e até `Recompensa.adiante_pe` = 0,10 m (`knobs.py:254`) à frente da ponta, do sensor `altura_pes`: diante de um degrau de subida o alvo vale sobre o degrau de cima, e `h` fica negativa com o tornozelo abaixo dele (`recompensas.py:683`, `cena.py:418-426`). A fórmula é `exp(−Σ_pés (h − alvo_pe)² · tanh(tanh_pe · ‖v_xy‖) / std_pe)`, com `alvo_pe` = 0,12 m (`knobs.py:253`), `tanh_pe` = 2,0 (`knobs.py:256`) e `std_pe` = 0,0025 m² (`knobs.py:255`). O `v_xy` é a velocidade horizontal do tornozelo no mundo (`recompensas.py:684`, `recompensas.py:98-109`). O pé em contato com o chão (`pes_chao.found > 0`, o mesmo contato do `passo`) não paga: o pé apoiado num piso curto vê o espelho seguinte e custaria ao pé no balanço, que divide o mesmo `exp` (`recompensas.py:98-109`, `recompensas.py:687`). O termo vale 0 quando `‖c‖` = 0 exato (`recompensas.py:686-689`). O termo vale × `avanço`. A altura `h` perde o desconto da subida do quadril pela inclinação da pelve: `h = altura_pes − (z_quadril − z_quadril_no_frame_da_pelve)`, em cada lado (corpos `left_hip_pitch_link` e `right_hip_pitch_link`). O desconto vale 0 com a pelve nivelada. O corpo que se inclina para erguer o pé não rende, e a perna que encurta rende (`recompensas.py:681-683`). O `alvo_pe` subiu de 0,10 para 0,12 m porque o sensor mede o tornozelo, a 3,5 cm do chão no apoio (comentário de `knobs.py:253`).
 
 **`vivo`.** Vale 1 no ANDAR pleno. Vale 0 no ANDAR depois da perda da caixa (`recompensas.py:93-95`).
 
-**`tronco_plano` e `altura_base`.** `tronco_plano = gx² + gy²` da base mais o mesmo do `torso_link`, com `g` = gravidade projetada no frame de cada corpo (`recompensas.py:756-762`). `altura_base = (h_pelve − 0,78)²`, com `h_pelve` do sensor `altura_pelve` (`recompensas.py:765-768`).
+**`tronco_plano` e `altura_base`.** `tronco_plano = gx² + gy²` da base mais o mesmo do `torso_link`, com `g` = gravidade projetada no frame de cada corpo (`recompensas.py:764-770`). `altura_base = (h_pelve − 0,78)²`, com `h_pelve` do sensor `altura_pelve` (`recompensas.py:773-776`).
 
-**`limite_junta`.** `Σ_j relu(|q_j − c_j|/m_j − 0,95)/(1 − 0,95)`, com `c` = centro e `m` = meio curso de `joint_pos_limits` e 0,95 = `Recompensa.limite_mole` (`potencial.py:70-85`, `recompensas.py:728-732`, `knobs.py:267`).
+**`limite_junta`.** `Σ_j relu(|q_j − c_j|/m_j − 0,95)/(1 − 0,95)`, com `c` = centro e `m` = meio curso de `joint_pos_limits` e 0,95 = `Recompensa.limite_mole` (`potencial.py:70-85`, `recompensas.py:736-740`, `knobs.py:267`).
 
 **`cerca_torque`.** `f = |τ|/τ_max` por junta, com `τ_max` de `TAU_MAX` (`knobs.py:291-297`, `knobs.py:579`). Para as juntas fora dos pares: `Σ relu(f − 0,8)`. Para cada par (cintura pitch e roll, tornozelo esquerdo pitch e roll, tornozelo direito pitch e roll) (`knobs.py:298-302`): `relu((|τ_a| + |τ_b|)/50 − 0,8)`, com `tau_par` = 50 (`knobs.py:303`). O total é dividido por `banda_torque` = 0,2 (`recompensas.py:194-205`).
 
-**`cerca_com`.** O CoM é o centro de massa da subárvore da pelve (o robô inteiro, sem a caixa no ANDAR) (`recompensas.py:436-452`). A margem é a distância com sinal do CoM às arestas do fecho convexo dos 8 cantos das solas (4 cantos por pé), positiva dentro (`recompensas.py:333-353`, `recompensas.py:490-496`). O termo vale `relu(lim_com − margem)` quando os dois pés tocam o chão e 0 caso contrário (`recompensas.py:188-191`).
+**`cerca_com`.** O CoM é o centro de massa da subárvore da pelve (o robô inteiro, sem a caixa no ANDAR) (`recompensas.py:437-453`). A margem é a distância com sinal do CoM às arestas do fecho convexo dos 8 cantos das solas (4 cantos por pé), positiva dentro (`recompensas.py:334-354`, `recompensas.py:491-497`). O termo vale `relu(lim_com − margem)` quando os dois pés tocam o chão e 0 caso contrário (`recompensas.py:188-191`).
 
-**`progresso` no ANDAR.** A renda por segundo é `renda_etapa·etapa·h + renda_phi·Φ + renda_conquista·conquistas`, com `renda_etapa` = 6,0 (`knobs.py:345`), `renda_phi` = 3,0 (`knobs.py:344`) e `renda_conquista` = 2,0 (`knobs.py:349`) (`recompensas.py:303-308`). No ANDAR, a etapa vale (`recompensas.py:886-888`):
+**`progresso` no ANDAR.** A renda por segundo é `renda_etapa·etapa·h + renda_phi·Φ + renda_conquista·conquistas`, com `renda_etapa` = 6,0 (`knobs.py:345`), `renda_phi` = 3,0 (`knobs.py:344`) e `renda_conquista` = 2,0 (`knobs.py:349`) (`recompensas.py:303-308`). No ANDAR, a etapa vale (`recompensas.py:896-898`):
 
 - 0 quando `v3_perdeu` ou quando a pega não está fechada. Isso cobre o ANDAR pleno, a espera e o ANDAR depois da perda. Φ pago = 0 e as conquistas valem 0.
-- 7 no ANDAR final da fatia C (`v3_bota_fechada` verdadeiro). Aí `h_ef` = 1 e as conquistas valem 0. A renda é `6,0 · 7 · 1` = 42 por segundo, ou 0,84 por passo (derivado).
+- 6 no ANDAR final da fatia C (`v3_bota_fechada` verdadeiro). Aí `h_ef` = 1 e as conquistas valem 0. A renda é `6,0 · 6 · 1` = 36 por segundo, ou 0,72 por passo (derivado).
 
-**`perda_caixa`.** O custo é `v3_perdeu_agora · 240`, com peso −1 (`recompensas.py:328-330`, `recompensas.py:995-997`). O buffer `v3_perdeu_agora` é escrito pela cadeia depois das recompensas e só vale a partir do passo seguinte (`comando.py:399-405`, `comando.py:414`). Um env que perde a caixa no CARREGAR paga o custo (−240 × 0,02 = −4,8 por passo, derivado) já com a tarefa ANDAR publicada, porque a tarefa troca no mesmo `compute` em que a perda é escrita (`comando.py:414-423`). O ANDAR pleno nunca paga esse termo, porque `_perda` exclui `tar == ANDAR` (`comando.py:413`).
+**`perda_caixa`.** O custo é `v3_perdeu_agora · 240`, com peso −1 (`recompensas.py:329-331`, `recompensas.py:1005-1007`). O buffer `v3_perdeu_agora` é escrito pela cadeia depois das recompensas e só vale a partir do passo seguinte (`comando.py:397-403`, `comando.py:412`). Um env que perde a caixa no CARREGAR paga o custo (−240 × 0,02 = −4,8 por passo, derivado) já com a tarefa ANDAR publicada, porque a tarefa troca no mesmo `compute` em que a perda é escrita (`comando.py:412-421`). O ANDAR pleno nunca paga esse termo, porque `_perda` exclui `tar == ANDAR` (`comando.py:411`).
 
 **`terminacao`.** O termo vale 1 quando `terminated & ~time_outs` (`recompensas.py:229-231`). O custo por passo é −300 × 0,02 = −6,0 (derivado).
 
 ⚠ Divergência: a docstring de `n_terminacao` em `recompensas.py:230` diz "Peso −200 no knob". O knob `Recompensa.terminacao` vale −300,0 (`knobs.py:372`).
 
-**`contato_fora`.** `forca` = norma da força de cada contato do sensor `nao_pes_chao` (corpos do robô, fora os tornozelos, contra o terreno). O termo conta quantos contatos passam de `Recompensa.contato_fora_N` = 1,0 N, soma os corpos em autocolisão, soma os pés que tropeçam e soma os contatos do sensor `caixa_robo` acima de 1,0 N (`recompensas.py:218-226`, `recompensas.py:840-848`, `knobs.py:305`). Um pé tropeça quando `‖F_xy‖ > Recompensa.tropeco_razao` (4,0, `knobs.py:306`) × `|F_z|` e `‖F‖` passa de 1,0 N, com a força líquida do sensor `pes_chao` no mundo: a ponta que bate no espelho do degrau no balanço conta, a sola apoiada não. No ANDAR a janela da pega é falsa, então os contatos com a caixa sempre contam (`recompensas.py:847-848`).
+**`contato_fora`.** `forca` = norma da força de cada contato do sensor `nao_pes_chao` (corpos do robô, fora os tornozelos, contra o terreno). O termo conta quantos contatos passam de `Recompensa.contato_fora_N` = 1,0 N, soma os corpos em autocolisão, soma os pés que tropeçam e soma os contatos do sensor `caixa_robo` acima de 1,0 N (`recompensas.py:218-226`, `recompensas.py:848-856`, `knobs.py:305`). Um pé tropeça quando `‖F_xy‖ > Recompensa.tropeco_razao` (4,0, `knobs.py:306`) × `|F_z|` e `‖F‖` passa de 1,0 N, com a força líquida do sensor `pes_chao` no mundo: a ponta que bate no espelho do degrau no balanço conta, a sola apoiada não. No ANDAR a janela da pega é falsa, então os contatos com a caixa sempre contam (`recompensas.py:855-856`).
 
 ---
 
@@ -680,7 +680,7 @@ O `queda` do ANDAR usa a inclinação da base (raiz do robô), em radianos, medi
 Depois de uma terminação ou de um `time_out`, o env reseta no mesmo passo (`manager_based_rl_env.py:445-447`). O que acontece com o ANDAR:
 
 1. A recompensa `terminacao` paga −6,0 em terminação (seção 7). O `time_out` não paga (`recompensas.py:229-231`).
-2. O twist fecha o segmento aberto. Em terminação, a nota do segmento vale 0 e o segmento entra no registro mesmo sem tempo depois da âncora. No `time_out` (inclusive o da travessia), a nota vale o cálculo normal da seção 5.2 (`comando.py:886-887`, `comando.py:793-794`).
+2. O twist fecha o segmento aberto. Em terminação, a nota do segmento vale 0 e o segmento entra no registro mesmo sem tempo depois da âncora. No `time_out` (inclusive o da travessia), a nota vale o cálculo normal da seção 5.2 (`comando.py:887-888`, `comando.py:794-795`).
 3. O reset sorteia fatia, terreno, base e as perturbações de reset (seção 2).
 4. O PPO soma `γ · min(V̄_g, 0)` à recompensa quando a terminação não é `time_out`, ou quando `v3_perdeu_agora` é verdadeiro. `V̄_g` é a média do valor do grupo da vantagem no rollout anterior. `γ` = `self.gamma`. O valor de γ no cfg do mjlab é 0,99 (`algoritmo.py:114-135`, `rl_cfg.py:37`). Para o ANDAR sem alvo, o grupo é o 0 (`algoritmo.py:106-112`). A soma só vale quando `fatia_alvo` e `v_grupo` existem (`algoritmo.py:127`).
 5. O `time_out` entra no PPO como truncamento, e não como queda (`env_cfg.py:138`, `termination_manager.py:108-111`).
@@ -691,48 +691,48 @@ O mjlab registra a contagem de terminações do lote em `Episode_Termination/<te
 
 ## 9. O que o ator e o crítico observam e é próprio do ANDAR
 
-O ator tem 10 termos, nesta ordem (`observacoes.py:389-400`). Cada termo tem canais, escala e histórico de 5 passos, salvo o `mapa`, que não tem histórico (`knobs.py:58-63`).
+O ator tem 10 termos, nesta ordem (`observacoes.py:390-401`). Cada termo tem canais, escala e histórico de 5 passos, salvo o `mapa`, que não tem histórico (`knobs.py:58-63`).
 
 | Termo | Canais | Escala | Ruído do ator | Atraso | Valor no ANDAR | Fonte |
 |---|---|---|---|---|---|---|
-| `giro_base` | 3 | 0,2 | ±0,2 | Sim | giro da base + viés do IMU | `observacoes.py:202-204` |
-| `gravidade` | 3 | 1,0 | ±0,05 | Sim | gravidade projetada, girada pela inclinação fixa do IMU | `observacoes.py:207-209` |
-| `comando` | 3 | 1,0 | não | não | o comando do twist | `observacoes.py:392` |
-| `fase` | 2 | 1,0 | não | não | seno e cosseno de `2π·v3_fase_marcha` | `observacoes.py:312-314` |
-| `juntas` | 29 | 1,0 | ±0,01 | Sim | `joint_pos_rel` com viés do encoder | `observacoes.py:394` |
-| `vel_juntas` | 29 | 0,05 | ±1,5 | Sim | `joint_vel_rel` | `observacoes.py:395` |
-| `acao` | 29 | 1,0 | não | não | última ação | `observacoes.py:396` |
-| `tarefa` | 6 | 1,0 | não | não | one-hot, com 1 na posição 0 (ANDAR) | `observacoes.py:135-137` |
-| `caixa` | 11 | 1,0 | não | não | zeros no ANDAR | `observacoes.py:196-199` |
-| `mapa` | 882 | 1,0 | não | Sim | mapa de elevação do lidar | `observacoes.py:154-157` |
+| `giro_base` | 3 | 0,2 | ±0,2 | Sim | giro da base + viés do IMU | `observacoes.py:203-205` |
+| `gravidade` | 3 | 1,0 | ±0,05 | Sim | gravidade projetada, girada pela inclinação fixa do IMU | `observacoes.py:208-210` |
+| `comando` | 3 | 1,0 | não | não | o comando do twist | `observacoes.py:393` |
+| `fase` | 2 | 1,0 | não | não | seno e cosseno de `2π·v3_fase_marcha` | `observacoes.py:313-315` |
+| `juntas` | 29 | 1,0 | ±0,01 | Sim | `joint_pos_rel` com viés do encoder | `observacoes.py:395` |
+| `vel_juntas` | 29 | 0,05 | ±1,5 | Sim | `joint_vel_rel` | `observacoes.py:396` |
+| `acao` | 29 | 1,0 | não | não | última ação | `observacoes.py:397` |
+| `tarefa` | 6 | 1,0 | não | não | one-hot, com 1 na posição 0 (ANDAR) | `observacoes.py:136-138` |
+| `caixa` | 11 | 1,0 | não | não | zeros no ANDAR | `observacoes.py:197-200` |
+| `mapa` | 882 | 1,0 | não | Sim | mapa de elevação do lidar | `observacoes.py:155-158` |
 
-O atraso vale para os termos de `_ATRASO` (`observacoes.py:55`, `observacoes.py:382-386`). A capacidade do buffer de atraso é `DR.atraso_refino[1]` = 3 passos (`knobs.py:520`, `observacoes.py:371`). O teto efetivo segue a seção 2.1. O pipeline do mjlab é: calcular, ruído, corte, escala, atraso, histórico (`observation_manager.py:325-360`).
+O atraso vale para os termos de `_ATRASO` (`observacoes.py:55`, `observacoes.py:383-387`). A capacidade do buffer de atraso é `DR.atraso_refino[1]` = 3 passos (`knobs.py:520`, `observacoes.py:372`). O teto efetivo segue a seção 2.1. O pipeline do mjlab é: calcular, ruído, corte, escala, atraso, histórico (`observation_manager.py:325-360`).
 
 O que é próprio do ANDAR:
 
 - O `comando` é o comando sorteado da seção 3. No ANDAR de terreno, o vx vem do sorteio e o wz vem do rumo, que muda a cada passo (seção 3.4). Nos trechos ANDAR das fatias B e C, o comando é zero (seção 1.1).
 - O `tarefa` vale [1, 0, 0, 0, 0, 0].
-- O `caixa` vale zero: a função de caixa estimada zera a saída inteira onde a tarefa é ANDAR (`observacoes.py:199`).
-- A `fase` do relógio de marcha anda só com comando acima de `limiar_marcha` e dá a volta em 0,8 s (`comando.py:867`, `comando.py:876-877`, `knobs.py:140-141`).
-- O `mapa` é o recorte de `Percepcao.n_recorte` = 21 × 21 células de `Percepcao.celula` = 0,10 m, com 441 alturas e 441 confianças (`knobs.py:491-492`, `percepcao_lidar.py:192-200`). Altura cortada em ±`altura_clip` = 1,0 m (`knobs.py:495`). Com o lidar desligado, o termo `mapa` sai dos dois grupos (`observacoes.py:401-402`).
+- O `caixa` vale zero: a função de caixa estimada zera a saída inteira onde a tarefa é ANDAR (`observacoes.py:200`).
+- A `fase` do relógio de marcha anda só com comando acima de `limiar_marcha` e dá a volta em 0,8 s (`comando.py:868`, `comando.py:877-878`, `knobs.py:140-141`).
+- O `mapa` é o recorte de `Percepcao.n_recorte` = 21 × 21 células de `Percepcao.celula` = 0,10 m, com 441 alturas e 441 confianças (`knobs.py:491-492`, `percepcao_lidar.py:192-200`). Altura cortada em ±`altura_clip` = 1,0 m (`knobs.py:495`). Com o lidar desligado, o termo `mapa` sai dos dois grupos (`observacoes.py:402-403`).
 
-O crítico usa os mesmos termos do ator, sem ruído e sem atraso, e o `juntas` sem o viés do encoder (`observacoes.py:403-404`). Depois entram os termos privilegiados (`observacoes.py:405-418`):
+O crítico usa os mesmos termos do ator, sem ruído e sem atraso, e o `juntas` sem o viés do encoder (`observacoes.py:404-405`). Depois entram os termos privilegiados (`observacoes.py:406-419`):
 
 | Termo do crítico | Canais | Valor no ANDAR | Fonte |
 |---|---|---|---|
-| `vel_lin_base` | 3, histórico 5 | velocidade linear do sensor `robot/imu_lin_vel` | `observacoes.py:406-407` |
-| `caixa_verdade` | 7 | zeros no ANDAR | `observacoes.py:267-273` |
-| `alvo_verdade` | 3 | zeros com o índice de alvo −1. Depois da perda da caixa, com o índice em B3, vale `v3_alvo_w` no frame da base, até o B3 fechar | `observacoes.py:276-279` |
-| `alvo_macro` | 11 | one-hot: slot 10 ("nenhum") no ANDAR pleno e na espera; slot 8 no ANDAR final da fatia C; slot 9 depois da perda | `observacoes.py:282-295` |
-| `referencia` | 8 | zeros com o índice de alvo −1. Depois da perda da caixa, com o índice em B3, as palmas valem 0, a pelve vale `pelve_de_pe` e o tronco vale 0, até o B3 fechar | `observacoes.py:321-324`, `alvos.py:149-158`, `observacoes.py:116-130` |
-| `niveis` | 4 | nível/máximo de ANDAR, PEGAR, CARREGAR, BOTAR; igual em todo env | `observacoes.py:327-335` |
-| `degrau` | 1 | `v3_degrau / 5` | `observacoes.py:338-340` |
-| `massa` | 1 | `v3_massa / 5` = 1,0/5 = 0,2 | `observacoes.py:343-345`, `observacoes.py:61` |
-| `forca_caixa` | 1 | força robô-caixa / 100 | `observacoes.py:348-356`, `observacoes.py:62` |
-| `privilegiados` | 4 | `marcha_on`, `v3_h` (1,0 no ANDAR), lacuna (0 no ANDAR), z da etapa (0 com o índice de alvo −1; depois da perda, com o índice em B3, o `z` do B3) | `observacoes.py:298-318` |
-| `tarefa_critico` | 6 | one-hot da tarefa; é o último termo | `observacoes.py:417` |
+| `vel_lin_base` | 3, histórico 5 | velocidade linear do sensor `robot/imu_lin_vel` | `observacoes.py:407-408` |
+| `caixa_verdade` | 7 | zeros no ANDAR | `observacoes.py:268-274` |
+| `alvo_verdade` | 3 | zeros com o índice de alvo −1. Depois da perda da caixa, com o índice em B3, vale `v3_alvo_w` no frame da base, até o B3 fechar | `observacoes.py:277-280` |
+| `alvo_macro` | 10 | one-hot: slot 9 ("nenhum") no ANDAR pleno e na espera; slot 7 no ANDAR final da fatia C; slot 8 depois da perda | `observacoes.py:283-296` |
+| `referencia` | 8 | zeros com o índice de alvo −1. Depois da perda da caixa, com o índice em B3, as palmas valem 0, a pelve vale `pelve_de_pe` e o tronco vale 0, até o B3 fechar | `observacoes.py:322-325`, `alvos.py:151-159`, `observacoes.py:116-131` |
+| `niveis` | 4 | nível/máximo de ANDAR, PEGAR, CARREGAR, BOTAR; igual em todo env | `observacoes.py:328-336` |
+| `degrau` | 1 | `v3_degrau / 5` | `observacoes.py:339-341` |
+| `massa` | 1 | `v3_massa / 5` = 1,0/5 = 0,2 | `observacoes.py:344-346`, `observacoes.py:61` |
+| `forca_caixa` | 1 | força robô-caixa / 100 | `observacoes.py:349-357`, `observacoes.py:62` |
+| `privilegiados` | 4 | `marcha_on`, `v3_h` (1,0 no ANDAR), lacuna (0 no ANDAR), z da etapa (0 com o índice de alvo −1; depois da perda, com o índice em B3, o `z` do B3) | `observacoes.py:299-319` |
+| `tarefa_critico` | 6 | one-hot da tarefa; é o último termo | `observacoes.py:418` |
 
-O grupo da vantagem do PPO usa o crítico. O ANDAR com o slot "nenhum" do `alvo_macro` forma o grupo 0. O ANDAR final (slot 8) forma o grupo `1 + 0·11 + 8` = 9. O ANDAR depois da perda (slot 9) forma o grupo 10 (`algoritmo.py:98-112`). O PPO normaliza a vantagem dentro de cada grupo (`algoritmo.py:34-60`, `algoritmo.py:158-159`). O grupo 0, quando tem menos de 2 amostras, fica com a vantagem crua (`algoritmo.py:39-45`, `algoritmo.py:54-56`). Os grupos 9 e 10, quando têm menos de 2 amostras, usam a média e o desvio de todas as amostras do lote com grupo diferente de 0, se essas amostras são 2 ou mais; senão ficam com a vantagem crua (`algoritmo.py:47-56`).
+O grupo da vantagem do PPO usa o crítico. O ANDAR com o slot "nenhum" do `alvo_macro` forma o grupo 0. O ANDAR final (slot 7) forma o grupo `1 + 0·10 + 7` = 8. O ANDAR depois da perda (slot 8) forma o grupo 9 (`algoritmo.py:98-112`). O PPO normaliza a vantagem dentro de cada grupo (`algoritmo.py:34-60`, `algoritmo.py:158-159`). O grupo 0, quando tem menos de 2 amostras, fica com a vantagem crua (`algoritmo.py:39-45`, `algoritmo.py:54-56`). Os grupos 8 e 9, quando têm menos de 2 amostras, usam a média e o desvio de todas as amostras do lote com grupo diferente de 0, se essas amostras são 2 ou mais; senão ficam com a vantagem crua (`algoritmo.py:47-56`).
 
 ⚠ Divergência: o cabeçalho de `algoritmo.py:14-16` diz que o grupo é a tarefa corrente. Com `fatia_alvo` definida, o grupo é a tarefa mais o slot do `alvo_macro` (`algoritmo.py:98-112`, `runner.py:61-62`).
 
@@ -772,9 +772,9 @@ O gerenciador de comando registra as métricas do twist ao resetar, com média s
 |---|---|---|
 | `error_vel_xy` | Σ do erro linear ‖c_xy − v_xy‖ por passo, dividido por `reamostra_s[1] / step_dt` = 8,0 / 0,02 = 400 | `velocity_command.py:61-69`, `knobs.py:137` |
 | `error_vel_yaw` | Idem no giro | `velocity_command.py:70-73` |
-| `razao_marcha` | `1 − Σ‖c_xy − v_xy‖ / Σ‖c_xy‖`, só nos passos com `‖c_xy‖ > limiar_canal`; 0 sem comando | `comando.py:849-854` |
-| `acerto_relogio` | Média do acerto do relógio de marcha nos passos com `on` | `comando.py:879-881` |
-| `eficiencia_min`, `eficiencia_media`, `segmentos` | Por segmento com `Σ‖c_xy‖·dt ≥ Comando.pedido_min_segmento` = 0,5: eficiência = `Σ(v·ĉ)dt / Σ‖c_xy‖dt`. Mínimo, média e contagem | `comando.py:799-808`, `knobs.py:147` |
+| `razao_marcha` | `1 − Σ‖c_xy − v_xy‖ / Σ‖c_xy‖`, só nos passos com `‖c_xy‖ > limiar_canal`; 0 sem comando | `comando.py:850-855` |
+| `acerto_relogio` | Média do acerto do relógio de marcha nos passos com `on` | `comando.py:880-882` |
+| `eficiencia_min`, `eficiencia_media`, `segmentos` | Por segmento com `Σ‖c_xy‖·dt ≥ Comando.pedido_min_segmento` = 0,5: eficiência = `Σ(v·ĉ)dt / Σ‖c_xy‖dt`. Mínimo, média e contagem | `comando.py:800-809`, `knobs.py:147` |
 
 ### 10.3 Log do currículo (`Curriculum/v3/<chave>`)
 
@@ -835,7 +835,7 @@ A simulação (derivado) usa 200 000 episódios por nível. Cada episódio tem 8
 
 A base de cada coluna:
 
-- "Distância pedida" é `Σ vx · duração` em 20 s, a mesma conta que o código faz com `soma_cmd_marcha · step_dt` (`comando.py:851`, `eventos.py:155`). Ela não depende de `dist_travessia`. "Pedido ≥ 3,5 m" é a fração sobre todos os episódios. Nesta simulação, é também a fração das visitas sem queda.
+- "Distância pedida" é `Σ vx · duração` em 20 s, a mesma conta que o código faz com `soma_cmd_marcha · step_dt` (`comando.py:852`, `eventos.py:155`). Ela não depende de `dist_travessia`. "Pedido ≥ 3,5 m" é a fração sobre todos os episódios. Nesta simulação, é também a fração das visitas sem queda.
 - As medianas de tempo são sobre os episódios que passam de 3,5 m, e não sobre todos.
 - Com `f` = 1,0, todo episódio que pede 3,5 m passa de 3,5 m: a taxa por visita vale 1,000 e a taxa sobre todos os episódios vale a coluna "Pedido ≥ 3,5 m".
 - A taxa por visita é a que o currículo usa (seção 11.6). Nesta simulação, a visita é o episódio com pedido ≥ 3,5 m (não há queda). A taxa sobre todos os episódios divide pelos 200 000; a taxa por visita divide pelos que pedem 3,5 m.
@@ -916,12 +916,12 @@ O currículo conta visita e travessia por coluna no `sorteia_fatia`, no reset do
 - Travessia: uma visita em que a distância da base à origem da célula passou de 3,5 m (`eventos.py:158`).
 - O primeiro reset não conta visita nem travessia. Esse reset roda na construção do env, e o `episode_length_buf` ainda vale 0: o contador só volta a 0 no fim do `_reset_idx`, depois dos eventos (seção 2). Nesse reset, o mjlab já deu coluna e origem de terreno a cada env, o `v3_fatia` nasce 0 (ANDAR) e o `pose_ult` nasce 0. Sem a condição 2, o d seria a distância da origem da célula à origem do mundo, quase sempre maior que 3,5 m (comentário de `eventos.py:148-150`). Num reset normal, o contador vale pelo menos 1, porque ele sobe antes das terminações (seção 2.11).
 - O episódio que acaba por `time_out` de 20 s, sem pedir 3,5 m e sem passar de 3,5 m, não conta. A queda sem cruzar conta como visita sem travessia e baixa a taxa. A taxa de cada coluna é `travessias / visitas`, sobre as visitas, e não sobre todos os episódios.
-- A distância é a de `twist.pose_ult`, no plano xy, menos `env_origins` da célula (`eventos.py:154`). O `soma_cmd_marcha` vale o pedido do episódio inteiro: ele zera só no `reset` do twist, que roda depois do evento `fatia` (`comando.py:894`).
+- A distância é a de `twist.pose_ult`, no plano xy, menos `env_origins` da célula (`eventos.py:154`). O `soma_cmd_marcha` vale o pedido do episódio inteiro: ele zera só no `reset` do twist, que roda depois do evento `fatia` (`comando.py:895`).
 
 A ordem dentro de um passo (seção 2.11) decide o que cada leitura vê:
 
 1. O passo de física roda. `episode_length_buf` sobe 1.
-2. As terminações rodam. O `time_out` da travessia lê o `pose_ult` gravado no fim do passo anterior, no `compute` do twist (`comando.py:817-819`, `terminacoes.py:69-72`).
+2. As terminações rodam. O `time_out` da travessia lê o `pose_ult` gravado no fim do passo anterior, no `compute` do twist (`comando.py:818-820`, `terminacoes.py:69-72`).
 3. O reset roda nos envs terminados: o currículo, depois os eventos, entre eles o `fatia`, que lê o mesmo `pose_ult` e a terminação do passo (`eventos.py:151-160`).
 4. O `compute` do twist roda por último e grava o `pose_ult` novo, já com a pose do reset nos envs resetados.
 
