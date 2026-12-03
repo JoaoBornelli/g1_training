@@ -142,7 +142,6 @@ class TestTabelaDaZona(unittest.TestCase):
         esperado = {("P0", "tol_palma"): 0.05, ("P1", "tol_palma"): 0.05, ("P2", "tempo_p2"): 0.2,
                     ("P3", "subida_min_p3"): 0.01, ("P3", "tol_transporte_p3"): 0.20, ("P3", "tol_pelve_p3"): 0.10,
                     ("P3", "tempo_p3"): 0.2, ("B1", "raio_b1"): 0.20, ("B1", "tempo_b1"): 0.1,
-                    ("B1", "afasta_b1"): 0.02,
                     ("B3", "tol_pelve_b3"): 2 * ATIVO.detector.tol_pelve,
                     ("B3", "tol_tronco_b3_graus"): 2 * ATIVO.detector.tol_tronco_graus,
                     ("B3", "tol_palmas_b3"): 2 * ATIVO.detector.tol_palma, ("B3", "tempo_b3"): 0.2}
@@ -250,23 +249,17 @@ class TestCriterioEfetivo(unittest.TestCase):
         # o núcleo real do BOTAR, sem mock: cada medida fica entre o final e o largo, e só o z = 1 fecha. Com o `Alvos`
         # final no lugar do efetivo (`env.v3_alvos`), o z = 1 não fecharia. O apoio do B1 fica em 100 % do peso: o peso
         # não é da zona (`test_comando_f`)
-        # 03/12, T28: o B1 pede também as palmas afastadas (final 5 cm, largo 2 cm); cada medida isola um critério
+        # 03/12, T29: o B1 fecha sem as palmas; a caixa a 15 cm do ponto (final 10, largo 20) isola o raio
         m = ce._medidas()
-        m["caixa_p"] = torch.tensor([[0.15, 0.0, 0.0]])  # B1: 15 cm do ponto (final 10, largo 20); as palmas bem afastadas
+        m["caixa_p"] = torch.tensor([[0.15, 0.0, 0.0]])
         m["apoio_N"] = torch.tensor([1.0])
-        m["palmas_c"] = torch.full((1, 2, 3), 0.1 + A.palma_face + 0.2)
-        casos = [(B1, m, 6)]
-        m2 = ce._medidas()
-        m2["apoio_N"] = torch.tensor([1.0])
-        m2["palmas_c"] = torch.full((1, 2, 3), 0.1 + A.palma_face + 0.03)  # B1: palmas a 3 cm da face (final 5, largo 2)
-        casos.append((B1, m2, 6))
-        for idx, medidas, passos in casos:
-            for z, fecha_ in ((1.0, True), (0.0, False)):
-                with self.subTest(idx=idx, z=z):
-                    obj, env = _cadeia(idx, [z] * N, tarefa=comando.BOTAR)
-                    for _ in range(passos):
-                        _alvos(obj, medidas, ok_botar=None)
-                    self.assertEqual(env.v3_alvo_idx.item() == idx + 1, fecha_)
+        for z, fecha_ in ((1.0, True), (0.0, False)):
+            with self.subTest(z=z):
+                obj, env = _cadeia(B1, [z] * N, tarefa=comando.BOTAR)
+                obj._publica = mock.Mock()  # o fecho do B1 publica o ANDAR (`test_comando_e`); aqui só o critério
+                for _ in range(6):
+                    _alvos(obj, m, ok_botar=None)
+                self.assertEqual(env.v3_alvo_idx.item() == B3, fecha_)
 
     def test_o_phi_nao_muda_com_o_z(self):
         # o Φ lê o `Alvos` final (`K`), não o efetivo: com `env.v3_alvos` largo (z = 1) ele fica igual ao do final. P3: a razão
@@ -284,9 +277,8 @@ class TestCriterioEfetivo(unittest.TestCase):
         faces = types.SimpleNamespace(data=types.SimpleNamespace(
             normal=torch.zeros(1, 12, 3), force=torch.zeros(1, 12, 3), found=torch.zeros(1, 12)))
         peso = 1.0 * 9.81
-        # 03/12, T28: o d do B1 é adimensional (palmas até o alvo/(2·afasta_b1)): as palmas ficam no alvo do B1 com o s do passo
-        # (0,65 do peso no apoio, apoio_b1_mg 0,8 → s = 0,8125), na caixa a 1 m
-        y, z = 0.1 + A.palma_face + 0.8125 * A.afasta_b1, 1.0 + A.palma_z_frac * 0.1
+        # 03/12, T29: o d do B1 é adimensional e não lê as palmas; elas ficam na face da caixa a 1 m
+        y, z = 0.1 + A.palma_face, 1.0 + A.palma_z_frac * 0.1
         robo.data.site_pos_w = torch.tensor([[[0.0, y, z], [0.0, -y, z]]])
         cena = Cena(robot=robo, box=caixa, caixa_faces=faces,
                     altura_pelve=types.SimpleNamespace(data=types.SimpleNamespace(heights=torch.full((1, 1), 0.05))),

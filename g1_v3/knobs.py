@@ -187,14 +187,13 @@ class Alvos:  # S §8.2; PD-23
     tol_transporte_p3: float = 0.05  # S §8.2: tolerância da caixa ao ponto de transporte (m)
     tol_pelve_p3: float = 0.03  # S §8.2: tolerância da pelve (m)
     tempo_p3: float = 0.5  # S §8.2: tempo de permanência na pose final do P3 (s)
-    # 03/12, T28: o B1 é "pousar e soltar": levar ao destino, apoiar e abrir as palmas num fecho só. A zona nunca afrouxa `apoio_b1_mg`
+    # 03/12, T28; T29: o B1 é "pousar": levar ao destino e apoiar a caixa parada (sem as palmas); no fecho a tarefa vira ANDAR. A zona nunca afrouxa `apoio_b1_mg`
     raio_b1: float = 0.10  # S §8.2: raio da caixa ao ponto de soltura (m)
     apoio_b1_mg: float = 0.8  # S §8.2: fração do peso no apoio do B1
     v_ref_b1: float = 0.10  # 03/12, T28: escala da velocidade da caixa no d do B1, adimensional como o do B3 (m/s)
     tempo_b1: float = 0.3  # S §8.2: tempo de permanência no B1 (s)
     v_parada: float = 0.05  # PD-39: caixa parada no B1, ‖v_caixa‖ abaixo disto (m/s)
-    afasta_b1: float = 0.05  # S §8.2: afastamento das palmas da face no B1 (m); o alvo das palmas se afasta com o apoio (s = apoio/peso); no d do B1 as palmas entram na escala 2·afasta_b1
-    palma_z_frac: float = 0.5  # 03/12, T28: z do alvo das palmas = palma_z_frac · a acima do centro da caixa (P0, P1, P2 e B1); a pega acima do CoM estabiliza a caixa pendurada
+    palma_z_frac: float = 0.5  # 03/12, T28: z do alvo das palmas = palma_z_frac · a acima do centro da caixa (P0, P1 e P2); a pega acima do CoM estabiliza a caixa pendurada
     tol_pelve_b3: float = Detector.tol_pelve  # S §8.2; I §4.2: a mesma tolerância do detector (m)
     tol_tronco_b3_graus: float = Detector.tol_tronco_graus  # S §8.2; I §4.2: a mesma do detector (graus)
     tol_palmas_b3: float = Detector.tol_palma  # 13/11, A9: as mãos ao lado do tronco no B3 (§4.5), a tolerância de 5 cm do detector (m)
@@ -215,7 +214,6 @@ class Alvos:  # S §8.2; PD-23
         ("P3", "subida_min_p3", 0.01), ("P3", "tol_transporte_p3", 0.20), ("P3", "tol_pelve_p3", 0.10),  # 23/11, T14: a caixa a 17 cm do ponto (p50) cobre a maioria das visitas com 20 cm
         ("P3", "tempo_p3", 0.2),
         ("B1", "raio_b1", 0.20), ("B1", "tempo_b1", 0.1),  # 23/11, T14: o apoio_b1_mg não entra: a zona não afrouxa o peso
-        ("B1", "afasta_b1", 0.02),  # 20/11, T13: afastamento de 2 cm em vez de 5
         ("B3", "tol_pelve_b3", 2 * Detector.tol_pelve), ("B3", "tol_tronco_b3_graus", 2 * Detector.tol_tronco_graus),
         ("B3", "tol_palmas_b3", 2 * Detector.tol_palma), ("B3", "tempo_b3", 0.2),  # 20/11, T13: o dobro das tolerâncias do detector
     )

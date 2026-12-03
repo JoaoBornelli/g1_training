@@ -109,7 +109,7 @@ class TestDistancia(unittest.TestCase):
     def test_palmas_sobre_o_alvo_da_zero(self):
         # Borda E4: P0 com as palmas no alvo do frame da caixa → 0
         a = torch.tensor([A], dtype=torch.float64)
-        palmas = alvos.palmas_alvo_caixa(torch.tensor([0]), a, K, torch.zeros(1, dtype=torch.float64))  # (1, 2, 3)
+        palmas = alvos.palmas_alvo_caixa(torch.tensor([0]), a, K)  # (1, 2, 3)
         d = recompensas.distancia_do_alvo(torch.tensor([0]), palmas, torch.zeros(1, 3, dtype=torch.float64),
                                           torch.zeros(1, 3, dtype=torch.float64), torch.zeros(1, dtype=torch.float64),
                                           torch.zeros(1, dtype=torch.float64), torch.zeros(1, dtype=torch.float64),
@@ -134,12 +134,12 @@ class TestDistancia(unittest.TestCase):
                                           torch.zeros(1, dtype=torch.float64), torch.tensor([A], dtype=torch.float64), K)
         self.assertAlmostEqual(float(d[0]), 1.0, places=6)
 
-    def _d_b(self, indice, dpalmas=0.0, deficit=0.0, caixa_x=0.0, v=0.0, palmas_s=None):
+    def _d_b(self, indice, dpalmas=0.0, deficit=0.0, caixa_x=0.0, v=0.0, palmas=None):
         # `distancia_do_alvo` no índice dado, com a caixa em (caixa_x, 0, 0) a ‖v‖ = v, o alvo na origem e pelve e tronco no
-        # alvo. As palmas ficam no alvo do índice com o `s` = `palmas_s` (padrão 1 − deficit, o do passo)
+        # alvo. As palmas ficam no alvo do índice, ou em `palmas` (1, 2, 3) no frame da caixa
         z = torch.zeros(1, dtype=torch.float64)
-        s = torch.tensor([1.0 - deficit if palmas_s is None else palmas_s], dtype=torch.float64)
-        palmas = alvos.palmas_alvo_caixa(torch.tensor([indice]), torch.tensor([A], dtype=torch.float64), K, s)
+        if palmas is None:
+            palmas = alvos.palmas_alvo_caixa(torch.tensor([indice]), torch.tensor([A], dtype=torch.float64), K)
         return float(recompensas.distancia_do_alvo(
             torch.tensor([indice]), palmas,
             torch.tensor([[caixa_x, 0.0, 0.0]], dtype=torch.float64), torch.zeros(1, 3, dtype=torch.float64), z, z,
@@ -153,8 +153,7 @@ class TestDistancia(unittest.TestCase):
         self.assertAlmostEqual(self._d_b(5, dpalmas=2 * K.tol_palmas_b3), 2.0, places=6)
 
     def test_b1_e_adimensional_pelo_raio_e_soma_o_deficit_de_apoio(self):
-        # 13/11, A3; 03/12, T28: d_B1 = hypot(‖caixa − alvo‖/raio_b1, deficit, ‖v‖/v_ref_b1, d_palma/(2·afasta_b1)). Palmas no alvo,
-        # parada: déficit 0 dá d_caixa/raio_b1 (0,05/0,10 = 0,5); déficit 1 soma 1 em quadratura
+        # 13/11, A3; 03/12, T28: d_B1 = hypot(‖caixa − alvo‖/raio_b1, deficit, ‖v‖/v_ref_b1); T29: sem as palmas. Parada: déficit 0 dá d_caixa/raio_b1 (0,05/0,10 = 0,5); déficit 1 soma 1 em quadratura
         self.assertAlmostEqual(self._d_b(4, deficit=0.0, caixa_x=0.05), 0.05 / K.raio_b1, places=6)
         self.assertAlmostEqual(self._d_b(4, deficit=1.0, caixa_x=0.05), math.hypot(0.05 / K.raio_b1, 1.0), places=6)
         self.assertAlmostEqual(self._d_b(4, deficit=1.0, caixa_x=0.0), 1.0, places=6)
@@ -169,16 +168,15 @@ class TestDistancia(unittest.TestCase):
         self.assertAlmostEqual(self._d_b(4, caixa_x=0.04, deficit=1.0, v=0.1),
                                math.sqrt((0.04 / K.raio_b1) ** 2 + 1.0 + (0.1 / K.v_ref_b1) ** 2), places=6)
 
-    def test_b1_com_o_apoio_pleno_pede_as_palmas_afastadas(self):
-        # 03/12, T28: o alvo das palmas no B1 se afasta com o apoio (s = 1 − déficit) e as palmas entram na escala 2·afasta_b1.
-        # Caixa no ponto, parada, palmas na face (alvo de s = 0): no ar (déficit 1) o d é 1; pousada (déficit 0, s = 1) o erro
-        # das palmas é afasta_b1 e o d vale 0,5 (o pouso com as palmas fechadas baixa o d); com as palmas afastadas vale 0
-        no_ar = self._d_b(4, deficit=1.0)
-        pousada = self._d_b(4, deficit=0.0, palmas_s=0.0)
-        afastadas = self._d_b(4, deficit=0.0)
-        self.assertAlmostEqual(no_ar, 1.0, places=6)
-        self.assertAlmostEqual(pousada, 0.5, places=6)
-        self.assertAlmostEqual(afastadas, 0.0, places=6)
+    def test_b1_nao_depende_da_posicao_das_palmas(self):
+        # 03/12, T29: o d do B1 não lê as palmas (o fecho não as pede). Caixa no ponto e parada: com as palmas encostadas na face,
+        # afastadas 10 cm e longe (1 m), o d é o mesmo; no ar (déficit 1) vale 1 e pousada (déficit 0) vale 0
+        a = A
+        for nome, y in (("encostadas", a + K.palma_face), ("afastadas", a + K.palma_face + 0.10), ("longe", 1.0)):
+            with self.subTest(palmas=nome):
+                palmas = torch.tensor([[[0.0, y, 0.0], [0.0, -y, 0.0]]], dtype=torch.float64)
+                self.assertAlmostEqual(self._d_b(4, deficit=1.0, palmas=palmas), 1.0, places=6)
+                self.assertAlmostEqual(self._d_b(4, deficit=0.0, palmas=palmas), 0.0, places=6)
 
     def test_velocidade_so_vale_no_b1(self):
         # 03/12, T28: P0, P3 e B3 ignoram a velocidade da caixa
@@ -429,6 +427,11 @@ class TestEtapaDoProgresso(unittest.TestCase):
         # O P3, no mesmo estado, paga as três (18 + 2·3)
         self.assertAlmostEqual(_renda_progresso(4, "BOTAR", True, 0.0, [1.0, 1.0, 1.0]), 24.0, places=4)
         self.assertAlmostEqual(_renda_progresso(3, "PEGAR", False, 0.0, [1.0, 1.0, 1.0]), 18.0 + 2 * 3.0, places=4)
+
+    def test_b3_sob_a_tarefa_andar_paga_a_etapa_5_e_o_phi(self):
+        # 03/12, T29: depois da soltura a publicada é ANDAR com o índice B3 e a pega fechada: o `progresso` paga a etapa 5 (30·h)
+        # e o Φ do B3 (3·Φ), sem conquistas; a tarefa não decide a renda, o alvo decide
+        self.assertAlmostEqual(_renda_progresso(5, "ANDAR", True, 0.7, [1.0, 1.0, 1.0]), 5 * 6.0 + 3 * 0.7, places=4)
 
     def test_o_fator_de_inclinacao_multiplica_a_soma_das_conquistas_e_nao_o_phi_do_p3(self):
         # 03/12, T28: Φ 0,8, conquistas [0,2; 0,4; 0,3] (palmas, pega, peso pago c · q), h = 1, no P3 (PEGAR, caixa na mão): a soma
@@ -710,7 +713,7 @@ class TestDistanciaDoP3(unittest.TestCase):
     def test_b1_nao_soma_a_pelve(self):
         # §6.4: a pelve só entra no P3. Com Δpelve 0,10 no B1 (índice 4) e as palmas no alvo, d é o d_caixa (0,30 em x) / raio_b1
         z = torch.zeros(1, dtype=torch.float64)
-        palmas = alvos.palmas_alvo_caixa(torch.tensor([4]), torch.tensor([A], dtype=torch.float64), K, z + 1.0)
+        palmas = alvos.palmas_alvo_caixa(torch.tensor([4]), torch.tensor([A], dtype=torch.float64), K)
         d = recompensas.distancia_do_alvo(torch.tensor([4]), palmas,
                                           torch.tensor([[0.30, 0.0, 0.0]], dtype=torch.float64),
                                           torch.zeros(1, 3, dtype=torch.float64),

@@ -187,7 +187,8 @@ class TestCadeiaComEnvFalso(unittest.TestCase):
         obj = _cadeia_sem_env(env)
         obj.robot = types.SimpleNamespace(data=types.SimpleNamespace(root_link_pos_w=torch.tensor([[1.0, 2.0, 0.5]]),
                                                                      root_link_quat_w=torch.tensor([[1.0, 0, 0, 0]])))
-        obj.tab = types.SimpleNamespace(por_detector=torch.zeros(1, dtype=torch.bool))  # só o latch do aviso lê a tabela
+        obj.tab = types.SimpleNamespace(por_detector=torch.zeros(1, dtype=torch.bool),
+                                        tarefa=torch.zeros(1, dtype=torch.long))  # só o latch do aviso lê a tabela
         obj.relogio = torch.zeros(1)
         obj.alvo_s = torch.zeros(1)
         obj.pega = torch.zeros(1, dtype=torch.bool)
@@ -497,11 +498,11 @@ def _posiciona(n=1):
     return mock.patch.object(eventos, "posiciona_destino", return_value=torch.zeros(n, 3))
 
 
-def _alvos_botar(obj, idx, m, ok=True):
+def _alvos_botar(obj, idx, m, ok=True, tarefa=comando.BOTAR):
     # `_alvos` com o `ok_agora_botar` forçado e as recompensas de fora mockadas: o teste é da cadeia
     env = obj._env
     env.v3_alvo_idx[:] = idx
-    env.v3_tarefa[:] = comando.BOTAR
+    env.v3_tarefa[:] = tarefa
     with mock.patch.object(comando, "ok_agora_botar", return_value=torch.tensor([ok])), \
             mock.patch.object(recompensas, "alvo_da_caixa_w", return_value=torch.zeros(1, 3)), \
             mock.patch.object(recompensas, "incl_lim", return_value=torch.tensor([30.0])), \
@@ -548,40 +549,44 @@ class TestCadeiaBotarEnvFalso(unittest.TestCase):
         self.assertEqual(desloc_pega.tolist(), [0.0])
         self.assertAlmostEqual(desloc_apoio.item(), 0.05, places=6)
 
-    def test_afasta_e_zero_com_a_palma_no_contato_e_o_b1_fecha_a_5_cm(self):
-        # F9 S3: `afasta` mede da face, a + palma_face. Com a palma encostada dá 0; a 5 cm além (e 1 mm), o B1 fecha (03/12, T28:
-        # com a caixa no raio, apoiada e parada)
+    def test_o_fecho_do_b1_publica_o_andar_e_o_alvo_vai_ao_b3(self):
+        # 03/12, T29: no passo do fecho do B1 a tarefa publicada vira ANDAR (a soltura é a troca de tarefa) e o alvo vai ao B3. Com
+        # as palmas encostadas na caixa o B1 fecha do mesmo jeito. Sem o fecho, a tarefa segue BOTAR
         obj = _cadeia_de_trechos()
-        a_face = 0.1 + A.palma_face
+        env = obj._env
+        env.v3_trecho[:] = BOTAR_TRECHO
+        m = _medidas()
+        m["apoio_N"] = torch.ones(1)  # o peso do `_medidas` é 1 N: a caixa toda na laje
+        m["palmas_c"] = torch.tensor([[[0.0, 0.1 + A.palma_face, 0.0], [0.0, -(0.1 + A.palma_face), 0.0]]])  # encostadas
+        env.v3_relogio_alvo[:] = 0.0
+        _alvos_botar(obj, comando.B1, m, ok=False)
+        self.assertEqual((env.v3_tarefa.tolist(), env.v3_alvo_idx.tolist()), ([comando.BOTAR], [comando.B1]))
+        env.v3_relogio_alvo[:] = A.tempo_b1 - DT  # o B1 fecha neste passo
+        _alvos_botar(obj, comando.B1, m, ok=True)
+        self.assertEqual((env.v3_tarefa.tolist(), env.v3_alvo_idx.tolist()), ([comando.ANDAR], [comando.B3]))
+        self.assertEqual(env.v3_trecho.tolist(), [BOTAR_TRECHO])  # o trecho segue o do BOTAR até o B3
 
-        def afasta_e_ok(y):
-            obj._env.v3_alvo_idx[:] = comando.B1
-            obj._env.v3_tarefa[:] = comando.BOTAR
-            m = _medidas()
-            m["apoio_N"] = torch.ones(1)  # o peso do `_medidas` é 1 N: a caixa toda na laje
-            m["palmas_c"] = torch.tensor([[[0.0, y, 0.0], [0.0, -y, 0.0]]])
-            capturas = []
-            real = comando.ok_agora_botar
-
-            def captura(*args):
-                out = real(*args)
-                capturas.append((args[4].clone(), out.clone()))
-                return out
-
-            with mock.patch.object(comando, "ok_agora_botar", side_effect=captura), \
-                    mock.patch.object(recompensas, "alvo_da_caixa_w", return_value=torch.zeros(1, 3)), \
-                    mock.patch.object(recompensas, "incl_lim", return_value=torch.tensor([30.0])), \
-                    mock.patch.object(recompensas, "portoes_do_alvo",
-                                      return_value=dict(desloc=torch.ones(1), incl=torch.ones(1), maos=torch.ones(1))):
-                obj._alvos(m, DT)
-            return capturas[0]
-
-        afasta, ok = afasta_e_ok(a_face)
-        self.assertAlmostEqual(afasta.abs().max().item(), 0.0, places=6)
-        self.assertFalse(ok.item())
-        afasta, ok = afasta_e_ok(a_face + A.afasta_b1 + 0.001)
-        self.assertAlmostEqual(afasta.min().item(), A.afasta_b1 + 0.001, places=6)
-        self.assertTrue(ok.item())
+    def test_o_fecho_do_b3_com_a_tarefa_andar_marca_a_bota_e_acende_o_aviso(self):
+        # 03/12, T29: depois da troca a publicada é ANDAR e o trecho é o do BOTAR. O fecho do B3 (núcleo real, a pose de pé)
+        # marca `v3_bota_fechada`; o aviso do trecho lê o fecho do B3 (e não a `v3_pega_fechada`, True desde o PEGAR)
+        obj = _cadeia_de_trechos()
+        env = obj._env
+        env.v3_trecho[:] = BOTAR_TRECHO
+        env.v3_pega_fechada[:] = True
+        env.v3_relogio_alvo[:] = A.tempo_b3 - DT  # o B3 fecha neste passo
+        _alvos_botar(obj, comando.B3, _medidas(), ok=True, tarefa=comando.ANDAR)
+        self.assertTrue(env.v3_bota_fechada.item())
+        self.assertEqual(env.v3_alvo_idx.tolist(), [-1])
+        env.v3_bota_fechada[:] = False
+        env.v3_tarefa[:] = comando.ANDAR
+        env.v3_alvo_idx[:] = comando.B3
+        obj.alvo_s[:] = 0.1
+        _roda_compute(obj, 10)  # B3 aberto, `v3_pega_fechada` verdadeira: o aviso não acende
+        self.assertFalse(env.v3_aviso.item())
+        self.assertEqual(env.v3_trecho.tolist(), [BOTAR_TRECHO])
+        env.v3_bota_fechada[:] = True
+        _roda_compute(obj, 1)
+        self.assertTrue(env.v3_aviso.item())
 
     def test_o_fecho_do_b1_compara_a_inclinacao_com_o_limite_do_degrau(self):
         # 03/12, T28: o portão `incl` vale 1 só em 0° (1 − tanh); o fecho passa 0 à cadeia dentro do limite do degrau e a
@@ -592,10 +597,10 @@ class TestCadeiaBotarEnvFalso(unittest.TestCase):
                 env = obj._env
                 env.v3_alvo_idx[:] = comando.B1
                 env.v3_tarefa[:] = comando.BOTAR
+                env.v3_trecho[:] = BOTAR_TRECHO
                 env.v3_relogio_alvo[:] = A.tempo_b1 - DT  # o B1 fecha neste passo, se o invariante for 1
                 m = _medidas()
                 m["apoio_N"] = torch.ones(1)  # caixa no raio (alvo mockado na caixa), apoiada e parada
-                m["palmas_c"] = torch.tensor([[[0.0, 0.1 + A.palma_face + 0.06, 0.0], [0.0, -(0.1 + A.palma_face + 0.06), 0.0]]])
                 m["incl_graus"] = torch.tensor([incl])
                 with mock.patch.object(recompensas, "alvo_da_caixa_w", return_value=torch.zeros(1, 3)), \
                         mock.patch.object(recompensas, "incl_lim", return_value=torch.tensor([30.0])):

@@ -55,7 +55,8 @@ class TestComputeDaOPassoDaOdometria(unittest.TestCase):
         obj = _cadeia_sem_env(env)
         pos, quat = torch.tensor([[1.0, 2.0, 0.5]]), torch.tensor([[1.0, 0.0, 0.0, 0.0]])
         obj.robot = types.SimpleNamespace(data=types.SimpleNamespace(root_link_pos_w=pos, root_link_quat_w=quat))
-        obj.tab = types.SimpleNamespace(por_detector=torch.zeros(1, dtype=torch.bool))  # só o latch do aviso lê a tabela
+        obj.tab = types.SimpleNamespace(por_detector=torch.zeros(1, dtype=torch.bool),
+                                        tarefa=torch.zeros(1, dtype=torch.long))  # só o latch do aviso lê a tabela
         obj.relogio = torch.zeros(1)
         obj.alvo_s = torch.zeros(1)
         obj.bota = torch.zeros(1, dtype=torch.bool)

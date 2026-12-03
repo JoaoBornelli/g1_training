@@ -198,10 +198,10 @@ class B3DaCaixaPerdidaPelaPelve(unittest.TestCase):
                 mock.patch.object(recompensas, "incl_lim", return_value=torch.tensor([30.0])), \
                 mock.patch.object(recompensas, "portoes_do_alvo", return_value=ok_todos):
             obj._alvos(m, 0.02)
-        dpelve = botar.call_args.args[6]  # posição de `dpelve` em `ok_agora_botar`
+        dpelve = botar.call_args.args[5]  # posição de `dpelve` em `ok_agora_botar`
         self.assertAlmostEqual(float(dpelve[0]), 0.111, places=6)
         # 13/11, A9: o `dpalmas` da medida chega ao fecho do B3 (a caixa perdida usa o mesmo núcleo)
-        self.assertAlmostEqual(float(botar.call_args.args[8][0]), 0.07, places=6)
+        self.assertAlmostEqual(float(botar.call_args.args[7][0]), 0.07, places=6)
 
 
 if __name__ == "__main__":

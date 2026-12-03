@@ -113,14 +113,13 @@ def passo_de_percepcao(filtro, dist, dirs_s, sensor_pos_w, sensor_rot_w, base_po
     return filtro.recorte()
 
 
-def referencia_do_alvo(indice, h, a, ref: alvos.Referencias, k: knobs.Alvos, s) -> torch.Tensor:
-    """Canais da referência do alvo corrente (E,8): palmas (6), pelve (1) e tronco (1). §6.6. `s` (E,) em [0, 1] é o apoio da
-    caixa na laje, que afasta as palmas no B1 (`alvos.palmas_alvo_caixa`).
+def referencia_do_alvo(indice, h, a, ref: alvos.Referencias, k: knobs.Alvos) -> torch.Tensor:
+    """Canais da referência do alvo corrente (E,8): palmas (6), pelve (1) e tronco (1). §6.6. As palmas valem só em P0–P2.
 
     ⚠ Zero (nunca NaN) com alvo −1: `torch.where` com ramo zero, e não multiplicação (NaN × 0 = NaN).
     ⚠ `torch.where` avalia os dois ramos; por isso `ref.pelve_z` roda para todo env mesmo fora de P0–P2 e B1.
     """
-    palmas = alvos.palmas_alvo_caixa(indice, a, k, s).reshape(-1, 6)
+    palmas = alvos.palmas_alvo_caixa(indice, a, k).reshape(-1, 6)
     ik = torch.isin(indice, torch.tensor(_IK, device=indice.device))
     p3 = indice == _P3
     b3 = indice == _B3

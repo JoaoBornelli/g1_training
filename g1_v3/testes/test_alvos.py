@@ -151,7 +151,7 @@ class TestPalmasAlvoCaixa(unittest.TestCase):
 
     def test_P0_com_a_010(self):
         # S §8.2 e T11a: P0 = (−(a + p0_frente), ±(a + palma_face + folga_p1), palma_z_frac·a) = (−0,15; ±0,165; 0,05).
-        out = alvos.palmas_alvo_caixa(torch.tensor([IDX["P0"]]), torch.tensor([0.10], dtype=T), K_AL, t(0.0))
+        out = alvos.palmas_alvo_caixa(torch.tensor([IDX["P0"]]), torch.tensor([0.10], dtype=T), K_AL)
         self.assertEqual(tuple(out.shape), (1, 2, 3))
         for p in out[0].tolist():
             self.assertAlmostEqual(p[0], -0.15, delta=1e-6)
@@ -159,23 +159,12 @@ class TestPalmasAlvoCaixa(unittest.TestCase):
             self.assertAlmostEqual(p[2], 0.05, delta=1e-6)
         self.assertLess(out[0, 0, 1].item() * out[0, 1, 1].item(), 0.0)  # uma palma de cada lado
 
-    def test_B1_com_a_010_se_afasta_com_o_apoio(self):
-        # 03/12, T28: B1 = (0, ±(a + palma_face + s·afasta_b1), palma_z_frac·a): s = 0 (caixa no ar) as palmas na face,
-        # (0; ±0,145; 0,05); s = 1 (a laje com o peso) afastadas de afasta_b1, (0; ±0,195; 0,05).
-        for s, y in ((0.0, 0.145), (1.0, 0.195), (0.5, 0.17)):
-            with self.subTest(s=s):
-                out = alvos.palmas_alvo_caixa(torch.tensor([IDX["B1"]]), torch.tensor([0.10], dtype=T), K_AL, t(s))
-                for p in out[0].tolist():
-                    self.assertAlmostEqual(p[0], 0.0, delta=1e-6)
-                    self.assertAlmostEqual(abs(p[1]), y, delta=1e-6)
-                    self.assertAlmostEqual(p[2], 0.05, delta=1e-6)
-
     def test_P1_ao_lado_da_face_e_P2_encostado(self):
         # 18/11, T11a: P1 = (0; ±(a + palma_face + folga_p1); 0) = (0; ±0,165; 0), sem tocar; P2 = (0; ±(a + palma_face); 0)
         # = (0; ±0,145; 0), a almofada na face. Antes os dois tinham o mesmo ponto, a 0,035 da face. 03/12, T28: z = 0,5·a nos dois.
         for nome, y in (("P1", 0.165), ("P2", 0.145)):
             with self.subTest(alvo=nome):
-                out = alvos.palmas_alvo_caixa(torch.tensor([IDX[nome]]), torch.tensor([0.10], dtype=T), K_AL, t(0.0))
+                out = alvos.palmas_alvo_caixa(torch.tensor([IDX[nome]]), torch.tensor([0.10], dtype=T), K_AL)
                 for p in out[0].tolist():
                     self.assertAlmostEqual(p[0], 0.0, delta=1e-6)
                     self.assertAlmostEqual(abs(p[1]), y, delta=1e-6)
@@ -211,10 +200,10 @@ class TestPalmasAlvoCaixa(unittest.TestCase):
                 self.assertGreater(alcance_pad, alcance_punho + 0.005)  # margem acima de 5 mm sobre o punho
 
     def test_alvos_sem_uso_dao_zero_e_nao_nan(self):
-        # §6.3: P3 e B3 não usam as palmas; devolvem 0, nunca NaN (§6.6).
-        for nome in ("P3", "B3"):
+        # §6.3; 03/12, T29: P3, B1 e B3 não usam as palmas (o B1 fecha sem elas); devolvem 0, nunca NaN (§6.6).
+        for nome in ("P3", "B1", "B3"):
             with self.subTest(alvo=nome):
-                out = alvos.palmas_alvo_caixa(torch.tensor([IDX[nome]]), torch.tensor([0.10], dtype=T), K_AL, t(0.0))
+                out = alvos.palmas_alvo_caixa(torch.tensor([IDX[nome]]), torch.tensor([0.10], dtype=T), K_AL)
                 self.assertFalse(torch.isnan(out).any().item())
                 self.assertEqual(out.abs().sum().item(), 0.0)
 

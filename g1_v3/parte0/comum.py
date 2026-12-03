@@ -220,9 +220,9 @@ def _caixa_alvo(indice, caixa_pega, soltura, a, ref) -> np.ndarray:
     return out[0].numpy()
 
 
-def _palmas(indice, caixa, a, s=0.0) -> np.ndarray:
-    """Palmas-alvo no mundo; `s` é o apoio da caixa na laje (só o B1 o lê, 03/12, T28)."""
-    return caixa + A.palmas_alvo_caixa(torch.tensor([indice]), _t(a), ATIVO.alvos, _t(s))[0].numpy()
+def _palmas(indice, caixa, a) -> np.ndarray:
+    """Palmas-alvo no mundo (P0–P2; os outros alvos devolvem 0)."""
+    return caixa + A.palmas_alvo_caixa(torch.tensor([indice]), _t(a), ATIVO.alvos)[0].numpy()
 
 
 def _pose_de_pe(ref) -> np.ndarray:
@@ -283,14 +283,14 @@ def trajetoria_botar() -> dict:
     soltura = np.array([centro_b[0, 0].item(), centro_b[0, 1].item(), TOPO_BOTAR + a])
     alto = soltura + np.array([0.0, 0.0, 0.15])  # 15 cm acima da soltura: a descida final é o pouso devagar (S §9.1)
     p1_alto, p1_b1 = _palmas(A.P1, alto, a), _palmas(A.P1, soltura, a)
-    b1_solto, pe = _palmas(A.B1, soltura, a, 1.0), _pose_de_pe(ref)  # 03/12, T28: o B1 termina com a laje no peso (s = 1) e as palmas afastadas
+    pe = _pose_de_pe(ref)
     # o BOTAR começa no fim do P3 da pega: pose de pé com caixa (tronco 0), e não a pose da pega (tronco 51°)
     inicio = _estado(_palmas(A.P1, caixa3, a), caixa3, float(ref.pelve_com_caixa(_t(a))[0]), 0.0)
-    return _roteiro(inicio, [  # 03/12, T28: o B1 pousa e solta num trecho só (levar, apoiar e afastar as palmas)
+    return _roteiro(inicio, [  # 03/12, T29: o B1 pousa num trecho só (levar e apoiar a caixa parada; o fecho não pede as palmas)
         ("ate_B1", 1.0, A.B1, _estado(p1_alto, alto, pelve, tronco)),
         ("B1_pouso", 2.0, A.B1, _estado(p1_b1, soltura, pelve, tronco)),
-        ("B1_solta", 0.5, A.B1, _estado(b1_solto, soltura, pelve, tronco)),
-        ("B1_espera", k.tempo_b1, A.B1, _estado(b1_solto, soltura, pelve, tronco)),
+        ("B1_solta", 0.5, A.B1, _estado(p1_b1, soltura, pelve, tronco)),
+        ("B1_espera", k.tempo_b1, A.B1, _estado(p1_b1, soltura, pelve, tronco)),
         ("B3", 1.0, A.B3, _estado(pe, soltura, ref.pelve_de_pe, 0.0)),
         ("B3_espera", k.tempo_b3, A.B3, _estado(pe, soltura, ref.pelve_de_pe, 0.0)),
     ])

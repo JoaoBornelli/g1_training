@@ -24,7 +24,7 @@ V_PARADA = 0.05  # PD-39 (Alvos.v_parada)
 TEMPOS = torch.tensor([0, 0, A.tempo_p2, A.tempo_p3, A.tempo_b1, A.tempo_b3], dtype=torch.float64)
 
 
-def ok(indice, d_caixa=0.0, apoio=10.0, peso=10.0, afasta=(0.20, 0.20),
+def ok(indice, d_caixa=0.0, apoio=10.0, peso=10.0,
        vel=0.0, dpelve=0.0, dtronco=0.0, dpalmas=0.0, invariantes=1.0, k=A):
     # Um passo sintético (E = 1). Os defaults cumprem as condições do B1 e do B3 ao mesmo tempo; o caso troca só a sua.
     return comando.ok_agora_botar(
@@ -32,7 +32,6 @@ def ok(indice, d_caixa=0.0, apoio=10.0, peso=10.0, afasta=(0.20, 0.20),
         torch.tensor([float(d_caixa)]),
         torch.tensor([float(apoio)]),
         torch.tensor([float(peso)]),
-        torch.tensor([list(afasta)]),
         torch.tensor([[float(vel), 0.0, 0.0]]),
         torch.tensor([float(dpelve)]),
         torch.tensor([float(dtronco)]),
@@ -78,14 +77,13 @@ class OkAgoraBotar(unittest.TestCase):
         self.assertFalse(ok(B1, d_caixa=0.15, k=efetivo(0.0)))
         self.assertTrue(ok(B1, d_caixa=0.15, k=efetivo(1.0)))
 
-    def test_b1_pousar_e_soltar_pede_as_palmas_afastadas(self):
-        # 03/12, T28: o B1 fecha com a caixa no raio, apoiada, parada e as duas palmas a ≥ afasta_b1 da face (5 cm); com as
-        # palmas encostadas (0) ou uma só afastada, não fecha
-        self.assertTrue(ok(B1, afasta=(A.afasta_b1 + 0.01, A.afasta_b1 + 0.01), vel=V_PARADA - 0.01))
-        self.assertFalse(ok(B1, afasta=(0.0, 0.0)))
-        self.assertFalse(ok(B1, afasta=(A.afasta_b1 - 0.01, A.afasta_b1 + 0.01)))  # uma palma só
-        self.assertFalse(ok(B1, afasta=(A.afasta_b1 + 0.01, A.afasta_b1 + 0.01), vel=V_PARADA + 0.01))
-        self.assertFalse(ok(B1, afasta=(A.afasta_b1 + 0.01, A.afasta_b1 + 0.01), apoio=0.0))
+    def test_b1_fecha_com_a_caixa_apoiada_e_parada_sem_exigir_as_palmas(self):
+        # 03/12, T29: o B1 fecha com a caixa no raio, apoiada e parada; `ok_agora_botar` não recebe as palmas (as mãos
+        # encostadas na caixa não impedem o fecho). Sem o apoio ou com a caixa em movimento, não fecha.
+        self.assertTrue(ok(B1, vel=V_PARADA - 0.01))
+        self.assertFalse(ok(B1, vel=V_PARADA + 0.01))
+        self.assertFalse(ok(B1, apoio=0.0))
+        self.assertNotIn("afasta_palmas", comando.ok_agora_botar.__code__.co_varnames)
 
     def test_b3_pelve_e_tronco_dentro_e_fora(self):
         # Teste (F1): B3, |pelve − pelve_de_pe| ≤ 3 cm e |tronco| ≤ 5°; o sinal não importa.
@@ -111,9 +109,9 @@ class OkAgoraBotar(unittest.TestCase):
 
 def _cumpre(i):
     # Só as condições de B_i ficam verdadeiras; as dos outros B ficam falsas (o `ok` do passo da cadeia).
-    base = dict(d_caixa=1.0, apoio=0.0, afasta=(0.0, 0.0), vel=1.0, dpelve=1.0, dtronco=90.0)
+    base = dict(d_caixa=1.0, apoio=0.0, vel=1.0, dpelve=1.0, dtronco=90.0)
     cumpre = {
-        B1: dict(d_caixa=0.0, apoio=10.0, afasta=(0.2, 0.2), vel=0.0),  # 13/11, A4: o B1 pede a caixa parada; T28: e as palmas afastadas
+        B1: dict(d_caixa=0.0, apoio=10.0, vel=0.0),  # 13/11, A4: o B1 pede a caixa parada
         B3: dict(dpelve=0.0, dtronco=0.0),
     }[i]
     return {**base, **cumpre}

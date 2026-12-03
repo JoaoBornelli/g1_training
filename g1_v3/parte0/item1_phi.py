@@ -32,11 +32,10 @@ CAIXA = [3, 4]  # k pela caixa: P3 e B1 (B3 usa a pose)
 POUSO = [4]  # B1: k × fator_pouso
 DESLOC_PEGA = [0, 1, 2]  # invariante P0–P2: a caixa desloca menos de a na laje
 INCL = [2, 3, 4]  # invariante P2–B1: caixa nivelada, o fator 1 − tanh(incl/escala_incl_graus) (03/12, T28)
-MAOS = [2, 3]  # invariante P2–P3: duas mãos (g_mãos); o B1 termina com as palmas abertas
+MAOS = [2, 3]  # invariante P2–P3: duas mãos (g_mãos); o B1 não as pede
 DESLOC_BOTAR = [5]  # invariante B3: caixa parada, desloca pouco do ponto de apoio
 METRICOS = [0, 1, 2, 3, 4]  # σ métrico, com piso de 1 cm; o B3 é a pose adimensional, sem piso
-ALVO_P1 = A.palmas_alvo_caixa(torch.tensor([1]), torch.tensor([A_CAIXA], dtype=torch.float64), K,
-                              torch.zeros(1, dtype=torch.float64)).numpy()[0]
+ALVO_P1 = A.palmas_alvo_caixa(torch.tensor([1]), torch.tensor([A_CAIXA], dtype=torch.float64), K).numpy()[0]
 
 
 def _t(x):
@@ -95,18 +94,18 @@ def pontos_de(tr) -> dict:
 
 def _distancia(tr, alvo, refs):
     """d na medida do alvo corrente (E4): palmas (média das duas) em P0–P2; distância da caixa
-    ao alvo em P3 (11/11) com a pelve; no B1 (03/12, T28), hypot(‖caixa − alvo‖/raio_b1, d_palma/(2·afasta_b1)) (o roteiro não
-    mede apoio nem velocidade: déficit e ‖v‖ = 0); em B3, √((Δpelve/0,03)² + (Δtronco/5°)²)."""
+    ao alvo em P3 (11/11) com a pelve; no B1 (03/12, T29), ‖caixa − alvo‖/raio_b1 (o roteiro não
+    mede apoio nem velocidade: déficit e ‖v‖ = 0; as palmas não entram); em B3, √((Δpelve/0,03)² + (Δtronco/5°)²)."""
     idx = tr["indice"]
     rel = tr["palmas"] - tr["caixa"][:, None, :]
     alvo_rel = A.palmas_alvo_caixa(torch.as_tensor(idx, dtype=torch.long),
-                                   _t(np.full(len(idx), A_CAIXA)), K, _t(np.ones(len(idx)))).numpy()  # s = 1 (déficit 0): o roteiro não mede apoio e termina com a laje no peso
+                                   _t(np.full(len(idx), A_CAIXA)), K).numpy()
     d_palma = np.linalg.norm(rel - alvo_rel, axis=2).mean(1)
     d_caixa = np.linalg.norm(tr["caixa"] - alvo, axis=1)
     d_pose = np.hypot((tr["pelve"] - refs["pelve_pe"]) / K.tol_pelve_b3,
                       np.degrees(tr["tronco"] - refs["tronco"][idx]) / K.tol_tronco_b3_graus)
     d_p3 = np.hypot(d_caixa, (tr["pelve"] - refs["pelve_pe"]) * (K.tol_transporte_p3 / K.tol_pelve_p3))
-    d_b1 = np.hypot(d_caixa / K.raio_b1, d_palma / (2 * K.afasta_b1))
+    d_b1 = d_caixa / K.raio_b1
     return np.where(np.isin(idx, PALMA), d_palma,
                     np.where(idx == NOMES.index("P3"), d_p3, np.where(idx == NOMES.index("B1"), d_b1, d_pose)))
 

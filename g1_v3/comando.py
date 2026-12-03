@@ -70,17 +70,17 @@ def sucesso_do_pegar(pega_fechada, falhou, perdeu) -> torch.Tensor:
     return pega_fechada & ~falhou & ~perdeu
 
 
-def ok_agora_botar(indice, d_caixa_b1, apoio_N, peso_N, afasta_palmas, v_caixa,
+def ok_agora_botar(indice, d_caixa_b1, apoio_N, peso_N, v_caixa,
                    dpelve, dtronco_graus, dpalmas, invariantes, k: Alvos) -> torch.Tensor:
     """(E,) bool: a condição de cada alvo de BOTAR, `& (invariantes == 1)` (S §8.2). Formas: v_caixa (E,3) m/s;
-    afasta_palmas (E,2) m, uma por palma; apoio_N e peso_N (E,) N; dpalmas (E,) m, a maior das duas distâncias palma–pose
+    apoio_N e peso_N (E,) N; dpalmas (E,) m, a maior das duas distâncias palma–pose
     de pé no frame da base (13/11, A9). B1 e B3 são os índices 4 e 5; P0..P3 e −1 dão False.
-    03/12, T28: o B1 pousa e solta num fecho só (a caixa no raio, com `apoio_b1_mg` do peso na laje, parada e as duas palmas
-    afastadas ≥ `afasta_b1`); a zona nunca afrouxa o `apoio_b1_mg`.
+    03/12, T29: o B1 fecha com a caixa no raio, com `apoio_b1_mg` do peso na laje e parada, sem exigir as palmas livres: no fecho
+    a tarefa publicada vira ANDAR (`_alvos`) e sair da caixa é consequência dela; a zona nunca afrouxa o `apoio_b1_mg`.
     ⚠ O B3 da caixa perdida (E3) usa este núcleo com `invariantes` = 1: sem o portão desloc (E11)."""
     # 13/11, A4: a caixa parada no fecho, para o ponto de apoio (`v3_ponto_apoio`) sair sem deslizamento
     parada = v_caixa.norm(dim=-1) < k.v_parada
-    b1 = (d_caixa_b1 <= k.raio_b1) & (apoio_N >= k.apoio_b1_mg * peso_N) & parada & (afasta_palmas >= k.afasta_b1).all(-1)
+    b1 = (d_caixa_b1 <= k.raio_b1) & (apoio_N >= k.apoio_b1_mg * peso_N) & parada
     # 13/11, A9: as mãos ao lado do tronco (§4.5) entram no fecho do B3
     b3 = (dpelve.abs() <= k.tol_pelve_b3) & (dtronco_graus.abs() <= k.tol_tronco_b3_graus) & (dpalmas <= k.tol_palmas_b3)
     ok = ((indice == B1) & b1) | ((indice == B3) & b3)
@@ -452,14 +452,16 @@ class CadeiaCmd(CommandTerm):
         self.t_vis = torch.where(mudou, torch.where(etapa >= 0, 0.0, -1.0), self.t_vis)
         self.t_vis = torch.where(self.t_vis >= 0, self.t_vis + dt, self.t_vis)
         zero = torch.zeros_like(m["h"])
-        botar = (tar == BOTAR) | env.v3_perdeu  # B1 e B3, e o B3 da caixa perdida (E3)
+        # 03/12, T29: no fecho do B1 a tarefa publicada vira ANDAR, mas o trecho segue o do BOTAR até o fecho do B3. Por isso o
+        # BOTAR se reconhece pelo alvo (B1 ou B3, que só o trecho do BOTAR e a caixa perdida abrem), e não pela tarefa publicada
+        botar = idx >= B1
         desl = (m["caixa_p"][:, :2] - env.v3_caixa_pega_w[:, :2]).norm(dim=-1)
         # F9 S2/P1: o ponto de apoio é a caixa no fecho do B1 (gravado depois do `avanca`); o portão desloc do B3 lê dele
         desl_apoio = (m["caixa_p"][:, :2] - env.v3_ponto_apoio[:, :2]).norm(dim=-1)
         # 13/11, A5: cada deslocamento no argumento do próprio portão (antes, o do apoio ia no lugar do da pega e o
         # zero no lugar do do apoio: o fecho do B3 ignorava o arrasto). Sem perda; a caixa perdida zera os dois.
-        desl_pega = torch.where((tar != BOTAR) & ~env.v3_perdeu, desl, zero)
-        desl_apoio = torch.where((tar == BOTAR) & ~env.v3_perdeu, desl_apoio, zero)
+        desl_pega = torch.where(~botar, desl, zero)
+        desl_apoio = torch.where(botar & ~env.v3_perdeu, desl_apoio, zero)
         # Invariante = desloc · incl · maos (§6.3). Tronco, recuo e CoM não entram nele: ficam em zero (rampa 1).
         # 03/12, T28: o portão `incl` vale 1 só em 0° (1 − tanh); o fecho é pelo limite do degrau: dentro dele passa 0°, e o portão vale 1;
         # fora dele passa a inclinação, o portão fica < 1 e o invariante falha
@@ -469,7 +471,7 @@ class CadeiaCmd(CommandTerm):
             zero, zero, zero, torch.ones_like(idx, dtype=torch.bool), a, A)
         inv = g["desloc"] * g["incl"] * g["maos"]
         # PEGAR
-        d_palmas = (m["palmas_c"] - alvos.palmas_alvo_caixa(idx, a, A, zero)).norm(dim=-1)  # só P0–P2 leem: `s` = 0
+        d_palmas = (m["palmas_c"] - alvos.palmas_alvo_caixa(idx, a, A)).norm(dim=-1)  # só P0–P2 leem
         d_transporte = (m["caixa_p"] - recompensas.alvo_da_caixa_w(env, torch.full_like(idx, P3))).norm(dim=-1)
         d_pelve = (m["h"] - ref.pelve_com_caixa(a)).abs()
         pega = (tar == PEGAR) & ~env.v3_pega_fechada
@@ -478,9 +480,7 @@ class CadeiaCmd(CommandTerm):
                             d_transporte, d_pelve, inv, env.v3_alvos) & pega
         if botar.any():  # BOTAR (B1 e B3); o B3 da caixa perdida cai aqui com `inv` = 1 (o `desl` zerado)
             dif = m["caixa_p"] - recompensas.alvo_da_caixa_w(env, idx)
-            # F9 S3: a palma mede da face, a + palma_face (o sítio da palma com a almofada encostada fica a palma_face da face; T11a)
-            afasta = (m["palmas_c"].abs() - (a + A.palma_face)[:, None, None]).amax(-1)
-            ok = ok | ok_agora_botar(idx, dif.norm(dim=-1), m["apoio_N"], m["peso_N"], afasta,
+            ok = ok | ok_agora_botar(idx, dif.norm(dim=-1), m["apoio_N"], m["peso_N"],
                                      m["v_caixa"], m["pelve"] - ref.pelve_de_pe, m["tronco_graus"], m["dpalmas"],
                                      inv, env.v3_alvos)
         novo, rel, av = alvos.avanca(idx, ok, env.v3_relogio_alvo, dt, self.tempos)
@@ -497,6 +497,9 @@ class CadeiaCmd(CommandTerm):
         novo = torch.where(fecha_p3, idx, novo)
         fecha_b1 = av & (idx == B1)
         env.v3_ponto_apoio[fecha_b1] = m["caixa_p"][fecha_b1]
+        ids_b1 = fecha_b1.nonzero().flatten()
+        if ids_b1.numel():  # 03/12, T29: a soltura é a troca de tarefa (o BOTAR só roda na fatia C: o ANDAR sai parado)
+            self._publica(ids_b1, torch.full_like(ids_b1, ANDAR))
         env.v3_pega_fechada |= fecha_p3
         env.v3_pegou |= av & (idx == P2)  # a caixa passou ao P3: pega feita
         env.v3_bota_fechada |= av & (idx == B3)
@@ -607,7 +610,8 @@ class CadeiaCmd(CommandTerm):
         self._alvos(m, dt)
         # 13/11, M6: o aviso do trecho é o fecho do alvo dele (P3 no PEGAR, B3 no BOTAR), só nos trechos por aviso. O
         # latch fica, e o `avanca_trecho` lê o latch, e não o fecho do instante (F9 P5). O atraso sorteado segue.
-        fecho = torch.where(env.v3_tarefa == BOTAR, env.v3_bota_fechada, env.v3_pega_fechada)
+        # 03/12, T29: pela tarefa do trecho: depois da soltura a publicada é ANDAR e o trecho ainda espera o B3
+        fecho = torch.where(self.tab.tarefa[env.v3_trecho] == BOTAR, env.v3_bota_fechada, env.v3_pega_fechada)
         env.v3_aviso[:] = env.v3_aviso | (fecho & self.tab.por_detector[env.v3_trecho])
         novo, self.relogio, avancou, fim = avanca_trecho(
             env.v3_trecho, self.relogio, self.alvo_s, env.v3_aviso, self.alvo_s, dt, self.tab)

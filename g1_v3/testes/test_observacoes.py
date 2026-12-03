@@ -169,7 +169,7 @@ class ObservacoesTest(unittest.TestCase):
         ref = Referencias(str(caminho(ATIVO.contrato.referencias)), CPU)
         indice = torch.tensor([-1, -1], dtype=torch.long)
         out = observacoes.referencia_do_alvo(indice, torch.tensor([0.3, 0.3]),
-                                             torch.tensor([0.10, 0.10]), ref, ATIVO.alvos, torch.zeros(2))
+                                             torch.tensor([0.10, 0.10]), ref, ATIVO.alvos)
         self.assertEqual(out.shape, (2, 8))
         self.assertFalse(bool(torch.isnan(out).any()))
         self.assertEqual(float(out.abs().max()), 0.0)
@@ -177,16 +177,10 @@ class ObservacoesTest(unittest.TestCase):
     def test_referencia_no_b1_usa_o_topo_de_destino(self):
         # F9 S4: a referência do crítico é a do Φ (`recompensas.ref_do_alvo`); no B1 a pelve sai do topo de destino
         ref = Referencias(str(caminho(ATIVO.contrato.referencias)), CPU)
-        # 03/12, T28: a referência mede o apoio da caixa (o `s` que afasta as palmas no B1): sem apoio, s = 0
         env = types.SimpleNamespace(v3_alvo_idx=torch.tensor([ALVOS.index("B1")]), v3_topo=torch.tensor([0.30]),
-                                    v3_topo_destino=torch.tensor([0.55]), v3_meia=torch.tensor([0.10]), v3_ref=ref,
-                                    v3_massa=torch.ones(1),
-                                    scene={"apoio_caixa": types.SimpleNamespace(data=types.SimpleNamespace(force=torch.zeros(1, 1, 3)))},
-                                    sim=types.SimpleNamespace(mj_model=types.SimpleNamespace(
-                                        opt=types.SimpleNamespace(gravity=(0.0, 0.0, -9.81)))))
-        s0 = torch.zeros(1)
-        do_destino = observacoes.referencia_do_alvo(env.v3_alvo_idx, env.v3_topo_destino, env.v3_meia, ref, ATIVO.alvos, s0)
-        do_topo = observacoes.referencia_do_alvo(env.v3_alvo_idx, env.v3_topo, env.v3_meia, ref, ATIVO.alvos, s0)
+                                    v3_topo_destino=torch.tensor([0.55]), v3_meia=torch.tensor([0.10]), v3_ref=ref)
+        do_destino = observacoes.referencia_do_alvo(env.v3_alvo_idx, env.v3_topo_destino, env.v3_meia, ref, ATIVO.alvos)
+        do_topo = observacoes.referencia_do_alvo(env.v3_alvo_idx, env.v3_topo, env.v3_meia, ref, ATIVO.alvos)
         self.assertFalse(torch.allclose(do_destino, do_topo))  # o teste discrimina os dois topos
         self.assertTrue(torch.allclose(observacoes.referencia(env), do_destino))
 
@@ -197,7 +191,7 @@ class ObservacoesTest(unittest.TestCase):
         for nome, pelve in (("P3", ref.pelve_com_caixa(a)), ("B3", torch.tensor([ref.pelve_de_pe], dtype=torch.float64))):
             with self.subTest(alvo=nome):
                 out = observacoes.referencia_do_alvo(torch.tensor([ALVOS.index(nome)]), torch.tensor([0.3]), a, ref,
-                                                     ATIVO.alvos, torch.zeros(1, dtype=torch.float64))
+                                                     ATIVO.alvos)
                 self.assertAlmostEqual(float(out[0, 6]), float(pelve[0]), places=6)
                 self.assertEqual(float(out[0, 7]), 0.0)
 

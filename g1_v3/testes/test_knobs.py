@@ -96,8 +96,9 @@ class TestKnobs(unittest.TestCase):
         # 13/11, A9: as mãos ao lado do tronco no B3, a tolerância de 5 cm do detector; A3: a escala do déficit de apoio
         self.assertEqual(ATIVO.alvos.tol_palmas_b3, 0.05)
         self.assertEqual(ATIVO.alvos.tol_palmas_b3, ATIVO.detector.tol_palma)
-        # 03/12, T28: a escala da velocidade e o afastamento do B1, o fator de inclinação e a pega acima do centro
-        self.assertEqual((ATIVO.alvos.v_ref_b1, ATIVO.alvos.afasta_b1), (0.10, 0.05))
+        # 03/12, T28: a escala da velocidade do B1, o fator de inclinação e a pega acima do centro; T29: o B1 não tem `afasta_b1`
+        self.assertEqual(ATIVO.alvos.v_ref_b1, 0.10)
+        self.assertFalse(hasattr(ATIVO.alvos, "afasta_b1"))
         self.assertEqual((ATIVO.alvos.escala_incl_graus, ATIVO.alvos.palma_z_frac), (45.0, 0.5))
 
     def test_etapas_da_t14_e_a_zona_nao_afrouxa_o_peso_do_b1(self):
