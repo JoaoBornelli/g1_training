@@ -358,7 +358,7 @@ class TestCriterioEfetivo(unittest.TestCase):
         sigma = comando.CadeiaCmd._sigma(obj, {}, torch.arange(N))
         self.assertEqual([round(s, 6) for s in sigma.tolist()], [0.05, 0.05, 0.08, 0.20, 1.0, 0.001])
         obj._dist = lambda m, indice: torch.full((N,), 0.5)
-        self.assertEqual(comando.CadeiaCmd._sigma(obj, {}, torch.arange(N)).tolist(), [0.5] * N)  # acima do piso: o d
+        self.assertEqual(comando.CadeiaCmd._sigma(obj, {}, torch.arange(N)).tolist(), [0.5, 0.5, 0.5, 0.5, 1.0, 0.5])  # acima do piso: o d; o B1 fica no piso 1
 
 
 class TestVisitas(unittest.TestCase):

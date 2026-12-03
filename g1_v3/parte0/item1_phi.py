@@ -100,7 +100,7 @@ def _distancia(tr, alvo, refs):
     idx = tr["indice"]
     rel = tr["palmas"] - tr["caixa"][:, None, :]
     alvo_rel = A.palmas_alvo_caixa(torch.as_tensor(idx, dtype=torch.long),
-                                   _t(np.full(len(idx), A_CAIXA)), K, _t(np.zeros(len(idx)))).numpy()  # s = 0: o roteiro não mede apoio
+                                   _t(np.full(len(idx), A_CAIXA)), K, _t(np.ones(len(idx)))).numpy()  # s = 1 (déficit 0): o roteiro não mede apoio e termina com a laje no peso
     d_palma = np.linalg.norm(rel - alvo_rel, axis=2).mean(1)
     d_caixa = np.linalg.norm(tr["caixa"] - alvo, axis=1)
     d_pose = np.hypot((tr["pelve"] - refs["pelve_pe"]) / K.tol_pelve_b3,

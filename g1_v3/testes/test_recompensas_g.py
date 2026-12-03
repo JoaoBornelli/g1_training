@@ -58,12 +58,12 @@ class QualidadeNoTerreno(unittest.TestCase):
 
 
 class QualidadeComACaixaTombada(unittest.TestCase):
-    def test_caixa_tombada_90_com_cima_z_zera_a_qualidade(self):
-        # T27: a caixa no alvo mas tombada 90° em x (a face de cima capturada é o z da caixa): q = 0. Falha se `_qualidade`
-        # não passa o `v3_cima_caixa_b`: a conta antiga dava 0° para o cubo tombado e q = 1
+    def test_caixa_tombada_90_com_cima_z_derruba_a_qualidade(self):
+        # T27: a caixa no alvo mas tombada 90° em x (a face de cima capturada é o z da caixa): q = 1 − tanh(90/45) ≈ 0,036
+        # (03/12, T28). Falha se `_qualidade` não passa o `v3_cima_caixa_b`: a conta antiga dava 0° para o cubo tombado e q = 1
         meio = math.sqrt(0.5)
         env = env_falso(-1, yaw=math.pi / 2, caixa_z=Z_ALVO_DE_HOJE, quat_caixa=(meio, meio, 0.0, 0.0))
-        self.assertEqual(recompensas._qualidade(env)[0].item(), 0.0)
+        self.assertAlmostEqual(recompensas._qualidade(env)[0].item(), 1.0 - math.tanh(2.0), places=4)
 
 
 class QualidadeNoPlano(unittest.TestCase):

@@ -166,20 +166,20 @@ class TestGrupoEMediaDoGrupo(unittest.TestCase):
 
     def test_grupo_do_andar_so_e_zero_com_nenhum(self):
         alg = alg_com_fatia()
-        # ANDAR: nenhum (10), bota fechada (8), perda (9); PEGAR: P3 aberto (3) e pega fechada (7)
-        g = alg._grupo(obs_critico([(10, ANDAR), (8, ANDAR), (9, ANDAR), (3, PEGAR), (7, PEGAR)])).tolist()
+        # ANDAR: nenhum (9), bota fechada (7), perda (8); PEGAR: P3 aberto (3) e pega fechada (6)
+        g = alg._grupo(obs_critico([(9, ANDAR), (7, ANDAR), (8, ANDAR), (3, PEGAR), (6, PEGAR)])).tolist()
         self.assertEqual(g[0], 0)
-        self.assertEqual(g[1:3], [1 + 8, 1 + 9])  # grupos próprios, diferentes de 0 e entre si
-        self.assertEqual(g[3:], [1 + PEGAR * N_FATIA + 3, 1 + PEGAR * N_FATIA + 7])
+        self.assertEqual(g[1:3], [1 + 7, 1 + 8])  # grupos próprios, diferentes de 0 e entre si
+        self.assertEqual(g[3:], [1 + PEGAR * N_FATIA + 3, 1 + PEGAR * N_FATIA + 6])
         self.assertNotEqual(g[3], g[4])
 
     def test_grupo_sem_fatia_alvo_e_a_tarefa(self):
         alg = object.__new__(PPOPorTarefa)
-        self.assertEqual(alg._grupo(obs_critico([(10, ANDAR), (3, PEGAR), (3, CARREGAR)])).tolist(), [0, 1, 2])
+        self.assertEqual(alg._grupo(obs_critico([(9, ANDAR), (3, PEGAR), (3, CARREGAR)])).tolist(), [0, 1, 2])
 
     def test_compute_returns_guarda_a_media_de_v_por_grupo_e_mantem_o_ausente(self):
         # 2 passos, 3 envs: env 0 no grupo 0 (ANDAR nenhum); envs 1 e 2 no PEGAR P3 aberto (grupo 1 + 1·11 + 3)
-        obs = torch.stack([obs_critico([(10, ANDAR), (3, PEGAR), (3, PEGAR)])] * 2)
+        obs = torch.stack([obs_critico([(9, ANDAR), (3, PEGAR), (3, PEGAR)])] * 2)
         st = types.SimpleNamespace(observations={"critic": obs}, returns=torch.ones(2, 3, 1),
                                    values=torch.tensor([[1.0, 2.0, 4.0], [3.0, 6.0, 8.0]]).unsqueeze(-1),
                                    advantages=None)
@@ -199,7 +199,7 @@ class TestGrupoEMediaDoGrupo(unittest.TestCase):
         alg.gamma = 0.99
         alg.v_grupo = v_grupo
         alg.transition = types.SimpleNamespace(
-            observations={"critic": obs_critico([(10, ANDAR), (10, ANDAR), (3, PEGAR), (10, ANDAR)])})
+            observations={"critic": obs_critico([(9, ANDAR), (9, ANDAR), (3, PEGAR), (9, ANDAR)])})
         alg.actor = unittest.mock.Mock(obs_normalizer=torch.nn.Identity())
         alg.critic = unittest.mock.Mock(obs_normalizer=torch.nn.Identity())
         extras = {"time_outs": torch.tensor(time_outs), "v3_perdeu_agora": torch.tensor(perdeu)}
