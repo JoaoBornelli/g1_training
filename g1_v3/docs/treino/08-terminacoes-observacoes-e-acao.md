@@ -1,6 +1,6 @@
 # Terminações, observações e ação
 
-Código descrito: `g1_v3` no commit `43f5d81`.
+Código descrito: `g1_v3` no commit `73a45e3`.
 
 Fontes lidas:
 
@@ -302,7 +302,7 @@ Conteúdo dos termos do crítico:
 
 - `alvo_macro` (`observacoes.py:283-296`): 10 canais. Os canais 0 a 5 são o índice de `ALVOS` (P0 a B3). O canal 6 é "pega fechada", o 7 é "bota fechada", o 8 é "perda" e o 9 é "nenhum". O slot sai desta prioridade, da menor para a maior: o índice do alvo; −1 vira "nenhum" (9); o índice P3 com `v3_pega_fechada` vira 6; `v3_bota_fechada` vira 7; `v3_perdeu` vira 8. O último vencedor fica.
 - `privilegiados` (`observacoes.py:316-319`): o canal 0 é `v3_marcha_on` (1 se `‖comando‖ > limiar_marcha`, avaliado no `_update_metrics` do `twist` antes da reamostragem do comando no mesmo passo, `comando.py:867, 878`). O canal 1 é `v3_h`. O canal 2 é a lacuna `relu(v3_phi_melhor − max(v3_phi, 0))`. O canal 3 é o `z` da etapa corrente em `v3_cur.z`, e 0 se não há alvo. Não determinado pelo código lido: como `Curriculo.z`, `v3_h` e `v3_phi_melhor` evoluem (código de `balanceador.py` e `recompensas.py` fora do que foi lido para este assunto).
-- `referencia` (`observacoes.py:116-131, 322-325`): o termo chama `recompensas.ref_do_alvo` com o índice do alvo corrente. A altura `h` do topo da laje é `v3_topo_destino` no alvo B1 e `v3_topo` nos outros (`recompensas.py:514-516`). As palmas-alvo vêm de `alvos.palmas_alvo_caixa`, no frame da caixa, com `z` = `Alvos.palma_z_frac · a` e, no B1, o `y` que se afasta com o apoio `s` (apoio/peso, até 1); valem 0 nos alvos P3 e B3 e fora de alvo (`alvos.py:142-159`). A pelve de referência vale `ref.pelve_z(h, a)` nos alvos P0, P1, P2 e B1, `ref.pelve_com_caixa(a)` no P3, `ref.pelve_de_pe` no B3 e 0 nos demais. O tronco vale `ref.tronco(h, a)` nos mesmos alvos de IK e 0 nos demais. Não determinado pelo código lido: os valores numéricos de `Referencias.pelve_z`, `pelve_com_caixa` e `tronco` (classe `alvos.Referencias`, calculada a partir de `referencias.npz`).
+- `referencia` (`observacoes.py:116-131, 322-325`): o termo chama `recompensas.ref_do_alvo` com o índice do alvo corrente. A altura `h` do topo da laje é `v3_topo_destino` no alvo B1 e `v3_topo` nos outros (`recompensas.py:517-519`). As palmas-alvo vêm de `alvos.palmas_alvo_caixa`, no frame da caixa, com `z` = `Alvos.palma_z_frac · a` e, no B1, o `y` que se afasta com o apoio `s` (apoio/peso, até 1); valem 0 nos alvos P3 e B3 e fora de alvo (`alvos.py:142-159`). A pelve de referência vale `ref.pelve_z(h, a)` nos alvos P0, P1, P2 e B1, `ref.pelve_com_caixa(a)` no P3, `ref.pelve_de_pe` no B3 e 0 nos demais. O tronco vale `ref.tronco(h, a)` nos mesmos alvos de IK e 0 nos demais. Não determinado pelo código lido: os valores numéricos de `Referencias.pelve_z`, `pelve_com_caixa` e `tronco` (classe `alvos.Referencias`, calculada a partir de `referencias.npz`).
 
 ### 4.6 O que o ator não vê e o crítico vê
 
@@ -618,7 +618,7 @@ O pulso `v3_perdeu_agora` é escrito pela cadeia como (`comando.py:59-65, 406-41
 
 Os sensores de altura da caixa só atualizam no `sense`. Com o ramo `caiu`, o pulso sai um passo depois do que a física indica (`comando.py:395-401`).
 
-Com a chave em `True` ou `False`, o passo seguinte à detecção paga o termo de recompensa `perda_caixa`, em todas as tarefas (`env_cfg.py:53`). Com a chave em `False`, o passo paga também o termo `terminacao` (seção 6.7). O valor é `v3_perdeu_agora × Recompensa.perda_caixa` = 240,0 (`knobs.py:373`), com o peso fixo −1,0 (`env_cfg.py:57`) e o fator `step_dt`: −240,0 × 0,02 = −4,8 (`recompensas.py:327-329, 979-981`). A perda alimenta ainda uma correção da recompensa no algoritmo (seção 6.8). Não depende do degrau do refino. Não é fim de tempo.
+Com a chave em `True` ou `False`, o passo seguinte à detecção paga o termo de recompensa `perda_caixa`, em todas as tarefas (`env_cfg.py:53`). Com a chave em `False`, o passo paga também o termo `terminacao` (seção 6.7). O valor é `v3_perdeu_agora × Recompensa.perda_caixa` = 240,0 (`knobs.py:373`), com o peso fixo −1,0 (`env_cfg.py:57`) e o fator `step_dt`: −240,0 × 0,02 = −4,8 (`recompensas.py:330-332, 981-983`). A perda alimenta ainda uma correção da recompensa no algoritmo (seção 6.8). Não depende do degrau do refino. Não é fim de tempo.
 
 ### 6.5 `chegada`
 
@@ -630,7 +630,7 @@ primeiro_contato(apoio_caixa)  E  ( −v3_vz_caixa_ant  >  limite_do_degrau )
 
 - `apoio_caixa` é o sensor de contato entre o geom da caixa e o geom da laje, com `track_air_time=True` (`cena.py:387-393`). `compute_first_contact(dt=step_dt)` devolve verdadeiro no passo em que o contato nasce, e o código lê a coluna 0 (`terminacoes.py:148`).
 - `v3_vz_caixa_ant` é a velocidade vertical da caixa no fim do passo anterior, escrita pela cadeia (`comando.py:633`). É negativa na descida; `−vz > limite` mede uma descida rápida.
-- `limite_do_degrau` = `por_degrau(env, 1,0; 0,25)` = `no_degrau(Terminacao.chegada[0]; Terminacao.chegada[1]; v3_degrau; 5)` (`terminacoes.py:149`; `recompensas.py:465-468`; `Terminacao.chegada` = (1,0; 0,25) m/s, `knobs.py:387`).
+- `limite_do_degrau` = `por_degrau(env, 1,0; 0,25)` = `no_degrau(Terminacao.chegada[0]; Terminacao.chegada[1]; v3_degrau; 5)` (`terminacoes.py:149`; `recompensas.py:468-471`; `Terminacao.chegada` = (1,0; 0,25) m/s, `knobs.py:387`).
 
 O `v3_degrau` é o degrau da tarefa do env, gravado quando o trecho abre (`comando.py:512-522`). Valores do limite:
 

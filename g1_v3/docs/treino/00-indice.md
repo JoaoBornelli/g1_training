@@ -1,6 +1,6 @@
 # Índice da documentação do treino da v3
 
-Código descrito: `g1_v3` no commit `43f5d81`.
+Código descrito: `g1_v3` no commit `73a45e3`.
 
 Fontes lidas:
 - `env_cfg.py`, `knobs.py`, `balanceador.py`, `observacoes.py`, `metricas.py` (inventário de termos, eventos, knobs, células, fatias).
@@ -112,7 +112,7 @@ Notação: `02 §5.8` = documento 02, seção 5.8.
 | zona | Um número em [0, 1] por etapa. Com z = 1 o critério de fecho é largo; com z = 0 é o final. | `knobs.py:212-221`; `balanceador.py:107` |
 | degrau de refino | Um inteiro por tarefa, de 0 a `Balanceador.degraus`. Ele leva as perturbações e certas regras do valor inicial ao final. | `balanceador.py:48-51`; `balanceador.py:340`; `knobs.py:407` |
 | degrau global | O menor degrau de refino entre as quatro tarefas. | `balanceador.py:343-345` |
-| `restricao` | O menor valor de `nível / nível máximo` entre as quatro tarefas. Ela escala o estilo (os desvios, só no CARREGAR) e as cercas (só no ANDAR). | `balanceador.py:347-350`; `recompensas.py:471-477` |
+| `restricao` | O menor valor de `nível / nível máximo` entre as quatro tarefas. Ela escala o estilo (os desvios, só no CARREGAR) e as cercas (só no ANDAR). | `balanceador.py:347-350`; `recompensas.py:474-480` |
 | trava (de DR) | Um bit que liga uma randomização e nunca desliga: `portao0`, `vies`, `subida`. | `balanceador.py:199-204` |
 | iteração | O bloco de `Balanceador.passos_por_iteracao` passos de ambiente. Também é a unidade do fecho do currículo. | `knobs.py:408`; `curriculo.py:122-125`; `tarefa.py` (`num_steps_per_env`) |
 | fecho da iteração | O método que atualiza todo o estado do currículo uma vez por iteração. | `balanceador.py:155-197` |
@@ -125,21 +125,21 @@ Notação: `02 §5.8` = documento 02, seção 5.8.
 | visita (de coluna) | Um episódio que cumpre as três condições: era ANDAR em terreno (coluna ≠ 0); tinha passos (`episode_length_buf` > 0); e o comando pediu ≥ `Terreno.dist_travessia`, ou o episódio acabou em queda, ou a base passou dessa distância. A coluna conta uma visita. | `eventos.py:155-156` |
 | travessia | Uma visita em que a base passou de `Terreno.dist_travessia` (3,5 m, `knobs.py:448`) da origem da célula. O episódio acaba nela, como `time_out`. O episódio acaba nela, como `time_out`. | `eventos.py:143-160`; `terminacoes.py:58-72` |
 | rumo | O alvo de giro do ANDAR de terreno: o múltiplo de π/2 mais próximo do rumo de partida. O fabricante calcula o wz por ele. | `comando.py:937-942`; `comando.py:948-952` |
-| Φ | O potencial de proximidade ao alvo corrente. Ele paga renda no `progresso`. | `potencial.py:15-37`; `recompensas.py:303-308` |
+| Φ | O potencial de proximidade ao alvo corrente. Ele paga renda no `progresso`. | `potencial.py:15-37`; `recompensas.py:306-311` |
 | σ | A escala de distância do Φ, fixada na abertura de cada etapa. | `comando.py:358-361`; `knobs.py:208` |
-| pressa (`h`) | O fator em [0, 1] que decai com o tempo e recarrega com melhora do Φ; multiplica a parcela da etapa. | `recompensas.py:311-313` |
-| conquista | O prêmio de uma etapa fechada no `progresso`. | `recompensas.py:303-308`; `knobs.py:349` |
+| pressa (`h`) | O fator em [0, 1] que decai com o tempo e recarrega com melhora do Φ; multiplica a parcela da etapa. | `recompensas.py:314-316` |
+| conquista | O prêmio de uma etapa fechada no `progresso`. | `recompensas.py:306-311`; `knobs.py:349` |
 | termo `cadeia` | O comando que mede a cena, abre etapas, avança o trecho e publica a tarefa. | `comando.py:281-674` |
 | termo `twist` | O comando que sorteia e guarda a velocidade pedida e mede a nota do segmento. | `comando.py:694-948` |
 | segmento | O intervalo entre duas mudanças do comando do `twist`. Ele recebe uma nota ao fechar. | `comando.py:740-756`; `comando.py:764-799` |
 | âncora | O instante e a pose de referência da deriva do segmento: `ancora_s` depois da abertura e depois de cada empurrão. | `comando.py:220-223`; `knobs.py:145` |
-| canal (com ou sem comando) | O rastreio trata linear e giro em canais. Abaixo de `Comando.limiar_canal` o canal é "sem comando". | `knobs.py:138`; `recompensas.py:392-427` |
+| canal (com ou sem comando) | O rastreio trata linear e giro em canais. Abaixo de `Comando.limiar_canal` o canal é "sem comando". | `knobs.py:138`; `recompensas.py:395-430` |
 | fração entregue | A velocidade filtrada da base sobre o comando, com constante `Comando.tau_fracao`. | `comando.py:859-863`; `knobs.py:136` |
 | relógio de marcha | A fase de 0,8 s que só anda com comando acima de `Comando.limiar_marcha`. | `comando.py:874-878`; `knobs.py:139-141` |
 | `g_marcha` | O acerto filtrado do relógio de marcha, em [0, 1]. Ele multiplica o rastreio. | `comando.py:874-876` |
-| regime (do freio) | Parado, andando ou correndo, pelo total do comando. Cada regime tem um teto de velocidade de junta. | `recompensas.py:946-958`; `knobs.py:311-331` |
+| regime (do freio) | Parado, andando ou correndo, pelo total do comando. Cada regime tem um teto de velocidade de junta. | `recompensas.py:948-960`; `knobs.py:311-331` |
 | cerca | Um termo de custo que vale 0 dentro de um limite de postura e cresce fora dele. | `recompensas.py:168-210` |
-| máscara | A seleção das tarefas em que um termo vale; fora delas o valor é 0. | `curriculo.py:96-103`; `recompensas.py:379-383` |
+| máscara | A seleção das tarefas em que um termo vale; fora delas o valor é 0. | `curriculo.py:96-103`; `recompensas.py:382-386` |
 | buffer `v3_*` | Um tensor por env que o env guarda (tarefa, fatia, alvo, pulsos, relógios). | `curriculo.py:39-94` |
 | pulso | Um buffer que vale True por um passo (`v3_perdeu_agora`). | `comando.py:412`; `terminacoes.py:75-84` |
 | episódio de terreno | Um episódio que o `fatia` sorteia com terreno (probabilidade = fração da célula `terreno`). | `eventos.py:36-40`; `eventos.py:133-175` |

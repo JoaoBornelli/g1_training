@@ -1,6 +1,6 @@
 # Comando de velocidade (twist), segmentos e nota
 
-Código descrito: `g1_v3` no commit `43f5d81`.
+Código descrito: `g1_v3` no commit `73a45e3`.
 
 Fontes lidas:
 - `comando.py`, `knobs.py`, `env_cfg.py`
@@ -31,7 +31,7 @@ Convenção: os números vêm de `knobs.py`. Escrevo `Classe.campo` = valor (`kn
 
 ## 2. Quem recebe comando e em que referencial
 
-O `twist` guarda o comando em `vel_command_b`, no referencial da base do robô (b). O comando é o vetor (vx, vy, wz): vx para a frente, vy para o lado, wz o giro em torno do eixo vertical (`velocity_command.py:38`, `comando.py:930`). A propriedade `command` devolve `vel_command_b` (`velocity_command.py:58-59`). O ator lê esse vetor como o termo `comando` da observação (`observacoes.py:393`). A recompensa de rastreio compara o comando com `root_link_lin_vel_b` e `root_link_ang_vel_b`, também no referencial da base (`recompensas.py:403-405`). O rastreio do canal com comando usa a velocidade filtrada `v_filt` na projeção (seção 10) e, no linear, a velocidade instantânea na parte perpendicular; o canal sem comando usa a velocidade instantânea (`recompensas.py:416-427`).
+O `twist` guarda o comando em `vel_command_b`, no referencial da base do robô (b). O comando é o vetor (vx, vy, wz): vx para a frente, vy para o lado, wz o giro em torno do eixo vertical (`velocity_command.py:38`, `comando.py:930`). A propriedade `command` devolve `vel_command_b` (`velocity_command.py:58-59`). O ator lê esse vetor como o termo `comando` da observação (`observacoes.py:393`). A recompensa de rastreio compara o comando com `root_link_lin_vel_b` e `root_link_ang_vel_b`, também no referencial da base (`recompensas.py:406-408`). O rastreio do canal com comando usa a velocidade filtrada `v_filt` na projeção (seção 10) e, no linear, a velocidade instantânea na parte perpendicular; o canal sem comando usa a velocidade instantânea (`recompensas.py:419-430`).
 
 `vel_command_w` recebe uma cópia de `vel_command_b` no sorteio (`comando.py:943`). Nenhum código lido rotaciona essa cópia: o `_update_command` roda (rumo, seção 4.5), mas `is_world_env` nunca liga (seção 5). No ANDAR de terreno, a cópia guarda wz = 0, porque o `wz` de rumo sai depois, a cada passo (`comando.py:948-953`).
 
@@ -458,7 +458,7 @@ Os três estados abaixo moram na `TwistV3` e zeram no reset do episódio (`coman
 
 Todos rodam em todo passo e em todo env, com ou sem comando.
 
-`v_filt` e `g_marcha` são lidos pela recompensa de rastreio: `v̄ = v_filt` na projeção da tenda dos canais com comando, e a tenda é multiplicada por `g_marcha` (`recompensas.py:417`, `recompensas.py:425-427`). A velocidade perpendicular ao comando linear sai da velocidade instantânea, e não da filtrada (`recompensas.py:421-422`). O canal de giro com comando usa só a projeção filtrada (`recompensas.py:424`). `g_marcha` também multiplica o sinal comandado de uma renda do progresso (`recompensas.py:908-910`). O segmento não usa `v_filt`: ele usa `seg_nota` (seção 8).
+`v_filt` e `g_marcha` são lidos pela recompensa de rastreio: `v̄ = v_filt` na projeção da tenda dos canais com comando, e a tenda é multiplicada por `g_marcha` (`recompensas.py:420`, `recompensas.py:428-430`). A velocidade perpendicular ao comando linear sai da velocidade instantânea, e não da filtrada (`recompensas.py:424-425`). O canal de giro com comando usa só a projeção filtrada (`recompensas.py:427`). `g_marcha` também multiplica o sinal comandado de uma renda do progresso (`recompensas.py:910-912`). O segmento não usa `v_filt`: ele usa `seg_nota` (seção 8).
 
 Acerto do relógio (`comando.py:868-876`):
 - `contato = scene["pes_chao"].data.found > 0`, um valor por pé (`comando.py:872`).
@@ -479,9 +479,9 @@ O relógio da marcha é uma fase em [0; 1) que avança só quando há comando (`
 - `v3_marcha_on = on` (`comando.py:879`).
 - `_fase_t` zera no reset (`comando.py:890`).
 - O comando lido é `vel_command_b` no começo de `_update_metrics`. A reamostra pelo temporizador do próprio `twist` acontece depois dessa leitura (`command_manager.py:110-114`), e o `on` correspondente aparece no passo seguinte.
-- O relógio roda depois das recompensas do passo. A recompensa `passo` do passo `t` lê a fase do passo `t − 1` (`recompensas.py:658-662`; `manager_based_rl_env.py:439-456`).
+- O relógio roda depois das recompensas do passo. A recompensa `passo` do passo `t` lê a fase do passo `t − 1` (`recompensas.py:660-664`; `manager_based_rl_env.py:439-456`).
 - A fase chega ao ator como seno e cosseno de `2π · v3_fase_marcha` (`observacoes.py:314-316`).
-- A recompensa `passo` recalcula `on` com o comando do passo corrente e chama `n_passo` com `v3_fase_marcha`. Cada pé em contato vale × `n_sola`, a fração da sola apoiada, e o total sai multiplicado por `_avanco`. O `on` usa a norma dos três canais, então o `wz` de rumo conta (`recompensas.py:658-662`).
+- A recompensa `passo` recalcula `on` com o comando do passo corrente e chama `n_passo` com `v3_fase_marcha`. Cada pé em contato vale × `n_sola`, a fração da sola apoiada, e o total sai multiplicado por `_avanco`. O `on` usa a norma dos três canais, então o `wz` de rumo conta (`recompensas.py:660-664`).
 
 ## 12. Métricas que a classe publica
 

@@ -1,6 +1,6 @@
 # Tarefa PEGAR
 
-Código descrito: `g1_v3` no commit `43f5d81`.
+Código descrito: `g1_v3` no commit `73a45e3`.
 
 Fontes lidas:
 - Código da v3 (`g1_v3/`): `env_cfg.py`, `tarefa.py`, `comando.py`, `alvos.py`, `potencial.py`, `eventos.py`, `balanceador.py`, `curriculo.py`, `recompensas.py`, `terminacoes.py`, `observacoes.py`, `estimador.py`, `metricas.py`, `knobs.py`, `cena.py`, `algoritmo.py`, `runner.py`.
@@ -273,9 +273,9 @@ O robô recebe o alvo pela observação `caixa` (seção 9). O alvo tem estas pa
 | Índice do alvo `v3_alvo_idx` | P0 na abertura. Sobe um a cada fecho de etapa. Fica em P3 depois do fecho do P3. | A cada fecho de etapa (seção 4). | `comando.py:382`, `comando.py:496-505`; `alvos.py:200-215` |
 | Posição do alvo `v3_alvo_w` | Posição estimada da caixa no instante em que o P0 abre. | Só na abertura do P0. As etapas P1 a P3 não a reescrevem. | `comando.py:389-392` |
 | Palmas-alvo no frame da caixa | `palmas_alvo_caixa(índice, a, Alvos)` (seção 4.2). | A cada etapa. | `alvos.py:142-159` |
-| Posição-alvo da caixa no P3 | `caixa_alvo_w(P3, ...)`: base + R(yaw da base)·`caixa_transporte_b(a)[:2]` no xy, e `chão local + Alvos.z_transporte` no z. | A cada passo, porque o xy segue a base. | `alvos.py:168-184`; `recompensas.py:505-511` |
+| Posição-alvo da caixa no P3 | `caixa_alvo_w(P3, ...)`: base + R(yaw da base)·`caixa_transporte_b(a)[:2]` no xy, e `chão local + Alvos.z_transporte` no z. | A cada passo, porque o xy segue a base. | `alvos.py:168-184`; `recompensas.py:508-514` |
 
-`Alvos.z_transporte` = 0,90 m (`knobs.py:202`). O chão local é a altura z da pelve menos a leitura do sensor `altura_pelve` (`recompensas.py:507-509`).
+`Alvos.z_transporte` = 0,90 m (`knobs.py:202`). O chão local é a altura z da pelve menos a leitura do sensor `altura_pelve` (`recompensas.py:510-512`).
 
 ---
 
@@ -339,17 +339,17 @@ Definição das medidas, todas em `comando.py:316-345` e `comando.py:471-477`:
 - `incl` = inclinação em graus da face que estava para cima no início do PEGAR (`v3_cima_caixa_b`) contra a vertical (`alvos.py:131-139`).
 - `maos` = número de palmas em contato dividido por 2 (`comando.py:468`).
 
-Os portões do invariante (`recompensas.py:264-288`, chamados em `comando.py:467-470`):
+Os portões do invariante (`recompensas.py:267-291`, chamados em `comando.py:467-470`):
 
 | Portão | Vale em | Fórmula | Constantes |
 |---|---|---|---|
 | `desloc` | P0, P1, P2 | `rampa(desl, Alvos.desloc_p0p2_frac·a, Alvos.delta_p0p2_frac·a)` | `Alvos.desloc_p0p2_frac` = 1,0 (`knobs.py:223`). `Alvos.delta_p0p2_frac` = 0,5 (`knobs.py:224`). |
-| `incl` | P2, P3 | `1 − tanh(incl / Alvos.escala_incl_graus)` | `Alvos.escala_incl_graus` = 45,0° (`knobs.py:205`): vale 1 só com 0°. O fecho passa 0° quando a inclinação é ≤ `incl_lim` e a própria inclinação quando é maior (`incl_fecho`, `comando.py:466`). `incl_lim` = `Alvos.incl_inicio_graus` + (`Alvos.incl_fim_graus` − `Alvos.incl_inicio_graus`)·degrau/5, com `incl_inicio_graus` = 30,0° e `incl_fim_graus` = 15,0° (`knobs.py:203-204`). O degrau é o `v3_degrau` do env (`recompensas.py:465-482`). |
+| `incl` | P2, P3 | `1 − tanh(incl / Alvos.escala_incl_graus)` | `Alvos.escala_incl_graus` = 45,0° (`knobs.py:205`): vale 1 só com 0°. O fecho passa 0° quando a inclinação é ≤ `incl_lim` e a própria inclinação quando é maior (`incl_fecho`, `comando.py:466`). `incl_lim` = `Alvos.incl_inicio_graus` + (`Alvos.incl_fim_graus` − `Alvos.incl_inicio_graus`)·degrau/5, com `incl_inicio_graus` = 30,0° e `incl_fim_graus` = 15,0° (`knobs.py:203-204`). O degrau é o `v3_degrau` do env (`recompensas.py:468-485`). |
 | `maos` | P3 | valor passado = `contatos/2` | Vale 1,0 só com as duas palmas em contato. |
 
 Os demais portões (`tronco`, `recuo`, `com`) entram com valor que dá 1,0 no invariante (`comando.py:469`).
 
-Fora de seus alvos, cada portão vale 1,0 (`recompensas.py:279-287`).
+Fora de seus alvos, cada portão vale 1,0 (`recompensas.py:282-290`).
 
 ### 4.3 Efeitos de um fecho
 
@@ -469,9 +469,9 @@ O que o degrau do PEGAR muda, quando o PEGAR é a tarefa publicada (lido de `v3_
 
 | Efeito | Fórmula | Referência |
 |---|---|---|
-| Inclinação limite dos portões `incl` | 30,0° → 15,0° (`knobs.py:203-204`) | `recompensas.py:480-482` |
-| Força mínima do `contato_laje` | `Recompensa.laje_joelho_N` = (50,0; 10,0) N (`knobs.py:308`) | `recompensas.py:933-942` |
-| Fator do `aperto` | `d/5` (de 0 a 1). A `sacudida` não tem fator de degrau | `recompensas.py:1000` |
+| Inclinação limite dos portões `incl` | 30,0° → 15,0° (`knobs.py:203-204`) | `recompensas.py:483-485` |
+| Força mínima do `contato_laje` | `Recompensa.laje_joelho_N` = (50,0; 10,0) N (`knobs.py:308`) | `recompensas.py:935-944` |
+| Fator do `aperto` | `d/5` (de 0 a 1). A `sacudida` não tem fator de degrau | `recompensas.py:1002` |
 | Liga a terminação `batente` | A partir de `Refino.degrau_batente` = 1 (`knobs.py:554`) | `terminacoes.py:164`, `terminacoes.py:180-181` |
 | Observação do crítico `degrau` | `v3_degrau/5` | `observacoes.py:339-341` |
 
@@ -598,11 +598,11 @@ O modo `play` remove a corrupção do ator, o empurrão, a força na caixa, o RF
 
 Cada termo devolve um valor `v` por env e por passo. A recompensa do passo é `peso × v × step_dt`, onde `step_dt` = 0,02 s (`reward_manager.py:118-127`; seção 1.1). Um termo com peso 0 não roda. O manager troca NaN e infinito por 0 (`reward_manager.py:129`).
 
-Todo termo recebe `tarefas` e vale 0 fora delas, com `torch.where` (`recompensas.py:379-383`). Nos termos abaixo, `tarefas` contém "PEGAR". A tupla vem de `env_cfg.py:32-54`.
+Todo termo recebe `tarefas` e vale 0 fora delas, com `torch.where` (`recompensas.py:382-386`). Nos termos abaixo, `tarefas` contém "PEGAR". A tupla vem de `env_cfg.py:32-54`.
 
 Os termos que NÃO valem no PEGAR (tupla `ANDAR_CARREGAR`): `rastreio_linear`, `rastreio_angular`, `passo`, `vivo`, `altura_pe`, `postura_bracos`, `desvio_cintura`, `desvio_quadril`, `tronco_plano`, `altura_base` (`env_cfg.py:43-48`).
 
-O fator `f_est` que aparece abaixo é `por_restricao(env, Recompensa.estilo_inicio)` = `estilo_inicio + (1 − estilo_inicio)·restrição`, com `Recompensa.estilo_inicio` = 0,25 (`knobs.py:264`) e a restrição de 5.7 (`recompensas.py:471-477`). Ele vale para todos os envs, inclusive os da PEGAR. O fator `por_restricao(env, 0,0, so="ANDAR")` vale 1 nos envs fora do ANDAR, então não reduz nada no PEGAR (`recompensas.py:474-477`).
+O fator `f_est` que aparece abaixo é `por_restricao(env, Recompensa.estilo_inicio)` = `estilo_inicio + (1 − estilo_inicio)·restrição`, com `Recompensa.estilo_inicio` = 0,25 (`knobs.py:264`) e a restrição de 5.7 (`recompensas.py:474-480`). Ele vale para todos os envs, inclusive os da PEGAR. O fator `por_restricao(env, 0,0, so="ANDAR")` vale 1 nos envs fora do ANDAR, então não reduz nada no PEGAR (`recompensas.py:477-480`).
 
 ### 7.1 Tabela dos 23 termos
 
@@ -624,25 +624,25 @@ O fator `f_est` que aparece abaixo é `por_restricao(env, Recompensa.estilo_inic
 | `cerca_pelve` | `Recompensa.cerca_pelve` = −4,45279 (`knobs.py:280`) | relu(\|altura_pelve − pelve_ref\| − `lim_pelve`), com `Recompensa.lim_pelve` = 0,08 m (`knobs.py:288`) (`recompensas.py:208-210`, `758-771`) | idem | Pelve a menos de 0,08 m da referência |
 | `cerca_recuo` | `Recompensa.cerca_recuo` = −10,39719 (`knobs.py:281`) | relu(\|recuo − recuo_ref\| − `lim_recuo`), com `Recompensa.lim_recuo` = 0,08 m (`knobs.py:289`) (`recompensas.py:213-215`, `774-785`) | — | Recuo a menos de 0,08 m da referência |
 | `contato_fora` | `Recompensa.contato_fora` = −1,0 (`knobs.py:304`) | Nº de corpos fora dos pés em contato com o terreno acima de `contato_fora_N` + nº de corpos em autocolisão + nº de pés que tropeçam (‖F_xy‖ > `tropeco_razao` = 4,0 × |F_z|, `knobs.py:306`) + nº de fatias de contato robô–caixa acima de `contato_fora_N` (esta parcela só fora da janela da pega). `Recompensa.contato_fora_N` = 1,0 N (`knobs.py:305`) (`recompensas.py:218-226`, `834-842`) | — | Sem contato indevido; a parcela da caixa vale 0 com o alvo em P1, P2 ou P3 |
-| `contato_laje` | `Recompensa.contato_laje` = −2,0 (`knobs.py:307`) | Σ nos 3 sensores de laje de clip((F − joelho)/sat, 0, 1) (`recompensas.py:933-942`) | — | Força abaixo de `joelho` em todos os sensores |
-| `freio` | `Recompensa.freio` = −6/29 (`knobs.py:310`) | Σ_j relu(\|q̇_j\|/vmax_j − 1)² (`recompensas.py:945-965`) | `Recompensa.freio_fator` ^ `v3_freio` (base 1,5, `knobs.py:311`) × rampa `min(s/0,75; 1)` | Velocidade de todas as juntas abaixo do teto |
+| `contato_laje` | `Recompensa.contato_laje` = −2,0 (`knobs.py:307`) | Σ nos 3 sensores de laje de clip((F − joelho)/sat, 0, 1) (`recompensas.py:935-944`) | — | Força abaixo de `joelho` em todos os sensores |
+| `freio` | `Recompensa.freio` = −6/29 (`knobs.py:310`) | Σ_j relu(\|q̇_j\|/vmax_j − 1)² (`recompensas.py:947-967`) | `Recompensa.freio_fator` ^ `v3_freio` (base 1,5, `knobs.py:311`) × rampa `min(s/0,75; 1)` | Velocidade de todas as juntas abaixo do teto |
 | `progresso` | 1,0 fixo (`env_cfg.py:57`) | `renda_etapa·etapa·h + renda_phi·Φ + renda_conquista·C` (7.2) | — | Espera sem alvo; caixa perdida |
-| `sacudida` | `Recompensa.sacudida` = −0,05 (`knobs.py:359`) | Σ(Δv/(dt·5,04))² + Σ(Δω/(dt·31,56))² da caixa (`recompensas.py:357-360`, `968-990`) | nenhum | Alvo ≠ P3 |
-| `aperto` | `Recompensa.aperto` = −0,05 (`knobs.py:361`) | min(F_esq, F_dir)/`F_ref`, com `Recompensa.F_ref` = 49,0 N (`knobs.py:365`) (`potencial.py:55-62`; `recompensas.py:993-1002`) | `degrau/5` | Alvo ≠ P3; degrau 0 |
-| `perda_caixa` | −1,0 fixo (`env_cfg.py:57`) | `perdeu_agora × Recompensa.perda_caixa`, com `perda_caixa` = 240,0 (`knobs.py:373`) (`recompensas.py:329-331`, `943-945`) | — | Passo sem pulso de perda |
+| `sacudida` | `Recompensa.sacudida` = −0,05 (`knobs.py:359`) | Σ(Δv/(dt·5,04))² + Σ(Δω/(dt·31,56))² da caixa (`recompensas.py:360-363`, `968-990`) | nenhum | Alvo ≠ P3 |
+| `aperto` | `Recompensa.aperto` = −0,05 (`knobs.py:361`) | min(F_esq, F_dir)/`F_ref`, com `Recompensa.F_ref` = 49,0 N (`knobs.py:365`) (`potencial.py:55-62`; `recompensas.py:995-1004`) | `degrau/5` | Alvo ≠ P3; degrau 0 |
+| `perda_caixa` | −1,0 fixo (`env_cfg.py:57`) | `perdeu_agora × Recompensa.perda_caixa`, com `perda_caixa` = 240,0 (`knobs.py:373`) (`recompensas.py:332-334`, `943-945`) | — | Passo sem pulso de perda |
 | `terminacao` | `Recompensa.terminacao` = −300,0 (`knobs.py:372`) | 1 se o env terminou por algo que não é `time_out` (`recompensas.py:229-231`, `948-951`) | — | Passo sem terminação |
 
 Os pesos × `step_dt` dão o custo por passo. Exemplo: `terminacao` custa −300,0 × 0,02 = −6,0 por queda. `perda_caixa` custa −1,0 × 240,0 × 0,02 = −4,8 no passo seguinte à perda (`comando.py:395-400`).
 
 ### 7.2 Fórmula completa do `progresso`
 
-O `progresso` é uma renda por segundo, não uma diferença de potencial (`recompensas.py:303-308`, `799-867`).
+O `progresso` é uma renda por segundo, não uma diferença de potencial (`recompensas.py:306-311`, `799-867`).
 
 `v = renda_etapa·etapa·h_ef + renda_phi·Φ_pago + renda_conquista·C`
 
 com `Recompensa.renda_etapa` = 6,0 (`knobs.py:345`), `Recompensa.renda_phi` = 3,0 (`knobs.py:344`) e `Recompensa.renda_conquista` = 2,0 (`knobs.py:349`).
 
-**Etapa e Φ pago** (`recompensas.py:896-900`), com a precedência abaixo. `sem_caixa = v3_perdeu | (~v3_pega_fechada & tarefa ≠ PEGAR)`. No PEGAR, `sem_caixa` vale `v3_perdeu`. `fecho_pega = v3_pega_fechada & (v3_alvo_idx < B1)`.
+**Etapa e Φ pago** (`recompensas.py:898-902`), com a precedência abaixo. `sem_caixa = v3_perdeu | (~v3_pega_fechada & tarefa ≠ PEGAR)`. No PEGAR, `sem_caixa` vale `v3_perdeu`. `fecho_pega = v3_pega_fechada & (v3_alvo_idx < B1)`.
 
 | Condição | `etapa` | `Φ_pago` |
 |---|---|---|
@@ -654,33 +654,33 @@ com `Recompensa.renda_etapa` = 6,0 (`knobs.py:345`), `Recompensa.renda_phi` = 3,
 
 Com a pega fechada e a tarefa PEGAR, o termo paga `renda_etapa·4` = 6,0 × 4 = 24 por segundo, mais as conquistas (h_ef = 1).
 
-**Φ do alvo** (`recompensas.py:291-300`): `Φ = (1 − tanh(d/(Alvos.largura_tanh·σ)))·fator·Π portões`, com `Alvos.largura_tanh` = 2,0 (`knobs.py:222`). O `fator` vale 1 no PEGAR (só o B1 usa o fator de pouso, `recompensas.py:575`). `σ` é `v3_sigma` (abertura da etapa, 4.3). O `Φ` vale 0 com alvo −1.
+**Φ do alvo** (`recompensas.py:294-303`): `Φ = (1 − tanh(d/(Alvos.largura_tanh·σ)))·fator·Π portões`, com `Alvos.largura_tanh` = 2,0 (`knobs.py:222`). O `fator` vale 1 no PEGAR (só o B1 usa o fator de pouso, `recompensas.py:578`). `σ` é `v3_sigma` (abertura da etapa, 4.3). O `Φ` vale 0 com alvo −1.
 
-A distância `d` (`recompensas.py:239-261`):
+A distância `d` (`recompensas.py:239-264`):
 
 | Etapa | `d` |
 |---|---|
 | P0, P1, P2 | média nas duas palmas de ‖palma no frame da caixa − palma-alvo‖ |
 | P3 | `hypot(‖caixa − caixa_alvo_w‖, Δpelve·Alvos.tol_transporte_p3/Alvos.tol_pelve_p3)`, com os valores finais 0,05 e 0,03 (`knobs.py:187-188`) e `Δpelve = altura_pelve − pelve_ref` |
 
-Os portões do Φ para P0..P3 (`recompensas.py:264-288`, `565-570`):
+Os portões do Φ para P0..P3 (`recompensas.py:267-291`, `565-570`):
 
 | Portão | Vale em | Fórmula | Constantes |
 |---|---|---|---|
 | `desloc` | P0, P1, P2 | `rampa(‖xy_caixa − v3_caixa_pega_w xy‖, 1,0·a, 0,5·a)` | `knobs.py:223-224` |
 | `incl` | P2, P3 | `1 − tanh(incl_caixa° / 45,0)` | `escala_incl_graus` = 45,0 (`knobs.py:205`). O Φ usa a inclinação medida; o `incl_lim` de 5.4 só entra no fecho |
-| `maos` | — | O `_phi_env` passa 1,0 (`torch.ones_like`), então o portão não atua no Φ | `recompensas.py:592` |
+| `maos` | — | O `_phi_env` passa 1,0 (`torch.ones_like`), então o portão não atua no Φ | `recompensas.py:594` |
 | `tronco` | P0..P3 | `rampa(relu(incl_torso° − tronco_ref°), Alvos.faixa_tronco_graus, Alvos.delta_tronco_graus)` | `faixa_tronco_graus` = 15,0° (`knobs.py:227`); `delta_tronco_graus` = 15,0° (`knobs.py:230`) |
 | `recuo` | P0..P3 | `rampa(\|recuo − recuo_ref\|, Alvos.faixa_recuo, Alvos.delta_recuo)` | `faixa_recuo` = 0,08 m (`knobs.py:228`); `delta_recuo` = 0,30 m (`knobs.py:231`) |
 | `com` | P0..P3, com dois pés em contato | `rampa(relu(Alvos.faixa_com − margem), 0, Alvos.delta_com)` | `faixa_com` = 0,03 m (`knobs.py:229`); `delta_com` = 0,03 m (`knobs.py:232`) |
 
-⚠ Divergência: a docstring de `portoes_do_alvo` (`recompensas.py:270-272`) diz que o `_phi_env` passa a firmeza da pega como `maos`. O código passa `torch.ones_like(maos)` (`recompensas.py:592`).
+⚠ Divergência: a docstring de `portoes_do_alvo` (`recompensas.py:273-275`) diz que o `_phi_env` passa a firmeza da pega como `maos`. O código passa `torch.ones_like(maos)` (`recompensas.py:594`).
 
-`recuo` = ‖xy da caixa − xy da pelve‖ (`recompensas.py:554`). `recuo_ref` é a norma xy de `caixa_transporte_b(a)` no P3, e `ref.recuo(topo, a)` nas outras etapas do PEGAR (`recompensas.py:530-537`). `tronco_ref` = `ref_do_alvo(idx)[7]` em rad. Vale `ref.tronco(topo, a)` em P0, P1 e P2, e vale 0 em P3 e com índice < 0 (`observacoes.py:93`, `observacoes.py:124-131`).
+`recuo` = ‖xy da caixa − xy da pelve‖ (`recompensas.py:557`). `recuo_ref` é a norma xy de `caixa_transporte_b(a)` no P3, e `ref.recuo(topo, a)` nas outras etapas do PEGAR (`recompensas.py:533-540`). `tronco_ref` = `ref_do_alvo(idx)[7]` em rad. Vale `ref.tronco(topo, a)` em P0, P1 e P2, e vale 0 em P3 e com índice < 0 (`observacoes.py:93`, `observacoes.py:124-131`).
 
-**Φ_c** (`recompensas.py:895`): `Φ_c = Φ` em P0, P1 e P2. `Φ_c = Φ · c₂` em P3, com `c₂` = `conquistas[2]` (o peso nas mãos presas, abaixo).
+**Φ_c** (`recompensas.py:897`): `Φ_c = Φ` em P0, P1 e P2. `Φ_c = Φ · c₂` em P3, com `c₂` = `conquistas[2]` (o peso nas mãos presas, abaixo).
 
-**Conquistas** (`recompensas.py:581-589`): três números em [0, 1].
+**Conquistas** (`recompensas.py:584-591`): três números em [0, 1].
 
 | `c` | Fórmula | Constantes |
 |---|---|---|
@@ -688,7 +688,7 @@ Os portões do Φ para P0..P3 (`recompensas.py:264-288`, `565-570`):
 | `c₁` (pega firme) | `tanh(min(F_esq, F_dir)/F_pega)`, com `F_pega = margem_pega·m·g/(2·μ)`, `m` = `v3_massa`, `g` = gravidade do modelo, `μ = DR.atrito_pad[0]` | `Recompensa.margem_pega` = 2,5 (`knobs.py:371`); `DR.atrito_pad[0]` = 0,6 (`knobs.py:530`) |
 | `c₂` (peso nas mãos) | `clip(1 − apoio_N/peso_N, 0, 1)·c₁`, com `apoio_N` = força vertical |Fz| somada no sensor `apoio_caixa`, `peso_N = m·g` | — |
 
-`F_esq` e `F_dir` somam, nas 12 fatias do sensor `caixa_faces`, a componente normal do contato das faces ±y da caixa. A face +y é a da palma esquerda. As faces ±x e ±z não entram (`recompensas.py:363-374`).
+`F_esq` e `F_dir` somam, nas 12 fatias do sensor `caixa_faces`, a componente normal do contato das faces ±y da caixa. A face +y é a da palma esquerda. As faces ±x e ±z não entram (`recompensas.py:366-377`).
 
 Combinação em `progresso` (`recompensas.py:920-930`):
 
@@ -697,42 +697,42 @@ Combinação em `progresso` (`recompensas.py:920-930`):
 - `mantem = ~sem_caixa & ~v3_bota_fechada & (fecho_pega | idx == P3 | idx == P2)`. Em P0, P1 e B1 `mantem` vale False: sem conquista.
 - `almofadas` = fração das duas palmas em contato (`_contato_palmas`) em P2, e 1,0 nos outros casos.
 - `com_peso` = 1 em P3 e depois do fecho do P3, senão 0.
-- `f_incl` = `1 − tanh(incl/escala_incl_graus)` (`recompensas.py:891`, `:926-927`): o `_phi_env` o devolve junto com o Φ e as conquistas.
+- `f_incl` = `1 − tanh(incl/escala_incl_graus)` (`recompensas.py:893`, `:926-927`): o `_phi_env` o devolve junto com o Φ e as conquistas.
 
-**O fator `h`** (`recompensas.py:903-914`; `n_pressa`, `recompensas.py:311-313`):
+**O fator `h`** (`recompensas.py:905-916`; `n_pressa`, `recompensas.py:314-316`):
 
 - `h_ef = h` quando a etapa está aberta com Φ pago (`com_alvo`), senão 1.
 - Com etapa aberta: `h ← min(1, h·exp(−dt/τ) + recarga·ganho)`, com `τ = Recompensa.tau_renda` = 3,0 s (`knobs.py:353`), `recarga = Recompensa.recarga_renda` = 5,0 (`knobs.py:354`), `ganho = relu(Φ_c − v3_phi_melhor)`.
 - `v3_phi_melhor ← max(v3_phi_melhor, Φ_c)`.
 - `h` volta a 1,0 e `v3_phi_melhor` a 0,0 em: abertura do P0, troca de etapa, abertura de trecho, perda da caixa, reset (`comando.py:387`, `414`, `501`, `580`, `654`).
 
-O termo grava `v3_phi` = Φ cru do alvo corrente (−1 sem alvo) (`recompensas.py:929`).
+O termo grava `v3_phi` = Φ cru do alvo corrente (−1 sem alvo) (`recompensas.py:931`).
 
 ### 7.3 Fórmulas dos demais termos
 
-**Frame comum**: `incl_torso` é a inclinação do `torso_link` em graus (`recompensas.py:485-488`). `altura_pelve` é a leitura do sensor `altura_pelve` (`cena.py:427`).
+**Frame comum**: `incl_torso` é a inclinação do `torso_link` em graus (`recompensas.py:488-491`). `altura_pelve` é a leitura do sensor `altura_pelve` (`cena.py:427`).
 
-**`cerca_com`** (`recompensas.py:334-354`, `473-479`, `419-435`): `margem` é a distância com sinal do CoM às arestas do fecho convexo dos 8 cantos das solas, positiva dentro. O CoM é o combinado do robô inteiro e da caixa. A caixa entra só com `v3_pegou & ~v3_perdeu & idx ∈ {P3, B1}`. Em PEGAR, vale depois do fecho do P2 (a tarefa mantém `idx = P3`).
+**`cerca_com`** (`recompensas.py:337-357`, `473-479`, `419-435`): `margem` é a distância com sinal do CoM às arestas do fecho convexo dos 8 cantos das solas, positiva dentro. O CoM é o combinado do robô inteiro e da caixa. A caixa entra só com `v3_pegou & ~v3_perdeu & idx ∈ {P3, B1}`. Em PEGAR, vale depois do fecho do P2 (a tarefa mantém `idx = P3`).
 
 **`cerca_torque`** (`recompensas.py:194-205`): os pares acoplados são `Recompensa.pares_torque` (`knobs.py:298-302`): (waist_pitch, waist_roll), (left_ankle_pitch, left_ankle_roll), (right_ankle_pitch, right_ankle_roll). Os `τ_max` por junta estão em `Recompensa.tau_max` (`knobs.py:291-297`). A junta de um par não entra como solta.
 
-**`cerca_pelve`** (`recompensas.py:818-831`): `pelve_ref` = `ref_do_alvo(idx)[6]` com alvo ≥ 0 (P0, P1, P2 usam a grade `pelve_z(topo, a)`; P3 usa `pelve_com_caixa(a)`). Com `idx < 0`, `pelve_ref = pelve_de_pe`.
+**`cerca_pelve`** (`recompensas.py:820-833`): `pelve_ref` = `ref_do_alvo(idx)[6]` com alvo ≥ 0 (P0, P1, P2 usam a grade `pelve_z(topo, a)`; P3 usa `pelve_com_caixa(a)`). Com `idx < 0`, `pelve_ref = pelve_de_pe`.
 
-**`cerca_tronco`** (`recompensas.py:793-801`): `tronco_ref` = `ref_do_alvo(idx)[7]` convertido a graus. Vale `ref.tronco(topo, a)` em P0, P1 e P2, e 0 em P3 e com `idx < 0` (`observacoes.py:124-131`).
+**`cerca_tronco`** (`recompensas.py:795-803`): `tronco_ref` = `ref_do_alvo(idx)[7]` convertido a graus. Vale `ref.tronco(topo, a)` em P0, P1 e P2, e 0 em P3 e com `idx < 0` (`observacoes.py:124-131`).
 
-**`cerca_recuo`** (`recompensas.py:834-845`): sem exceção no PEGAR. A exceção `solta` só vale no BOTAR.
+**`cerca_recuo`** (`recompensas.py:836-847`): sem exceção no PEGAR. A exceção `solta` só vale no BOTAR.
 
-**`contato_fora`** (`recompensas.py:848-856`): o sensor `nao_pes_chao` é o contato de todo corpo, menos os links do tornozelo, com o terreno (`cena.py:440-446`). Os pés entram pelo tropeço: o sensor `pes_chao` (`netforce`, mundo) conta o pé com ‖F_xy‖ > 4 × |F_z| e ‖F‖ > 1 N (`recompensas.py:218-226`). A parcela da caixa conta as fatias do sensor `caixa_robo` com ‖F‖ > 1 N (12 fatias, `cena.py:401-404`). A `janela` é `idx ∈ {P1, P2, P3, B1}` ou tarefa CARREGAR. No PEGAR, a parcela da caixa só vale com `idx` em P0 ou −1 (`recompensas.py:59`, `841`).
+**`contato_fora`** (`recompensas.py:850-858`): o sensor `nao_pes_chao` é o contato de todo corpo, menos os links do tornozelo, com o terreno (`cena.py:440-446`). Os pés entram pelo tropeço: o sensor `pes_chao` (`netforce`, mundo) conta o pé com ‖F_xy‖ > 4 × |F_z| e ‖F‖ > 1 N (`recompensas.py:218-226`). A parcela da caixa conta as fatias do sensor `caixa_robo` com ‖F‖ > 1 N (12 fatias, `cena.py:401-404`). A `janela` é `idx ∈ {P1, P2, P3, B1}` ou tarefa CARREGAR. No PEGAR, a parcela da caixa só vale com `idx` em P0 ou −1 (`recompensas.py:59`, `841`).
 
-**`contato_laje`** (`recompensas.py:933-942`): `joelho = por_degrau(50,0; 10,0)`. `sat = max(Recompensa.laje_saturacao_N − joelho, 1e-6)`, com `laje_saturacao_N` = 100,0 N (`knobs.py:309`). Para cada um dos três sensores `corpo_prateleira`, `palma_prateleira`, `dorso_prateleira` (`cena.py:49-50`), soma `clip((F − joelho)/sat, 0, 1)`, com `F` = máximo, sobre as fatias, da norma da força.
+**`contato_laje`** (`recompensas.py:935-944`): `joelho = por_degrau(50,0; 10,0)`. `sat = max(Recompensa.laje_saturacao_N − joelho, 1e-6)`, com `laje_saturacao_N` = 100,0 N (`knobs.py:309`). Para cada um dos três sensores `corpo_prateleira`, `palma_prateleira`, `dorso_prateleira` (`cena.py:49-50`), soma `clip((F − joelho)/sat, 0, 1)`, com `F` = máximo, sobre as fatias, da norma da força.
 
-**`freio`** (`recompensas.py:945-965`): regime pelo comando. `total = ‖cmd_xy‖ + |ω|`. Parado: `total < Recompensa.freio_limiar_andar` = 0,05. Andando: `total < Recompensa.freio_limiar_correr` = 1,5. Correndo: o resto (`knobs.py:314-315`). No PEGAR o comando vale zero, então o regime é "parado" e o teto de cada junta vem de `Recompensa.vel_max_parado` (`knobs.py:317-323`): 1,5 rad/s nas juntas de perna, cintura, ombro e cotovelo, e 1,0 rad/s no punho. O custo é `Σ relu(|q̇|/vmax − 1)²`. A rampa é `min(s_médio_das_células_abertas_da_tarefa/Balanceador.portao, 1)`, com `portao` = 0,75 (`knobs.py:397`). O expoente do `freio_fator` é `v3_freio` (nível + 1).
+**`freio`** (`recompensas.py:947-967`): regime pelo comando. `total = ‖cmd_xy‖ + |ω|`. Parado: `total < Recompensa.freio_limiar_andar` = 0,05. Andando: `total < Recompensa.freio_limiar_correr` = 1,5. Correndo: o resto (`knobs.py:314-315`). No PEGAR o comando vale zero, então o regime é "parado" e o teto de cada junta vem de `Recompensa.vel_max_parado` (`knobs.py:317-323`): 1,5 rad/s nas juntas de perna, cintura, ombro e cotovelo, e 1,0 rad/s no punho. O custo é `Σ relu(|q̇|/vmax − 1)²`. A rampa é `min(s_médio_das_células_abertas_da_tarefa/Balanceador.portao, 1)`, com `portao` = 0,75 (`knobs.py:397`). O expoente do `freio_fator` é `v3_freio` (nível + 1).
 
-**`sacudida`** (`recompensas.py:968-990`): Δv e Δω são as diferenças da velocidade da caixa entre duas chamadas seguidas do termo, em `root_link_vel_w` (`recompensas.py:982-985`). `Recompensa.sacudida_norma` = (5,04; 31,56) (`knobs.py:364`). A `v_ant` é da classe e anda em todo passo, mesmo fora do P3. O valor não leva fator de degrau. O valor passa só com `idx ∈ {P3, B1}`, o que no PEGAR é o P3 e o período depois do fecho do P3 (o índice fica em P3).
+**`sacudida`** (`recompensas.py:970-992`): Δv e Δω são as diferenças da velocidade da caixa entre duas chamadas seguidas do termo, em `root_link_vel_w` (`recompensas.py:984-987`). `Recompensa.sacudida_norma` = (5,04; 31,56) (`knobs.py:364`). A `v_ant` é da classe e anda em todo passo, mesmo fora do P3. O valor não leva fator de degrau. O valor passa só com `idx ∈ {P3, B1}`, o que no PEGAR é o P3 e o período depois do fecho do P3 (o índice fica em P3).
 
-**`aperto`** (`recompensas.py:993-1002`): mesma máscara. `valor = min(F_esq, F_dir)/F_ref · degrau/5`.
+**`aperto`** (`recompensas.py:995-1004`): mesma máscara. `valor = min(F_esq, F_dir)/F_ref · degrau/5`.
 
-**`terminacao`** (`recompensas.py:1010-1013`): `terminated & ~time_outs`.
+**`terminacao`** (`recompensas.py:1012-1015`): `terminated & ~time_outs`.
 
 ### 7.4 Efeitos sobre o PPO ligados à PEGAR
 
@@ -800,7 +800,7 @@ O normalizador do ator não normaliza os termos `tarefa` e `mapa` (desvio fixo 1
 | `caixa_verdade` | 7 | Posição (3), rotvec (3) e meia aresta (1) verdadeiros da caixa no frame da base. | `observacoes.py:268-274` |
 | `alvo_verdade` | 3 | `v3_alvo_w` no frame da base verdadeira. Zero com alvo < 0. | `observacoes.py:277-280` |
 | `alvo_macro` | 10 | One-hot: P0..P3 = canais 0 a 3. Pega fechada (índice P3 e `v3_pega_fechada`) = canal 6. Sem alvo = canal 9. A perda (canal 8) tem prioridade sobre os outros, mas muda a tarefa para ANDAR. | `observacoes.py:283-296` |
-| `referencia` | 8 | Palmas-alvo (6), pelve de referência (1), tronco de referência (1) do alvo corrente. Zero com alvo < 0. No P3 as palmas-alvo e o tronco valem 0, e a pelve vale `pelve_com_caixa(a)` (`observacoes.py:123-131`). | `observacoes.py:116-131`, `321-324`; `recompensas.py:519-525` |
+| `referencia` | 8 | Palmas-alvo (6), pelve de referência (1), tronco de referência (1) do alvo corrente. Zero com alvo < 0. No P3 as palmas-alvo e o tronco valem 0, e a pelve vale `pelve_com_caixa(a)` (`observacoes.py:123-131`). | `observacoes.py:116-131`, `321-324`; `recompensas.py:522-528` |
 | `niveis` | 4 | `nível/nível máximo` de ANDAR, PEGAR, CARREGAR, BOTAR. | `observacoes.py:328-336` |
 | `degrau` | 1 | `v3_degrau/5`. | `observacoes.py:339-341` |
 | `massa` | 1 | `v3_massa/5` (kg). | `observacoes.py:344-346` |

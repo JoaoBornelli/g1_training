@@ -1,6 +1,6 @@
 # Reset, terreno, perturbações e randomização de domínio
 
-Código descrito: `g1_v3` no commit `43f5d81`.
+Código descrito: `g1_v3` no commit `73a45e3`.
 
 Fontes lidas:
 

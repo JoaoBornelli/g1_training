@@ -1,6 +1,6 @@
 # Ciclo do treino, PPO e métricas
 
-Código descrito: `g1_v3` no commit `43f5d81`.
+Código descrito: `g1_v3` no commit `73a45e3`.
 
 Fontes lidas:
 
@@ -413,13 +413,13 @@ A recompensa do passo é a soma dos termos. O PPO recebe esse total (`manager_ba
 
 O `make_env_cfg` monta um `RewardTermCfg` por termo, com `func = recompensas.<nome>`, `weight` = campo de mesmo nome em `Recompensa` e `params = {"tarefas": ...}` (`env_cfg.py:131-134`). Duas exceções: `progresso` tem peso 1,0 e `perda_caixa` tem peso −1,0, fixos no cfg (`env_cfg.py:57`).
 
-Os termos que usam `_fim` valem 0 fora das suas tarefas. `_fim` aplica `torch.where(mascara, valor, 0)` (`recompensas.py:379-383`), com a máscara de `curriculo.mascara(env, tarefas)`: True onde `v3_tarefa` está em `tarefas` (`curriculo.py:96-103`). Com `paga=True`, `_fim` também zera o valor nos envs com `v3_perdeu` True (`recompensas.py:381-382`). Os termos `perda_caixa` e `terminacao` chamam `_fim` sem `paga` (`recompensas.py:1007,995`).
+Os termos que usam `_fim` valem 0 fora das suas tarefas. `_fim` aplica `torch.where(mascara, valor, 0)` (`recompensas.py:382-386`), com a máscara de `curriculo.mascara(env, tarefas)`: True onde `v3_tarefa` está em `tarefas` (`curriculo.py:96-103`). Com `paga=True`, `_fim` também zera o valor nos envs com `v3_perdeu` True (`recompensas.py:384-385`). Os termos `perda_caixa` e `terminacao` chamam `_fim` sem `paga` (`recompensas.py:1009,997`).
 
 ⚠ Divergência: o docstring de `n_terminacao` diz peso −200 no knob; o código lê `Recompensa.terminacao` = −300,0 (`recompensas.py:230`, `knobs.py:372`).
 
 Os grupos de tarefas são `TODAS` = (ANDAR, PEGAR, CARREGAR, BOTAR), `ANDAR_CARREGAR`, `PEGAR_BOTAR` e `PEGAR_CARREGAR_BOTAR` (`env_cfg.py:33-36`).
 
-Exemplos de escala. Qualquer terminação que não é `time_out` (`queda`, `caixa_perdida`, `chegada` ou `batente`) paga `1 × (−300) × 0,02` = −6,0 no passo em que dispara (`terminacao` = −300,0, `knobs.py:372`; valor 1 quando `terminated` é True e `time_outs` é False; se as duas valem True no mesmo passo, o valor é 0, `recompensas.py:229-231,992-995`). A perda da caixa paga `240 × (−1,0) × 0,02` = −4,8, no passo em que o pulso `v3_perdeu_agora` é lido (`perda_caixa` = 240,0, `knobs.py:373`, `recompensas.py:329-331,988-990`).
+Exemplos de escala. Qualquer terminação que não é `time_out` (`queda`, `caixa_perdida`, `chegada` ou `batente`) paga `1 × (−300) × 0,02` = −6,0 no passo em que dispara (`terminacao` = −300,0, `knobs.py:372`; valor 1 quando `terminated` é True e `time_outs` é False; se as duas valem True no mesmo passo, o valor é 0, `recompensas.py:229-231,994-997`). A perda da caixa paga `240 × (−1,0) × 0,02` = −4,8, no passo em que o pulso `v3_perdeu_agora` é lido (`perda_caixa` = 240,0, `knobs.py:373`, `recompensas.py:332-334,990-992`).
 
 Os 33 termos, na ordem do dicionário (`env_cfg.py:42-54`):
 
@@ -470,7 +470,7 @@ O episódio de um env acaba quando `reset_buf` é True, ou seja, quando algum te
 | `time_out` | truncamento (`time_out=True`) | todas, sem máscara | `episode_length_buf >= max_episode_length` ou `v3_fim` True ou travessia. A travessia vale só no ANDAR em terreno (`v3_fatia` = ANDAR e coluna ≠ 0): a distância no plano xy entre o `pose_ult` do `twist` e a origem da célula passa de `Terreno.dist_travessia` = 3,5 m (`knobs.py:448`), com `episode_length_buf > 2`. O término sai um passo depois da posição que passou, porque o `pose_ult` é o do passo anterior. `max_episode_length` vale 1000 no treino. | `terminacoes.py:53-72`, `env_cfg.py:138` |
 | `queda` | terminação | todas | Por tarefa (abaixo). | `terminacoes.py:35-50,86-112`, `env_cfg.py:140` |
 | `caixa_perdida` | terminação | PEGAR, CARREGAR, BOTAR | `v3_perdeu_agora` True e `Cadeia.caixa_perdida_vira_andar` False. O valor é True (`knobs.py:161`), então o termo vale sempre False no cfg atual. | `terminacoes.py:75-83,115-125`, `env_cfg.py:141-142` |
-| `chegada` | terminação | BOTAR | Primeiro contato do sensor `apoio_caixa` e `−v3_vz_caixa_ant > limite`. O limite vale `1,0 + (0,25 − 1,0) × v3_degrau / 5` m/s (`Terminacao.chegada` = (1,0; 0,25), `knobs.py:387`; `Balanceador.degraus` = 5, `knobs.py:407`). | `terminacoes.py:128-151`, `recompensas.py:465-468`, `balanceador.py:48-51`, `env_cfg.py:144` |
+| `chegada` | terminação | BOTAR | Primeiro contato do sensor `apoio_caixa` e `−v3_vz_caixa_ant > limite`. O limite vale `1,0 + (0,25 − 1,0) × v3_degrau / 5` m/s (`Terminacao.chegada` = (1,0; 0,25), `knobs.py:387`; `Balanceador.degraus` = 5, `knobs.py:407`). | `terminacoes.py:128-151`, `recompensas.py:468-471`, `balanceador.py:48-51`, `env_cfg.py:144` |
 | `batente` | terminação | todas | Alguma das 29 juntas com `\|q − centro\| / meio > Terminacao.batente_frac` (1,0, `knobs.py:389`; `centro` e `meio` são a média e a meia diferença de `joint_pos_limits`, `terminacoes.py:177-180`), ou `\|hip_yaw\|` de qualquer perna maior que `Terminacao.hip_yaw_max` (1,0 rad, `knobs.py:388`), e `v3_degrau >= Refino.degrau_batente` (1, `knobs.py:554`; `v3_degrau` é o degrau da tarefa publicada, `comando.py:516-522`). Os comparadores dos limites são estritos (`>`); o do degrau é `>=`. | `terminacoes.py:154-183`, `potencial.py:70-75`, `env_cfg.py:146` |
 
 A condição de `queda`, por tarefa (`terminacoes.py:35-50`). A inclinação é `incl = acos(clamp(−projected_gravity_b[z], −1, 1))` (`terminacoes.py:97`).
