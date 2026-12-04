@@ -95,6 +95,12 @@ class PPOPorTarefa(PPO):
     # Média de `storage.values` por grupo, do rollout anterior (1 + 6·n posições; o `compute_returns` preenche).
     v_grupo = None
 
+    # Iterações de aquecimento do crítico que faltam (T30). O `RunnerV3.load` põe `AQUECE_ITS`; `compute_returns` gasta uma por iteração.
+    aquece_its = 0
+
+    # `desired_kl` guardado enquanto o aquecimento o põe em None (a agenda da taxa não roda com o ator parado).
+    kl_guardado = None
+
     def _grupo(self, obs_critico: torch.Tensor) -> torch.Tensor:
         """Grupo da vantagem e da M1, de uma observação do crítico (..., D): (...,) long.
 
@@ -129,6 +135,9 @@ class PPOPorTarefa(PPO):
             time_outs = extras.get("time_outs", torch.zeros_like(dones)).bool()
             ruim = ((dones > 0) & ~time_outs) | extras["v3_perdeu_agora"]
             rewards = rewards + self.gamma * self.v_grupo[g].clamp(max=0.0) * ruim.float()
+        # Aquecimento do crítico (T30): o normalizador do ator não atualiza. O `train_mode` do runner o religa a cada
+        # `learn`, então a flag é fixada aqui, a cada passo, antes do `super()` que atualiza os normalizadores.
+        self.actor.obs_normalizer.train(self.aquece_its == 0)
         saida = super().process_env_step(obs, rewards, dones, extras)
         for rede in ("actor", "critic"):
             fixa_normalizador(getattr(self, rede).obs_normalizer, self.fatias_fixas.get(rede, ()))
@@ -141,6 +150,19 @@ class PPOPorTarefa(PPO):
         rsl_rl está certo; reimplementá-lo aqui seria uma segunda fonte de verdade que derivaria
         no primeiro upgrade.
         """
+        # Aquecimento do crítico (T30). Este método roda uma vez por iteração, depois da coleta e antes do `update`: aqui
+        # se decide se o `update` desta iteração congela o ator. O ator sem gradiente deixa o KL em ~0, e a agenda da taxa
+        # (ppo.py:248) sobe a taxa com KL > 0; por isso o `desired_kl` fica em None enquanto o aquecimento dura.
+        aquece = self.aquece_its > 0
+        if aquece:
+            self.aquece_its -= 1
+        for p in self.actor.parameters():
+            p.requires_grad_(not aquece)
+        if aquece and self.kl_guardado is None:
+            self.kl_guardado, self.desired_kl = self.desired_kl, None
+        elif not aquece and self.kl_guardado is not None:
+            self.desired_kl, self.kl_guardado = self.kl_guardado, None
+
         super().compute_returns(obs)
         st = self.storage
 

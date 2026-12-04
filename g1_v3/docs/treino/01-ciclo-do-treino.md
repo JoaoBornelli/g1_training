@@ -88,6 +88,15 @@ O `--agent.load-run` é uma expressão regular. O `get_checkpoint_path` filtra a
 
 O laço do `learn` percorre as iterações de `start_it` = `current_learning_iteration` até `start_it + max_iterations − 1` (`rsl_rl/runners/on_policy_runner.py:77-79`). O `current_learning_iteration` nasce 0 (`rsl_rl/runners/on_policy_runner.py:54`). Na retomada, o `load` o troca pelo campo `iter` do checkpoint (`mjlab/rl/runner.py:134-136`). O campo `iter` guarda o valor do `current_learning_iteration` no instante do `save` (`mjlab/rl/runner.py:77`). O `learn` atribui `current_learning_iteration = it` depois de terminar a iteração `it` (`rsl_rl/runners/on_policy_runner.py:112`). Por isso, o primeiro laço da retomada tem `it` igual ao `iter` do checkpoint: a iteração com esse índice roda uma segunda vez.
 
+Quando a forma do crítico do checkpoint difere da atual, o `RunnerV3.load` carrega só o ator e a iteração (`runner.py:109-114`) e liga o aquecimento do crítico, de `AQUECE_ITS` = 150 iterações (`runner.py:38`). Durante essas iterações:
+
+- O `compute_returns` gasta uma iteração do contador `aquece_its` (`algoritmo.py:156-158`). O `update` dessa iteração não dá passo no ator: os parâmetros do ator, o std da ação incluído, ficam com `requires_grad` falso (`algoritmo.py:159-160`).
+- O `desired_kl` vai para None e volta ao valor do cfg quando o aquecimento acaba (`algoritmo.py:161-164`). Assim a agenda da taxa (seção 11.2) não roda, e a taxa de aprendizado não muda.
+- O `process_env_step` põe o normalizador de observação do ator em modo de não-treino a cada passo (`algoritmo.py:140`). O `train_mode` do `learn` o religa, por isso a flag é fixada no passo. O normalizador do crítico segue atualizando.
+- O `_embrulha_log` imprime o fim do aquecimento na última iteração em que o ator ficou parado (`runner.py:84-88`).
+
+O aquecimento não vai para o checkpoint. Uma retomada no meio dele carrega o crítico inteiro, com a forma igual, e não aquece de novo.
+
 ## 3. Os tempos
 
 | Grandeza | Valor | Origem |

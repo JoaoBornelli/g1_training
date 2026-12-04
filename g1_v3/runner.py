@@ -33,10 +33,16 @@ _FIXOS = {"tarefa": 1.0, "mapa": 1.0, "alvo_macro": 1.0, "niveis": 1.0, "degrau"
           "tarefa_critico": 1.0, "privilegiados": 1.0, "caixa": 0.1, "caixa_verdade": 0.1, "alvo_verdade": 0.1,
           "referencia": 0.1, "forca_caixa": 0.3}
 
+# Iterações só do crítico quando a retomada recria o crítico: na t28 o crítico aleatório estragou o ator em ~200 its.
+AQUECE_ITS = 150
+
 
 class RunnerV3(MjlabOnPolicyRunner):
     """O runner do mjlab, mais o estado do `Curriculo` no checkpoint (chave `v3_curriculo`), o std por junta e as
     fatias da observação que ficam fora do normalizador (`_fixa_obs`)."""
+
+    # Liga o aviso do fim do aquecimento (`_embrulha_log`). O `load` o põe quando o crítico é recriado.
+    _aquecia = False
 
     def __init__(self, *a, **kw):
         super().__init__(*a, **kw)
@@ -70,11 +76,15 @@ class RunnerV3(MjlabOnPolicyRunner):
 
         ⚠ O rsl_rl grava só `Policy/mean_std` (logger.py:211): a média das 29 juntas esconde qual junta explora.
         Os nomes são os da ação (`target_names`, a ordem do vetor de ação). O rsl_rl chama `log` só por nome.
+        Também imprime o fim do aquecimento do crítico (T30), na última iteração em que o ator ficou parado.
         """
         original = self.logger.log
 
         def log(**kw):
             original(**kw)
+            if self._aquecia and self.alg.aquece_its == 0:
+                self._aquecia = False
+                print(f"[g1_v3] fim do aquecimento do crítico na it {kw['it']}: o ator aprende a partir da próxima.")
             if self.logger.writer is None:
                 return
             std = kw["action_std"]
@@ -97,8 +107,10 @@ class RunnerV3(MjlabOnPolicyRunner):
         atual = self.alg._raw_critic.state_dict()
         if load_cfg is None and any(k not in atual or atual[k].shape != v.shape for k, v in critico.items()):
             load_cfg = {"actor": True, "critic": False, "optimizer": False, "iteration": True}
+            self.alg.aquece_its = AQUECE_ITS
+            self._aquecia = True
             print("[g1_v3] a forma do crítico do checkpoint difere da atual: carrega só o ator e a iteração; "
-                  "o crítico e o otimizador nascem novos.")
+                  f"o crítico e o otimizador nascem novos, e o ator fica congelado por {AQUECE_ITS} its.")
         carregado = super().load(path, load_cfg, strict, map_location)
         estado = (carregado or {}).get("v3_curriculo")
         if not estado:
