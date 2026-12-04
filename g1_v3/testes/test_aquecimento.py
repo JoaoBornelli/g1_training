@@ -97,32 +97,94 @@ class TestAquecimentoNoCiclo(unittest.TestCase):
 
 
 class TestLoadLigaOAquecimento(unittest.TestCase):
-    def _runner(self, critico_atual):
+    def _runner(self, alg, critico_atual=None):
         obj = object.__new__(RunnerV3)
-        obj.alg = types.SimpleNamespace(_raw_critic=types.SimpleNamespace(state_dict=lambda: critico_atual),
-                                        aquece_its=0)
+        obj.alg = alg
+        obj.alg._raw_critic = types.SimpleNamespace(state_dict=lambda: critico_atual)
         obj.env = types.SimpleNamespace(unwrapped=types.SimpleNamespace(v3_cur=unittest.mock.Mock()))
         return obj
 
-    def _carrega(self, obj, critico_do_checkpoint):
+    def _carrega(self, obj, critico_do_checkpoint, otimizador=None):
         with tempfile.TemporaryDirectory() as pasta:
             caminho = os.path.join(pasta, "model.pt")
-            torch.save({"critic_state_dict": critico_do_checkpoint}, caminho)
+            torch.save({"critic_state_dict": critico_do_checkpoint, "optimizer_state_dict": otimizador}, caminho)
             with unittest.mock.patch.object(MjlabOnPolicyRunner, "load", return_value={"v3_curriculo": {"it": 5}}), \
                     contextlib.redirect_stdout(io.StringIO()) as saida:
                 obj.load(caminho)
         return saida.getvalue()
 
+    def _alg_com_adam_salvo(self):
+        """Um alg com o Adam do checkpoint (taxa 5e-5, estado no ator e no crítico) e um alg novo (taxa 1e-3, sem estado)."""
+        origem = alg_real()
+        ciclo(origem, 1)
+        for g in origem.optimizer.param_groups:  # a agenda adaptativa mexeu na taxa no `update`: fixa a do checkpoint
+            g["lr"] = 5e-5
+        return origem.optimizer.state_dict(), alg_real()
+
     def test_critico_de_outra_forma_liga_o_aquecimento(self):
-        obj = self._runner({"w": torch.zeros(3, 2)})
-        mensagem = self._carrega(obj, {"w": torch.zeros(4, 2)})
+        salvo, alg = self._alg_com_adam_salvo()
+        obj = self._runner(alg, {"w": torch.zeros(3, 2)})
+        mensagem = self._carrega(obj, {"w": torch.zeros(4, 2)}, salvo)
         self.assertEqual(obj.alg.aquece_its, AQUECE_ITS)
         self.assertIn(f"congelado por {AQUECE_ITS} its", mensagem)
 
+    def test_critico_de_outra_forma_traz_o_adam_do_ator_e_a_taxa(self):
+        salvo, alg = self._alg_com_adam_salvo()
+        obj = self._runner(alg, {"w": torch.zeros(3, 2)})
+        self._carrega(obj, {"w": torch.zeros(4, 2)}, salvo)
+        ator = list(alg.actor.parameters())
+        critico = list(alg.critic.parameters())
+        self.assertEqual(len(ator) + len(critico), len(salvo["state"]))
+        for i, p in enumerate(ator):  # índice do estado salvo = posição no `chain(ator, crítico)`
+            for k, v in salvo["state"][i].items():
+                self.assertTrue(torch.equal(alg.optimizer.state[p][k], v), (i, k))
+        for p in critico:
+            self.assertNotIn(p, alg.optimizer.state)
+        self.assertEqual(alg.lr_retomada, 5e-5)
+        self.assertEqual(alg.learning_rate, 1e-3)  # durante o aquecimento a taxa é a do cfg
+
+    def test_forma_do_adam_diferente_falha(self):
+        salvo, alg = self._alg_com_adam_salvo()
+        salvo["state"][0]["exp_avg"] = torch.zeros(1)
+        obj = self._runner(alg, {"w": torch.zeros(3, 2)})
+        with self.assertRaisesRegex(ValueError, "exp_avg"):
+            self._carrega(obj, {"w": torch.zeros(4, 2)}, salvo)
+
     def test_critico_da_mesma_forma_nao_aquece(self):
-        obj = self._runner({"w": torch.zeros(3, 2)})
+        alg = alg_real()
+        obj = self._runner(alg, {"w": torch.zeros(3, 2)})
         self._carrega(obj, {"w": torch.ones(3, 2)})
         self.assertEqual(obj.alg.aquece_its, 0)
+        self.assertIsNone(alg.lr_retomada)
+        self.assertEqual(len(alg.optimizer.state), 0)  # com a mesma forma o `load` do rsl_rl (mockado aqui) cuida do otimizador
+
+
+class TestTaxaDaRetomada(unittest.TestCase):
+    def test_fim_do_aquecimento_poe_a_taxa_do_checkpoint(self):
+        alg = alg_real()
+        alg.lr_retomada = 5e-5
+        alg.aquece_its = 1
+        ciclo(alg, 1)
+        self.assertEqual(alg.learning_rate, 1e-3)
+        self.assertEqual(alg.optimizer.param_groups[0]["lr"], 1e-3)
+        for i in range(PASSOS):  # a 2ª iteração, sem o `update`: o fim do aquecimento acontece no `compute_returns`
+            alg.act(obs_do_passo(2000 + i))
+            alg.process_env_step(obs_do_passo(2001 + i), torch.randn(N_ENVS), torch.zeros(N_ENVS), {})
+        alg.compute_returns(obs_do_passo(2000 + PASSOS))
+        self.assertEqual(alg.learning_rate, 5e-5)
+        for g in alg.optimizer.param_groups:
+            self.assertEqual(g["lr"], 5e-5)
+
+    def test_sem_lr_retomada_a_taxa_nao_muda_no_fim_do_aquecimento(self):
+        alg = alg_real()
+        alg.aquece_its = 1
+        ciclo(alg, 1)
+        for i in range(PASSOS):
+            alg.act(obs_do_passo(2000 + i))
+            alg.process_env_step(obs_do_passo(2001 + i), torch.randn(N_ENVS), torch.zeros(N_ENVS), {})
+        alg.compute_returns(obs_do_passo(2000 + PASSOS))
+        self.assertFalse(alg.congelado)
+        self.assertEqual(alg.learning_rate, 1e-3)
 
 
 if __name__ == "__main__":

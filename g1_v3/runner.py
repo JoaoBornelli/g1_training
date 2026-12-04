@@ -98,15 +98,30 @@ class RunnerV3(MjlabOnPolicyRunner):
     def load(self, path: str, load_cfg: dict | None = None, strict: bool = True, map_location: str | None = None) -> dict:
         # 23/11, T14: o `alvo_macro` do crítico mudou de forma (13 → 11 canais) e o `load_state_dict` estrito falha. Com a forma
         # do crítico do checkpoint diferente da atual, carrega só o ator e a iteração (o `load_cfg` do rsl_rl 5.4.0,
-        # `ppo.py:372`): o crítico e o otimizador nascem novos. O ator não muda de forma.
-        critico = torch.load(path, map_location="cpu", weights_only=False).get("critic_state_dict", {})
+        # `ppo.py:372`): o crítico nasce novo, e o estado do Adam do ator vem do checkpoint (T32). O ator não muda de forma.
+        salvo = torch.load(path, map_location="cpu", weights_only=False)
+        critico = salvo.get("critic_state_dict", {})
         atual = self.alg._raw_critic.state_dict()
-        if load_cfg is None and any(k not in atual or atual[k].shape != v.shape for k, v in critico.items()):
+        recria = load_cfg is None and any(k not in atual or atual[k].shape != v.shape for k, v in critico.items())
+        if recria:
             load_cfg = {"actor": True, "critic": False, "optimizer": False, "iteration": True}
             self.alg.aquece_its = AQUECE_ITS
-            print("[g1_v3] a forma do crítico do checkpoint difere da atual: carrega só o ator e a iteração; "
-                  f"o crítico e o otimizador nascem novos, e o ator fica congelado por {AQUECE_ITS} its.")
+            print("[g1_v3] a forma do crítico do checkpoint difere da atual: carrega o ator e a iteração; "
+                  "o otimizador do ator e a taxa vêm do checkpoint (a taxa vale depois do aquecimento); "
+                  f"o crítico nasce novo, e o ator fica congelado por {AQUECE_ITS} its.")
         carregado = super().load(path, load_cfg, strict, map_location)
+        if recria:
+            # T32: o otimizador do rsl_rl é `optimizer(chain(actor, critic))` (ppo.py:92-94): os primeiros índices do estado
+            # salvo são do ator. O estado vai para os `Parameter` do otimizador atual; o crítico fica sem estado.
+            guardado = salvo["optimizer_state_dict"]
+            for i, p in enumerate(self.alg._raw_actor.parameters()):
+                est = {k: v.clone() for k, v in guardado["state"].get(i, {}).items()}
+                for k in ("exp_avg", "exp_avg_sq"):
+                    if k in est and est[k].shape != p.shape:
+                        raise ValueError(f"estado do Adam do parâmetro {i} do ator: {k} tem forma {tuple(est[k].shape)}, "
+                                         f"o parâmetro tem {tuple(p.shape)}")
+                self.alg.optimizer.state[p] = {k: v if k == "step" else v.to(p.device) for k, v in est.items()}
+            self.alg.lr_retomada = guardado["param_groups"][0]["lr"]
         estado = (carregado or {}).get("v3_curriculo")
         if not estado:
             # ⚠ Não falha: um checkpoint anterior à v3 não tem a chave, e o currículo novo

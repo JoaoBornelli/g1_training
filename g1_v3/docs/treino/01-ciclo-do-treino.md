@@ -88,12 +88,15 @@ O `--agent.load-run` é uma expressão regular. O `get_checkpoint_path` filtra a
 
 O laço do `learn` percorre as iterações de `start_it` = `current_learning_iteration` até `start_it + max_iterations − 1` (`rsl_rl/runners/on_policy_runner.py:77-79`). O `current_learning_iteration` nasce 0 (`rsl_rl/runners/on_policy_runner.py:54`). Na retomada, o `load` o troca pelo campo `iter` do checkpoint (`mjlab/rl/runner.py:134-136`). O campo `iter` guarda o valor do `current_learning_iteration` no instante do `save` (`mjlab/rl/runner.py:77`). O `learn` atribui `current_learning_iteration = it` depois de terminar a iteração `it` (`rsl_rl/runners/on_policy_runner.py:112`). Por isso, o primeiro laço da retomada tem `it` igual ao `iter` do checkpoint: a iteração com esse índice roda uma segunda vez.
 
-Quando a forma do crítico do checkpoint difere da atual, o `RunnerV3.load` carrega só o ator e a iteração (`runner.py:108-113`) e liga o aquecimento do crítico, de `AQUECE_ITS` = 150 iterações (`runner.py:37`). Durante essas iterações:
+Quando a forma do crítico do checkpoint difere da atual, o `RunnerV3.load` carrega o ator, a iteração e o estado do Adam do ator, e o crítico nasce novo (`runner.py:102-124`). Ele liga o aquecimento do crítico, de `AQUECE_ITS` = 150 iterações (`runner.py:37,108`). Durante essas iterações:
 
-- O `compute_returns` gasta uma iteração do contador `aquece_its` (`algoritmo.py:157-158`). O `update` dessa iteração não dá passo no ator: os parâmetros do ator, o std da ação incluído, ficam com `requires_grad` falso (`algoritmo.py:159-163`).
-- O `desired_kl` vai para None e volta ao valor do cfg quando o aquecimento acaba (`algoritmo.py:161` e `algoritmo.py:166`). Assim a agenda da taxa (seção 11.2) não roda, e a taxa de aprendizado não muda.
-- O `process_env_step` põe o normalizador de observação do ator em modo de não-treino a cada passo (`algoritmo.py:141`). O `train_mode` do `learn` o religa, por isso a flag é fixada no passo. O normalizador do crítico segue atualizando.
-- O `_embrulha_log` imprime o fim do aquecimento na última iteração em que o ator ficou parado (`runner.py:85-87`).
+- O `compute_returns` gasta uma iteração do contador `aquece_its` (`algoritmo.py:160-161`). O `update` dessa iteração não dá passo no ator: os parâmetros do ator, o std da ação incluído, ficam com `requires_grad` falso (`algoritmo.py:162-166`).
+- O `desired_kl` vai para None e volta ao valor do cfg quando o aquecimento acaba (`algoritmo.py:164` e `algoritmo.py:169`). Assim a agenda da taxa (seção 11.2) não roda, e a taxa de aprendizado não muda: fica a do cfg, 1e-3, que o crítico novo precisa.
+- No fim do aquecimento, o `compute_returns` põe `learning_rate` e a taxa de cada `param_group` em `lr_retomada`, a taxa que o checkpoint tinha (`algoritmo.py:173-176`). A agenda adaptativa segue dali. O `lr_retomada` nasce None e só o `load` com crítico recriado o preenche (`algoritmo.py:106`, `runner.py:124`).
+- O `process_env_step` põe o normalizador de observação do ator em modo de não-treino a cada passo (`algoritmo.py:144`). O `train_mode` do `learn` o religa, por isso a flag é fixada no passo. O normalizador do crítico segue atualizando.
+- O `_embrulha_log` imprime o fim do aquecimento na última iteração em que o ator ficou parado (`runner.py:82-83`).
+
+O estado do Adam do ator, com `exp_avg`, `exp_avg_sq` e `step` de cada parâmetro, vem do `optimizer_state_dict` do checkpoint. O otimizador do rsl_rl é `optimizer(chain(ator, crítico))`, então os primeiros índices do estado salvo são do ator (`ppo.py:92-94`, `runner.py:113-124`). O estado dos parâmetros do crítico não existe: o Adam dele começa zerado. Se a forma de um tensor do estado difere da do parâmetro, o `load` levanta `ValueError`.
 
 O aquecimento não vai para o checkpoint. Uma retomada no meio dele carrega o crítico inteiro, com a forma igual, e não aquece de novo.
 
@@ -551,29 +554,29 @@ Depois dos 24 passos, ainda sob `inference_mode`, chama `alg.compute_returns(obs
 
 ### 10.2 `process_env_step` (versão da v3)
 
-O `PPOPorTarefa.process_env_step` (`algoritmo.py:121-145`) faz, em ordem:
+O `PPOPorTarefa.process_env_step` (`algoritmo.py:124-148`) faz, em ordem:
 
-1. Se `fatia_alvo` já foi definida pelo runner e `v_grupo` já existe (isto é, a partir da segunda iteração, porque `v_grupo` só nasce em `compute_returns`), calcula o grupo `g` de cada env a partir das observações do crítico guardadas no `act` (`algoritmo.py:134-135`).
-2. Calcula `ruim = (dones > 0 e não time_out) ou extras["v3_perdeu_agora"]`, com `time_outs = extras.get("time_outs", zeros)` (`algoritmo.py:136-137`).
-3. Soma à recompensa `gamma × min(v_grupo[g], 0) × ruim`, com `gamma` = 0,99 (`algoritmo.py:138`). `v_grupo[g]` é a média do valor do grupo no rollout anterior (seção 10.3). Com `v_grupo[g] >= 0`, a soma é 0.
-4. Chama `PPO.process_env_step` (`algoritmo.py:142`). Esse método (`ppo.py:128-161`):
+1. Se `fatia_alvo` já foi definida pelo runner e `v_grupo` já existe (isto é, a partir da segunda iteração, porque `v_grupo` só nasce em `compute_returns`), calcula o grupo `g` de cada env a partir das observações do crítico guardadas no `act` (`algoritmo.py:137-138`).
+2. Calcula `ruim = (dones > 0 e não time_out) ou extras["v3_perdeu_agora"]`, com `time_outs = extras.get("time_outs", zeros)` (`algoritmo.py:139-140`).
+3. Soma à recompensa `gamma × min(v_grupo[g], 0) × ruim`, com `gamma` = 0,99 (`algoritmo.py:141`). `v_grupo[g]` é a média do valor do grupo no rollout anterior (seção 10.3). Com `v_grupo[g] >= 0`, a soma é 0.
+4. Chama `PPO.process_env_step` (`algoritmo.py:145`). Esse método (`ppo.py:128-161`):
    - atualiza os normalizadores do ator e do crítico com `obs` (as observações pós-passo) (`ppo.py:133-134`);
    - guarda `rewards` e `dones` na transição (`ppo.py:140-141`);
    - soma `gamma × valor × time_outs` à recompensa guardada, quando `extras` tem `time_outs` (`ppo.py:150-155`);
    - grava a transição no armazenamento, limpa a transição e chama `reset(dones)` no ator e no crítico, que não fazem nada nas redes sem memória (`ppo.py:158-161`, `mlp_model.py:121-123`).
-5. Chama `fixa_normalizador` no normalizador do ator e no do crítico, com as fatias fixas de cada rede (`algoritmo.py:143-144`).
+5. Chama `fixa_normalizador` no normalizador do ator e no do crítico, com as fatias fixas de cada rede (`algoritmo.py:146-147`).
 
 O pulso `extras["v3_perdeu_agora"]` que o PPO lê é o escrito pelo comando do passo corrente (seção 5, item 10). A recompensa `perda_caixa` e a terminação `caixa_perdida` leem o pulso do passo anterior (seção 5.4).
 
 ### 10.3 `compute_returns` (versão da v3)
 
-O `PPOPorTarefa.compute_returns` (`algoritmo.py:147-195`) executa:
+O `PPOPorTarefa.compute_returns` (`algoritmo.py:150-203`) executa:
 
-1. Chama `PPO.compute_returns` (`algoritmo.py:170`). Esse método (`ppo.py:163-188`) calcula `last_values = critic(obs)` e, de trás para frente nos 24 passos, `delta = r + (1 − done) × gamma × V(próximo) − V`, `vantagem = delta + (1 − done) × gamma × lambda × vantagem` e `retorno = vantagem + V`, com `gamma` = 0,99 e `lambda` = 0,95 (`ppo.py:173-183`). Um `done` (terminação ou `time_out`) corta a soma. O `time_out` entra no valor pela recompensa de bootstrap (seção 10.2). Depois normaliza a vantagem pela média e pelo desvio do lote inteiro (`ppo.py:185-188`).
-2. Confere que as 6 últimas colunas da observação do crítico somam 1 em cada amostra, com tolerância de 1e-3 (`algoritmo.py:175-179`).
-3. Recalcula a vantagem crua `retornos − valores` (`algoritmo.py:183`) e o grupo de cada amostra (`algoritmo.py:184`).
-4. Substitui `st.advantages` pela vantagem normalizada por grupo (`algoritmo.py:185`).
-5. Se `fatia_alvo` existe, atualiza `v_grupo`: soma e conta os valores do rollout por grupo, e `v_grupo` vira `soma / contagem` nos grupos com amostra e mantém o valor anterior nos demais (`algoritmo.py:186-195`). O vetor `v_grupo` tem `1 + 6 × n` posições, com `n` = largura da fatia `alvo_macro` do crítico = 10 (`algoritmo.py:188-189`, `observacoes.py:46`).
+1. Chama `PPO.compute_returns` (`algoritmo.py:178`). Esse método (`ppo.py:163-188`) calcula `last_values = critic(obs)` e, de trás para frente nos 24 passos, `delta = r + (1 − done) × gamma × V(próximo) − V`, `vantagem = delta + (1 − done) × gamma × lambda × vantagem` e `retorno = vantagem + V`, com `gamma` = 0,99 e `lambda` = 0,95 (`ppo.py:173-183`). Um `done` (terminação ou `time_out`) corta a soma. O `time_out` entra no valor pela recompensa de bootstrap (seção 10.2). Depois normaliza a vantagem pela média e pelo desvio do lote inteiro (`ppo.py:185-188`).
+2. Confere que as 6 últimas colunas da observação do crítico somam 1 em cada amostra, com tolerância de 1e-3 (`algoritmo.py:183-187`).
+3. Recalcula a vantagem crua `retornos − valores` (`algoritmo.py:191`) e o grupo de cada amostra (`algoritmo.py:192`).
+4. Substitui `st.advantages` pela vantagem normalizada por grupo (`algoritmo.py:193`).
+5. Se `fatia_alvo` existe, atualiza `v_grupo`: soma e conta os valores do rollout por grupo, e `v_grupo` vira `soma / contagem` nos grupos com amostra e mantém o valor anterior nos demais (`algoritmo.py:194-203`). O vetor `v_grupo` tem `1 + 6 × n` posições, com `n` = largura da fatia `alvo_macro` do crítico = 10 (`algoritmo.py:196-197`, `observacoes.py:46`).
 
 ### 10.4 `update`
 
@@ -605,7 +608,7 @@ O ator e o crítico são duas redes separadas, `MLPModel`, criadas por `PPO.cons
 
 O ator tem distribuição Gaussiana, com `init_std` = 1,0 e `std_type` = `"scalar"` (`rl_cfg.py:17-21`). O desvio é um vetor de 29 parâmetros aprendidos, `std_param`, independente da observação (`rsl_rl/modules/distribution.py:164-166`, `learn_std` True por padrão na linha 150). O desvio é cortado em [1e-6; 1e6] ao usar (`distribution.py:148,187`). A ação é amostrada de `Normal(média da rede, std)` (`distribution.py:191-195`). O crítico não tem distribuição (`rl_cfg.py:23-27`). Cada rede é uma sequência de camadas `nn.Linear` e ativação `elu`, com a última camada linear (`rsl_rl/modules/mlp.py:54-64`). Nenhum código lido troca a inicialização dos pesos: `GaussianDistribution` herda um `init_mlp_weights` que não faz nada (`distribution.py:120-129,132`, `mlp_model.py:79-80`), e nenhum código lido chama `MLP.init_weights` (`rsl_rl/modules/mlp.py:80`). Os pesos ficam com a inicialização padrão de `nn.Linear` do torch.
 
-O otimizador é o Adam, sobre os parâmetros do ator e do crítico juntos, com taxa inicial `learning_rate` = 1e-3 (`config.py:76`, `ppo.py:92-94`, `rl_cfg.py:35`).
+O otimizador é o Adam, sobre os parâmetros do ator e do crítico juntos, com taxa inicial `learning_rate` = 1e-3 (`config.py:76`, `ppo.py:92-94`, `rl_cfg.py:35`). Na retomada com o crítico recriado, a taxa do cfg vale até o fim do aquecimento; depois vale a taxa do checkpoint (seção 2.4, `algoritmo.py:173-176`).
 
 ### 11.2 Os hiperparâmetros
 
@@ -639,7 +642,7 @@ Cada rede tem um `EmpiricalNormalization` sobre o vetor concatenado do seu grupo
 
 - A atualização roda a cada passo do env, em `process_env_step`, com as observações pós-passo de todos os envs (`ppo.py:133-134`, `mlp_model.py:171-178`). A conta é uma média móvel por lote: `taxa = n_lote / contagem_total`, com `until` = `None` (nunca para) (`normalization.py:51-66`). A atualização só roda com a rede em modo de treino (`normalization.py:53`).
 - O `forward` calcula `(x − média) / (std + eps)`, com `eps` = 0,01 (`normalization.py:18,46-48`).
-- Em cada passo do env, depois da atualização, o `fixa_normalizador` põe um piso de `PISO_DESVIO` = 0,05 em `_std` e fixa as fatias de `_FIXOS` em média 0 e no desvio do contrato (seções 12 e 13) (`algoritmo.py:66,69-83,133-134`).
+- Em cada passo do env, depois da atualização, o `fixa_normalizador` põe um piso de `PISO_DESVIO` = 0,05 em `_std` e fixa as fatias de `_FIXOS` em média 0 e no desvio do contrato (seções 12 e 13) (`algoritmo.py:66,69-83,136-137`).
 
 ## 12. O que `algoritmo.py` muda no PPO do `rsl_rl`
 
@@ -647,16 +650,16 @@ O módulo define `PPOPorTarefa(PPO)` e o caminho `"g1_v3.algoritmo:PPOPorTarefa"
 
 | Mudança | Onde | O que faz |
 |---|---|---|
-| Vantagem normalizada por grupo | `compute_returns`, `normaliza_por_grupo` (`algoritmo.py:34-60,137-159`) | O PPO base normaliza a vantagem pela média e pelo desvio do lote todo (`ppo.py:185-188`). A v3 normaliza dentro de cada grupo. Um grupo com 2 ou mais amostras sai com `(a − média) / (desvio + 1e-8)`, com o desvio do torch (não viesado). Um grupo com menos de 2 amostras: o grupo 0 (ANDAR) fica com a vantagem crua. Os outros usam a média e o desvio de todas as amostras de grupo diferente de 0, se houver 2 ou mais dessas, senão ficam crus. |
-| Definição do grupo | `_grupo` (`algoritmo.py:105-119`) | A tarefa é o `argmax` das 6 últimas colunas da observação do crítico (`algoritmo.py:113`). Sem `fatia_alvo`, o grupo é a tarefa. Com `fatia_alvo` (o runner a define), o grupo é 0 quando a tarefa é ANDAR (índice 0) e o slot da fatia `alvo_macro` é o último (`n − 1`, "nenhum"), e `1 + tarefa × n + slot` nos demais casos (`algoritmo.py:114-119`). |
-| Penalidade de futuro negativo | `process_env_step` (`algoritmo.py:121-145`) | Seção 10.2. Soma `gamma × min(V̄_grupo, 0)` à recompensa nas terminações que não são `time_out` e no passo do pulso `v3_perdeu_agora`. `V̄_grupo` é `v_grupo`, calculado no `compute_returns` do rollout anterior (`algoritmo.py:186-195`). |
+| Vantagem normalizada por grupo | `compute_returns`, `normaliza_por_grupo` (`algoritmo.py:34-60,140-162`) | O PPO base normaliza a vantagem pela média e pelo desvio do lote todo (`ppo.py:185-188`). A v3 normaliza dentro de cada grupo. Um grupo com 2 ou mais amostras sai com `(a − média) / (desvio + 1e-8)`, com o desvio do torch (não viesado). Um grupo com menos de 2 amostras: o grupo 0 (ANDAR) fica com a vantagem crua. Os outros usam a média e o desvio de todas as amostras de grupo diferente de 0, se houver 2 ou mais dessas, senão ficam crus. |
+| Definição do grupo | `_grupo` (`algoritmo.py:108-122`) | A tarefa é o `argmax` das 6 últimas colunas da observação do crítico (`algoritmo.py:116`). Sem `fatia_alvo`, o grupo é a tarefa. Com `fatia_alvo` (o runner a define), o grupo é 0 quando a tarefa é ANDAR (índice 0) e o slot da fatia `alvo_macro` é o último (`n − 1`, "nenhum"), e `1 + tarefa × n + slot` nos demais casos (`algoritmo.py:117-122`). |
+| Penalidade de futuro negativo | `process_env_step` (`algoritmo.py:124-148`) | Seção 10.2. Soma `gamma × min(V̄_grupo, 0)` à recompensa nas terminações que não são `time_out` e no passo do pulso `v3_perdeu_agora`. `V̄_grupo` é `v_grupo`, calculado no `compute_returns` do rollout anterior (`algoritmo.py:194-203`). |
 | Normalizador com piso e canais fixos | `fixa_normalizador`, `PISO_DESVIO` (`algoritmo.py:66-83`) | Põe piso de 0,05 em `_std` e fixa cada fatia de `fatias_fixas` em média 0 e no desvio dado. Sem normalizador (`Identity`), não faz nada. A fixação roda a cada passo do env, depois da atualização do PPO base. |
 
 O restante do PPO (`act`, `update`, perda, agenda de taxa, salvamento) vem do `rsl_rl` sem mudança.
 
 ## 13. O que `runner.py` muda e o que o checkpoint guarda
 
-A classe `RunnerV3(MjlabOnPolicyRunner)` acrescenta o construtor e quatro métodos (`runner.py:40-124`): `_fixa_obs`, `_embrulha_log`, `save` e `load`.
+A classe `RunnerV3(MjlabOnPolicyRunner)` acrescenta o construtor e quatro métodos (`runner.py:40-134`): `_fixa_obs`, `_embrulha_log`, `save` e `load`.
 
 **Construtor.** Depois do construtor do mjlab, chama `_embrulha_log()` e `_fixa_obs()` (`runner.py:47-50`).
 
@@ -683,13 +686,14 @@ Os outros termos (por exemplo `giro_base`, `gravidade`, `comando`, `fase`, `junt
 
 O `estado()` do currículo devolve `it`, as células (`aberta`, `s`, `n`), os acumuladores `acum`, por tarefa (`nivel`, `nivel_ter`, `seguidas`, `degrau`, `cont`, `sub`), `dr`, `it_abertura`, `rampa` e a `zona` (`z`, `visitas`, `fechos`) e a chave `terreno` (`linha`, `visitas`, `travessias`: as linhas por coluna do ANDAR e as contagens da iteração) (`balanceador.py:395-407`). O `nivel_ter` do ANDAR guardado é o piso da média das linhas. O checkpoint não guarda o estado de episódio (cadeia, alvos, buffers de comando).
 
-**`load` (`runner.py:102-124`).** Roda assim:
+**`load` (`runner.py:98-134`).** Roda assim:
 
-1. Lê o checkpoint em CPU e pega o `critic_state_dict` (`runner.py:106`).
-2. Se `load_cfg` é `None` e alguma chave do crítico do checkpoint não existe no crítico atual ou tem forma diferente, define `load_cfg = {"actor": True, "critic": False, "optimizer": False, "iteration": True}` e imprime um aviso (`runner.py:107-113`). Nesse caso, o crítico e o otimizador nascem novos. A conferência olha só as chaves do checkpoint. Uma chave que existe só no crítico atual não dispara a troca.
-3. Chama o `load` do mjlab (`runner.py:114`). Ele migra formatos antigos de checkpoint, chama `alg.load`, troca `current_learning_iteration` por `iter` se `load_cfg["iteration"]` é verdadeiro e restaura `common_step_counter` de `infos["env_state"]` (`mjlab/rl/runner.py:97-141`, `ppo.py:372-394`).
-4. Se `infos` não tem `v3_curriculo` ou o valor é vazio, imprime um aviso e devolve. O currículo começa do zero (`runner.py:115-121`).
-5. Senão, chama `v3_cur.carrega(estado)` e imprime `currículo restaurado: it=<it>` (`runner.py:122-123`). O `carrega` restaura células, acumuladores, níveis, degraus, travas de DR, `it_abertura`, `rampa`, zonas e, na chave `terreno`, as linhas por coluna, as visitas e as travessias. Num checkpoint sem a chave, as colunas 1 a 8 voltam à `linha_min` sem visitas. Cada linha lida vale `max(linha lida, linha_min)`: um checkpoint com linhas abaixo de 1 sobe a 1. O `nivel_ter` do ANDAR no checkpoint não volta: o nível de terreno dele é a linha por coluna. Limita o nível de cada uma das quatro tarefas ao máximo atual dela (`balanceador.py:409-447`). Não restaura `taxa`: o valor volta a −1 só quando o estado da zona tem tamanho diferente do atual (`balanceador.py:439-447`).
+1. Lê o checkpoint em CPU e pega o `critic_state_dict` e o resto do checkpoint (`runner.py:102-103`).
+2. Se `load_cfg` é `None` e alguma chave do crítico do checkpoint não existe no crítico atual ou tem forma diferente, define `load_cfg = {"actor": True, "critic": False, "optimizer": False, "iteration": True}` e imprime um aviso (`runner.py:105-111`). Nesse caso, o crítico nasce novo; o estado do Adam do ator e a taxa vêm do checkpoint (passo 4). A conferência olha só as chaves do checkpoint. Uma chave que existe só no crítico atual não dispara a troca.
+3. Chama o `load` do mjlab (`runner.py:112`). Ele migra formatos antigos de checkpoint, chama `alg.load`, troca `current_learning_iteration` por `iter` se `load_cfg["iteration"]` é verdadeiro e restaura `common_step_counter` de `infos["env_state"]` (`mjlab/rl/runner.py:97-141`, `ppo.py:372-394`).
+4. Com o crítico recriado, copia do `optimizer_state_dict` o estado do Adam de cada parâmetro do ator para `alg.optimizer.state[p]`, nos `Parameter` do otimizador atual, e guarda a taxa do primeiro `param_group` em `alg.lr_retomada` (`runner.py:113-124`).
+5. Se `infos` não tem `v3_curriculo` ou o valor é vazio, imprime um aviso e devolve. O currículo começa do zero (`runner.py:126-131`).
+6. Senão, chama `v3_cur.carrega(estado)` e imprime `currículo restaurado: it=<it>` (`runner.py:132-133`). O `carrega` restaura células, acumuladores, níveis, degraus, travas de DR, `it_abertura`, `rampa`, zonas e, na chave `terreno`, as linhas por coluna, as visitas e as travessias. Num checkpoint sem a chave, as colunas 1 a 8 voltam à `linha_min` sem visitas. Cada linha lida vale `max(linha lida, linha_min)`: um checkpoint com linhas abaixo de 1 sobe a 1. O `nivel_ter` do ANDAR no checkpoint não volta: o nível de terreno dele é a linha por coluna. Limita o nível de cada uma das quatro tarefas ao máximo atual dela (`balanceador.py:409-447`). Não restaura `taxa`: o valor volta a −1 só quando o estado da zona tem tamanho diferente do atual (`balanceador.py:439-447`).
 
 ## 14. A pasta de log e os checkpoints
 
@@ -724,7 +728,7 @@ Consequências do `cfg.curriculum` vazio:
 - O fecho da iteração nunca roda (seção 9.1).
 - `v3_iter` fica em −1 (`curriculo.py:58-59`).
 - `eventos.atraso` só roda no startup, com `DR.atraso_inicio[1]` = 0. O teto do atraso nunca sobe, então o sorteio do atraso dá 0 (seção 5.6).
-- O objeto `v3_cur` existe, porque o construtor do `CadeiaCmd` o cria (`comando.py:292`). O estado dele vem do checkpoint, carregado pelo `RunnerV3.load` (`runner.py:115-123`).
+- O objeto `v3_cur` existe, porque o construtor do `CadeiaCmd` o cria (`comando.py:292`). O estado dele vem do checkpoint, carregado pelo `RunnerV3.load` (`runner.py:125-133`).
 - Os sorteios que leem `cur.dr()` e `cur.nivel(...)` (atritos, `vies_imu`, `cena`, `fatia`) usam o estado restaurado.
 
 O `g1_v3/play.py` importa `g1_v3.tarefa` e chama `mjlab.scripts.play.main` (`play.py:7-11`). O restante do play vem do script do mjlab (`mjlab/scripts/play.py:59-209`):

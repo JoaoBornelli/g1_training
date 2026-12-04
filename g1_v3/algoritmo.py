@@ -102,6 +102,9 @@ class PPOPorTarefa(PPO):
     congelado = False
     kl_guardado = None
 
+    # Taxa do checkpoint da retomada com crítico novo (T32). O `RunnerV3.load` a guarda; vale a partir do fim do aquecimento.
+    lr_retomada = None
+
     def _grupo(self, obs_critico: torch.Tensor) -> torch.Tensor:
         """Grupo da vantagem e da M1, de uma observação do crítico (..., D): (...,) long.
 
@@ -166,6 +169,11 @@ class PPOPorTarefa(PPO):
             self.desired_kl = self.kl_guardado
             for p in self.actor.parameters():
                 p.requires_grad_(True)
+            # T32: durante o aquecimento a taxa do cfg serve ao crítico; o ator volta com a taxa que o checkpoint tinha.
+            if self.lr_retomada is not None:
+                self.learning_rate = self.lr_retomada
+                for g in self.optimizer.param_groups:
+                    g["lr"] = self.lr_retomada
 
         super().compute_returns(obs)
         st = self.storage

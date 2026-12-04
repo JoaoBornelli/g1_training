@@ -125,13 +125,15 @@ class LoadComCriticoDeOutraFormaTest(unittest.TestCase):
         # runner sem `__init__`; o crítico atual tem a 1ª camada com 1518 entradas, e o `load` do pai (o do mjlab) é um mock
         obj = object.__new__(RunnerV3)
         atual = {"mlp.0.weight": torch.zeros(4, 1518), "obs_normalizer._mean": torch.zeros(1, 1518)}
-        obj.alg = types.SimpleNamespace(_raw_critic=types.SimpleNamespace(state_dict=lambda: atual))
+        # T32: com o crítico recriado, o `load` copia o Adam do ator (`_raw_actor`, `optimizer.state`) e a taxa; aqui, sem estado salvo
+        obj.alg = types.SimpleNamespace(_raw_critic=types.SimpleNamespace(state_dict=lambda: atual),
+                                        _raw_actor=torch.nn.Linear(2, 2), optimizer=types.SimpleNamespace(state={}))
         estado = {"it": 7}
         cur = mock.Mock()
         obj.env = types.SimpleNamespace(unwrapped=types.SimpleNamespace(v3_cur=cur))
         ckpt = {"critic_state_dict": {"mlp.0.weight": torch.zeros(4, entrada_do_checkpoint),
                                       "obs_normalizer._mean": torch.zeros(1, entrada_do_checkpoint)},
-                "actor_state_dict": {}, "iter": 7, "infos": {"v3_curriculo": estado}}
+                "actor_state_dict": {}, "optimizer_state_dict": {"state": {}, "param_groups": [{"lr": 5e-5}]}, "iter": 7, "infos": {"v3_curriculo": estado}}
         with tempfile.TemporaryDirectory() as pasta:
             caminho = os.path.join(pasta, "model_7.pt")
             torch.save(ckpt, caminho)
