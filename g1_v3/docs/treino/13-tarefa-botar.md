@@ -283,7 +283,7 @@ O avanço de uma etapa exige a condição `ok_agora` verdadeira **sem interrupç
 
 | Etapa | Condição `ok_agora` (além do invariante) | Tempo de permanência | Valores final → largo |
 |---|---|---|---|
-| **B1** (pousar a caixa) | ‖caixa − alvo B1‖ ≤ `raio_b1` **e** força vertical de apoio ≥ `apoio_b1_mg`·peso **e** ‖v da caixa‖ < `v_parada`; as palmas não entram (`comando.py:83`) | `tempo_b1` | `raio_b1` 0,10 → 0,20 m (`knobs.py:191`); `tempo_b1` 0,3 → 0,1 s (`knobs.py:194`). `apoio_b1_mg` 0,8 (`knobs.py:192`) e `v_parada` 0,05 m/s (`knobs.py:195`) **não** afrouxam |
+| **B1** (pousar a caixa) | ‖caixa − alvo B1‖ ≤ `raio_b1` **e** força vertical de apoio ≥ `apoio_b1_mg`·peso **e** ‖v da caixa‖ < `v_parada`; as palmas não entram (`comando.py:83`) | `tempo_b1` | `raio_b1` 0,10 → 0,20 m (`knobs.py:191`); `tempo_b1` 0,3 → 0,1 s (`knobs.py:194`); `v_parada` 0,05 → 0,20 m/s (`knobs.py:216`). `apoio_b1_mg` 0,8 (`knobs.py:192`) **não** afrouxa |
 | **B3** (voltar à pose de pé) | \|pelve − pelve de pé\| ≤ `tol_pelve_b3` **e** \|inclinação do tronco\| ≤ `tol_tronco_b3_graus` **e** maior distância palma–pose de pé ≤ `tol_palmas_b3` (`comando.py:85`) | `tempo_b3` | `tol_pelve_b3` 0,03 → 0,06 m (`knobs.py:197`); `tol_tronco_b3_graus` 5,0 → 10,0° (`knobs.py:198`); `tol_palmas_b3` 0,05 → 0,10 m (`knobs.py:199`); `tempo_b3` 0,5 → 0,2 s (`knobs.py:200`) |
 
 Medidas usadas (todas em `_mede`, `comando.py:316-345`):

@@ -141,7 +141,7 @@ class TestTabelaDaZona(unittest.TestCase):
     def test_largo_de_cada_criterio_e_o_da_spec(self):
         esperado = {("P0", "tol_palma"): 0.05, ("P1", "tol_palma"): 0.05, ("P2", "tempo_p2"): 0.2,
                     ("P3", "subida_min_p3"): 0.01, ("P3", "tol_transporte_p3"): 0.20, ("P3", "tol_pelve_p3"): 0.10,
-                    ("P3", "tempo_p3"): 0.2, ("B1", "raio_b1"): 0.20, ("B1", "tempo_b1"): 0.1,
+                    ("P3", "tempo_p3"): 0.2, ("B1", "raio_b1"): 0.20, ("B1", "tempo_b1"): 0.1, ("B1", "v_parada"): 0.20,
                     ("B3", "tol_pelve_b3"): 2 * ATIVO.detector.tol_pelve,
                     ("B3", "tol_tronco_b3_graus"): 2 * ATIVO.detector.tol_tronco_graus,
                     ("B3", "tol_palmas_b3"): 2 * ATIVO.detector.tol_palma, ("B3", "tempo_b3"): 0.2}
@@ -257,6 +257,28 @@ class TestCriterioEfetivo(unittest.TestCase):
             with self.subTest(z=z):
                 obj, env = _cadeia(B1, [z] * N, tarefa=comando.BOTAR)
                 obj._publica = mock.Mock()  # o fecho do B1 publica o ANDAR (`test_comando_e`); aqui só o critério
+                for _ in range(6):
+                    _alvos(obj, m, ok_botar=None)
+                self.assertEqual(env.v3_alvo_idx.item() == B3, fecha_)
+
+    def test_v_parada_efetivo_do_b1_segue_o_z(self):
+        # 04/12, T33: o `v_parada` da zona do B1 vai de 0,05 (z = 0) a 0,20 (z = 1); o fecho lê o efetivo, não o knob cru
+        for z, esperado in ((1.0, 0.20), (0.0, 0.05), (0.5, 0.125)):
+            with self.subTest(z=z):
+                obj, env = _cadeia(B1, [z] * N, tarefa=comando.BOTAR)
+                _alvos(obj, ce._medidas())
+                self.assertAlmostEqual(env.v3_alvos.v_parada, esperado, places=9)
+
+    def test_o_botar_do_b1_com_a_caixa_a_015_ms_segue_a_zona(self):
+        # 04/12, T33: caixa apoiada e no raio, a 0,15 m/s: fecha com z = 1 (v_parada 0,20) e não fecha com z = 0 (0,05)
+        for z, fecha_ in ((1.0, True), (0.0, False)):
+            with self.subTest(z=z):
+                obj, env = _cadeia(B1, [z] * N, tarefa=comando.BOTAR)
+                obj._publica = mock.Mock()  # o fecho do B1 publica o ANDAR (`test_comando_e`); aqui só o critério
+                m = ce._medidas()
+                m["caixa_p"] = torch.zeros(1, 3)
+                m["apoio_N"] = torch.tensor([1.0])
+                m["v_caixa"] = torch.tensor([[0.15, 0.0, 0.0]])
                 for _ in range(6):
                     _alvos(obj, m, ok_botar=None)
                 self.assertEqual(env.v3_alvo_idx.item() == B3, fecha_)

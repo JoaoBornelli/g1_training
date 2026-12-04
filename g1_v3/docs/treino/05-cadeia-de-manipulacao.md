@@ -406,7 +406,7 @@ A cada iteração do PPO (quando `cur.it` muda; `comando.py:429-433`), a cadeia 
 | B3 | `tol_palmas_b3` | 0,05 m | 0,10 m (2·`Detector.tol_palma`) | Tolerância das palmas ao lado do tronco. |
 | B3 | `tempo_b3` | 0,5 s | 0,2 s | Tempo de permanência. |
 
-A zona não afrouxa `apoio_b1_mg` nem `v_parada` (não estão em `Alvos.zona`).
+A zona não afrouxa `apoio_b1_mg` (não está em `Alvos.zona`). `v_parada` entra na zona: 0,05 m/s com z = 0 e 0,20 m/s com z = 1 (`knobs.py:216`).
 
 Os tempos de permanência por etapa são `[0, 0, tempo_p2, tempo_p3, tempo_b1, tempo_b3]`, todos efetivos (`comando.py:443-444`).
 
@@ -775,7 +775,7 @@ Todos os valores são os de `knobs.py`.
 | `apoio_b1_mg` | 0,8 | Fração do peso que a laje carrega no fecho do B1. Entra no `deficit` do d do B1. Sem zona. |
 | `v_ref_b1` | 0,10 m/s | Escala da velocidade da caixa no d do B1 (adimensional). |
 | `tempo_b1` | 0,3 s | Permanência do B1 (zona 0,1). |
-| `v_parada` | 0,05 m/s | Caixa parada no fecho do B1. Sem zona. |
+| `v_parada` | 0,05 m/s (z = 0) a 0,20 m/s (z = 1) | Caixa parada no fecho do B1. Entra na zona (`Alvos.zona`). |
 | `palma_z_frac` | 0,5 | z do alvo das palmas no P0, P1 e P2: `palma_z_frac · a` acima do centro da caixa. |
 | `tol_pelve_b3` | 0,03 m | Pelve no B3 (zona 0,06). Também escala do d do B3. |
 | `tol_tronco_b3_graus` | 5,0 graus | Tronco no B3 (zona 10,0). Também escala do d do B3. |

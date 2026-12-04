@@ -213,7 +213,7 @@ class Alvos:  # S §8.2; PD-23
         ("P2", "tempo_p2", 0.2),  # 20/11, T13: contato das duas palmas por 0,2 s em vez de 0,3
         ("P3", "subida_min_p3", 0.01), ("P3", "tol_transporte_p3", 0.20), ("P3", "tol_pelve_p3", 0.10),  # 23/11, T14: a caixa a 17 cm do ponto (p50) cobre a maioria das visitas com 20 cm
         ("P3", "tempo_p3", 0.2),
-        ("B1", "raio_b1", 0.20), ("B1", "tempo_b1", 0.1),  # 23/11, T14: o apoio_b1_mg não entra: a zona não afrouxa o peso
+        ("B1", "raio_b1", 0.20), ("B1", "tempo_b1", 0.1), ("B1", "v_parada", 0.20),  # 23/11, T14: o apoio_b1_mg não entra: a zona não afrouxa o peso. 04/12, T33: o ruído de exploração mexe a caixa apoiada (p90 sorteado 0,2 m/s)
         ("B3", "tol_pelve_b3", 2 * Detector.tol_pelve), ("B3", "tol_tronco_b3_graus", 2 * Detector.tol_tronco_graus),
         ("B3", "tol_palmas_b3", 2 * Detector.tol_palma), ("B3", "tempo_b3", 0.2),  # 20/11, T13: o dobro das tolerâncias do detector
     )

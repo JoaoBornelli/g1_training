@@ -407,7 +407,7 @@ A fatia de cada env é sorteada no reset do episódio, por `torch.multinomial` c
 
 O tempo de cada alvo é `[0, 0, tempo_p2, tempo_p3, tempo_b1, tempo_b3]` em P0..B3 (`comando.py:443-444`). Com `z` = 0 os tempos são `Alvos.tempo_p2` = 0,3 s, `tempo_p3` = 0,5 s, `tempo_b1` = 0,3 s, `tempo_b3` = 0,5 s (`knobs.py:182`, `:189`, `:194`, `:200`). A zona adaptativa afrouxa o fecho de cada etapa. Cada etapa tem um `z` em [0, 1] (`Curriculo.z`). O valor efetivo de um campo é `final + z·(largo − final)`, onde `final` é o campo de `Alvos` e `largo` é o terceiro item da tupla de `Alvos.zona` (`knobs.py:211-219`, `comando.py:434-442`). A cadeia refaz o `Alvos` efetivo (`env.v3_alvos`) e os tempos de permanência uma vez por iteração de currículo, quando `cur.it` muda (`comando.py:429-444`). Os fechos `ok_agora_pegar` e `ok_agora_botar` leem o efetivo (`comando.py:478-485`). O `progresso`, o Φ, a distância `d`, os portões e o disparo da perda leem os valores finais `K = ATIVO.alvos` (`recompensas.py:33`, `recompensas.py:564-566`, `recompensas.py:585-589`, `comando.py:408`).
 
-Valores "largo" da zona (`knobs.py:211-219`): P0 e P1 `tol_palma` = 0,05; P2 `tempo_p2` = 0,2; P3 `subida_min_p3` = 0,01, `tol_transporte_p3` = 0,20, `tol_pelve_p3` = 0,10, `tempo_p3` = 0,2; B1 `raio_b1` = 0,20, `tempo_b1` = 0,1; B3 `tol_pelve_b3` = 0,06, `tol_tronco_b3_graus` = 10,0, `tol_palmas_b3` = 0,10, `tempo_b3` = 0,2. O `apoio_b1_mg` não tem zona.
+Valores "largo" da zona (`knobs.py:211-219`): P0 e P1 `tol_palma` = 0,05; P2 `tempo_p2` = 0,2; P3 `subida_min_p3` = 0,01, `tol_transporte_p3` = 0,20, `tol_pelve_p3` = 0,10, `tempo_p3` = 0,2; B1 `raio_b1` = 0,20, `tempo_b1` = 0,1, `v_parada` = 0,20; B3 `tol_pelve_b3` = 0,06, `tol_tronco_b3_graus` = 10,0, `tol_palmas_b3` = 0,10, `tempo_b3` = 0,2. O `apoio_b1_mg` não tem zona.
 
 O `z` de uma etapa muda no fecho de iteração, quando a etapa acumulou `Balanceador.zona_n_min` = 200 visitas encerradas: `z ← clip(z − Balanceador.zona_ganho·(taxa − Balanceador.zona_t_alvo), 0, 1)`, com `zona_ganho` = 0,05 e `zona_t_alvo` = 0,6. A `taxa` é fechos por visita. Depois, `z[e] ← max(z[e], z[e−1] − Balanceador.zona_folga_cadeia)` para P1 a P3 e B3, com `zona_folga_cadeia` = 0,2. Uma visita sem fecho encerra depois de `Balanceador.zona_t_visita` = 8,0 s da abertura da etapa (`balanceador.py:171-186`, `comando.py:445-495`, `knobs.py:408-412`).
 ⚠ Divergência: o docstring de `alvos.avanca` diz "Alvo sem tempo (P2, tempo 0)" (`alvos.py:205`). O código dá tempo 0 ao P0 e ao P1, e `tempo_p2` ao P2 (`comando.py:443-444`).
@@ -753,7 +753,7 @@ Valores: `Terminacao.incl_marcha` = 0,8 rad, `base_min` = 0,20 m, `incl_manip_gr
 | `Estimador.idade_max` | 2,0 s (`knobs.py:458`) | abertura do P0 |
 | `Balanceador.iters_refino` | 100 (`knobs.py:404`) | subida do degrau |
 | `Balanceador.zona_t_alvo`, `zona_ganho`, `zona_n_min`, `zona_t_visita`, `zona_folga_cadeia` | 0,6; 0,05; 200; 8,0; 0,2 (`knobs.py:408-412`) | zona do fecho |
-| `Alvos.zona` | tupla de 13 itens (`knobs.py:211-219`) | fecho dos alvos |
+| `Alvos.zona` | tupla de 14 itens (`knobs.py:211-219`) | fecho dos alvos |
 | `Comando.reamostra_s` | (3,0; 8,0) s (`knobs.py:137`) | reamostra do comando do `freio` |
 | `Refino.degrau_batente` | 1 (`knobs.py:552`) | terminação `batente` |
 | `Balanceador.portao_andar`, `portao_andar_terreno` | 0,75; 0,50 (`knobs.py:396-397`) | portão das células do ANDAR, na subida de nível e logo na `restricao`; a célula `terreno` do ANDAR não entra na subida de nível |
