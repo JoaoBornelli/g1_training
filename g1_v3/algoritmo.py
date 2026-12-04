@@ -98,7 +98,8 @@ class PPOPorTarefa(PPO):
     # Iterações de aquecimento do crítico que faltam (T30). O `RunnerV3.load` põe `AQUECE_ITS`; `compute_returns` gasta uma por iteração.
     aquece_its = 0
 
-    # `desired_kl` guardado enquanto o aquecimento o põe em None (a agenda da taxa não roda com o ator parado).
+    # `True` enquanto o ator está congelado pelo aquecimento; `kl_guardado` é o `desired_kl` que o aquecimento põe em None.
+    congelado = False
     kl_guardado = None
 
     def _grupo(self, obs_critico: torch.Tensor) -> torch.Tensor:
@@ -153,15 +154,18 @@ class PPOPorTarefa(PPO):
         # Aquecimento do crítico (T30). Este método roda uma vez por iteração, depois da coleta e antes do `update`: aqui
         # se decide se o `update` desta iteração congela o ator. O ator sem gradiente deixa o KL em ~0, e a agenda da taxa
         # (ppo.py:248) sobe a taxa com KL > 0; por isso o `desired_kl` fica em None enquanto o aquecimento dura.
-        aquece = self.aquece_its > 0
-        if aquece:
+        if self.aquece_its > 0:
             self.aquece_its -= 1
-        for p in self.actor.parameters():
-            p.requires_grad_(not aquece)
-        if aquece and self.kl_guardado is None:
-            self.kl_guardado, self.desired_kl = self.desired_kl, None
-        elif not aquece and self.kl_guardado is not None:
-            self.desired_kl, self.kl_guardado = self.kl_guardado, None
+            if not self.congelado:
+                self.congelado = True
+                self.kl_guardado, self.desired_kl = self.desired_kl, None
+                for p in self.actor.parameters():
+                    p.requires_grad_(False)
+        elif self.congelado:
+            self.congelado = False
+            self.desired_kl = self.kl_guardado
+            for p in self.actor.parameters():
+                p.requires_grad_(True)
 
         super().compute_returns(obs)
         st = self.storage
