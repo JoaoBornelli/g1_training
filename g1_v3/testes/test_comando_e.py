@@ -81,7 +81,7 @@ def _env_falso(idx, tarefa=comando.PEGAR):
         v3_alvo_idx=torch.tensor([idx], dtype=torch.long), v3_tarefa=torch.tensor([tarefa], dtype=torch.long),
         v3_meia=torch.tensor([0.1]), v3_topo=torch.zeros(1), v3_ref=types.SimpleNamespace(pelve_com_caixa=lambda a: torch.zeros(1),
                                                                   pelve_de_pe=0.0),
-        v3_pega_fechada=b.clone(), v3_pegou=b.clone(), v3_bota_fechada=b.clone(), v3_perdeu=b.clone(),
+        v3_pega_fechada=b.clone(), v3_pegou=b.clone(), v3_bota_fechada=b.clone(), v3_perdeu=b.clone(), v3_soltura=b.clone(),
         v3_avancou=b.clone(), v3_relogio_alvo=z.clone(), v3_alvo_w=torch.zeros(1, 3), v3_caixa_pega_w=torch.zeros(1, 3),
         v3_ponto_apoio=torch.zeros(1, 3), v3_cima_caixa_b=torch.tensor([[0.0, 0.0, 1.0]]),
         scene={"box": types.SimpleNamespace(data=types.SimpleNamespace(root_link_quat_w=torch.tensor([[1.0, 0, 0, 0]])))},
@@ -454,7 +454,7 @@ def _cadeia_de_trechos(n=1):
         v3_freio=torch.zeros(n, dtype=torch.long), v3_degrau=torch.zeros(n, dtype=torch.long),
         v3_alvo_w=z(3), v3_caixa_pega_w=z(3), v3_ponto_apoio=z(3), v3_sigma=torch.ones(n),
         v3_vz_caixa_ant=z(), v3_v_chegada=torch.full((n,), -1.0), v3_aviso=b(),
-        v3_pegou=b(), v3_perdeu=b(), v3_pega_fechada=b(), v3_bota_fechada=b(), v3_perdeu_agora=b(), v3_avancou=b(),
+        v3_pegou=b(), v3_perdeu=b(), v3_pega_fechada=b(), v3_bota_fechada=b(), v3_soltura=b(), v3_perdeu_agora=b(), v3_avancou=b(),
         extras={}, v3_fim=b(), v3_t_empurrao=torch.full((n,), float("-inf")),
         v3_ref=types.SimpleNamespace(pelve_com_caixa=lambda a: torch.zeros(n), pelve_de_pe=0.0,
                                      palmas_de_pe_b=torch.zeros(n, 2, 3),
@@ -548,6 +548,52 @@ class TestCadeiaBotarEnvFalso(unittest.TestCase):
         desloc_pega, desloc_apoio = portoes.call_args.args[1:3]
         self.assertEqual(desloc_pega.tolist(), [0.0])
         self.assertAlmostEqual(desloc_apoio.item(), 0.05, places=6)
+
+    def test_caixa_perdida_zera_o_deslocamento_do_apoio_no_b3(self):
+        # 04/12, T31: o B3 da caixa perdida não tem ponto de apoio. Com a caixa a 5 cm do ponto gravado, o `desl_apoio` do
+        # invariante é 0 se `v3_perdeu` (o B3 da perda fecha sem o arrasto) e 5 cm sem ela
+        for perdeu, esperado in ((True, 0.0), (False, 0.05)):
+            with self.subTest(perdeu=perdeu):
+                obj = _cadeia_de_trechos()
+                env = obj._env
+                env.v3_alvo_idx[:] = comando.B3
+                env.v3_tarefa[:] = comando.ANDAR
+                env.v3_perdeu[:] = perdeu
+                env.v3_ponto_apoio[:] = torch.tensor([[0.03, 0.0, 0.5]])
+                m = _medidas()
+                m["caixa_p"] = torch.tensor([[0.08, 0.0, 0.5]])
+                with mock.patch.object(comando, "ok_agora_botar", return_value=torch.tensor([False])), \
+                        mock.patch.object(recompensas, "alvo_da_caixa_w", return_value=torch.zeros(1, 3)), \
+                        mock.patch.object(recompensas, "incl_lim", return_value=torch.tensor([30.0])), \
+                        mock.patch.object(recompensas, "portoes_do_alvo",
+                                          return_value=dict(desloc=torch.ones(1), incl=torch.ones(1),
+                                                            maos=torch.ones(1))) as portoes:
+                    obj._alvos(m, DT)
+                self.assertAlmostEqual(portoes.call_args.args[2].item(), esperado, places=6)
+
+    def test_soltura_liga_no_fecho_do_b1_e_desliga_no_fecho_do_b3_e_em_toda_publicacao(self):
+        # 04/12, T31: `v3_soltura` = depois do fecho do B1, até o fecho do B3. Qualquer outra publicação de tarefa (troca de
+        # trecho, perda da caixa, reset) a desliga
+        obj = _cadeia_de_trechos()
+        env = obj._env
+        env.v3_trecho[:] = BOTAR_TRECHO
+        m = _medidas()
+        m["apoio_N"] = torch.ones(1)
+        env.v3_relogio_alvo[:] = 0.0
+        _alvos_botar(obj, comando.B1, m, ok=False)
+        self.assertFalse(env.v3_soltura.item())  # o B1 ainda não fechou
+        env.v3_relogio_alvo[:] = A.tempo_b1 - DT
+        _alvos_botar(obj, comando.B1, m, ok=True)
+        self.assertTrue(env.v3_soltura.item())  # fecho do B1
+        env.v3_relogio_alvo[:] = A.tempo_b3 - DT
+        _alvos_botar(obj, comando.B3, _medidas(), ok=True, tarefa=comando.ANDAR)
+        self.assertFalse(env.v3_soltura.item())  # fecho do B3
+        env.v3_soltura[:] = True
+        _abre(obj, ANDAR_TRECHO)
+        self.assertFalse(env.v3_soltura.item())  # troca de trecho (o reset abre o trecho do mesmo jeito)
+        env.v3_soltura[:] = True
+        obj._publica(torch.tensor([0]), torch.tensor([comando.ANDAR]))
+        self.assertFalse(env.v3_soltura.item())  # perda da caixa (publica ANDAR)
 
     def test_o_fecho_do_b1_publica_o_andar_e_o_alvo_vai_ao_b3(self):
         # 03/12, T29: no passo do fecho do B1 a tarefa publicada vira ANDAR (a soltura é a troca de tarefa) e o alvo vai ao B3. Com

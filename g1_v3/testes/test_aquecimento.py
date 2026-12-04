@@ -78,9 +78,14 @@ class TestAquecimentoNoCiclo(unittest.TestCase):
         self.assertTrue(any(not torch.equal(critico0[k], critico1[k]) for k in critico0))
         self.assertEqual(alg.learning_rate, lr0)
         self.assertEqual(alg.optimizer.param_groups[0]["lr"], lr0)
+        # 04/12, T31: a trava da taxa. O KL deste teste é 0 (o ator não muda), então a agenda não mexeria na taxa de qualquer jeito;
+        # a trava é conferida no `desired_kl`, que fica em None enquanto o ator está congelado
+        self.assertIsNone(alg.desired_kl)
 
     def test_aquecimento_acaba_em_uma_iteracao_e_o_ator_volta_a_mudar(self):
         alg = alg_real()
+        kl0 = alg.desired_kl
+        self.assertIsNotNone(kl0)
         alg.aquece_its = 1
         ciclo(alg, 1)
         self.assertEqual(alg.aquece_its, 0)
@@ -88,6 +93,7 @@ class TestAquecimentoNoCiclo(unittest.TestCase):
         ciclo(alg, 2)
         pesos2 = pesos(alg.actor)
         self.assertTrue(any(not torch.equal(pesos1[k], pesos2[k]) for k in pesos1))
+        self.assertEqual(alg.desired_kl, kl0)  # 04/12, T31: o fim do aquecimento devolve o `desired_kl`
 
 
 class TestLoadLigaOAquecimento(unittest.TestCase):

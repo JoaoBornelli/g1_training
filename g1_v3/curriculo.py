@@ -23,7 +23,7 @@ _CAMINHO_MID360 = str(knobs.caminho("g1_v3/dados/mid360_passos.npz"))  # PD-5, g
 # seguem a §6.4: alvo e célula −1 = nenhum; t_empurrao −∞ = sem empurrão; 0 no resto.
 _LONGOS = ("v3_fatia", "v3_trecho", "v3_tarefa", "v3_freio", "v3_degrau")
 _BOOLS = ("v3_pegou", "v3_perdeu", "v3_fim", "v3_aviso", "v3_avancou", "v3_pega_fechada", "v3_bota_fechada",
-          "v3_perdeu_agora")
+          "v3_perdeu_agora", "v3_soltura")
 _ESCALARES = ("v3_meia", "v3_massa", "v3_topo", "v3_topo_destino", "v3_sigma", "v3_relogio_alvo",
               "v3_vz_caixa_ant", "v3_incl_max_seg", "v3_rumo_cena")
 _VETORES = {"v3_caixa_pega_w": 3, "v3_alvo_w": 3, "v3_ponto_apoio": 3, "v3_vies_giro": 3, "v3_ancora": 4,
@@ -96,11 +96,15 @@ def garante_v3(env: "ManagerBasedRlEnv") -> None:
 def mascara(env: "ManagerBasedRlEnv", tarefas: tuple[str, ...]) -> torch.Tensor:
     """(E,) bool: True onde a `v3_tarefa` do env está em `tarefas` (§6.6).
 
+    04/12, T31: o rótulo "SOLTURA" em `tarefas` inclui também os envs em `v3_soltura` (tarefa publicada ANDAR, trecho do BOTAR).
+    Só os termos que o levam leem o buffer.
+
     ⚠ Devolve bool e o termo aplica com `torch.where`. Multiplicar por ela dá NaN num env fora da tarefa
     (NaN × 0 = NaN), e o NaN chega à recompensa, ao ator e às métricas.
     """
     tabela = torch.tensor([t in tarefas for t in knobs.TAREFAS], dtype=torch.bool, device=env.device)
-    return tabela[env.v3_tarefa]
+    dentro = tabela[env.v3_tarefa]
+    return dentro | env.v3_soltura if "SOLTURA" in tarefas else dentro
 
 
 def v3(env: "ManagerBasedRlEnv", env_ids: torch.Tensor) -> dict:

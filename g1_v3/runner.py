@@ -41,9 +41,6 @@ class RunnerV3(MjlabOnPolicyRunner):
     """O runner do mjlab, mais o estado do `Curriculo` no checkpoint (chave `v3_curriculo`), o std por junta e as
     fatias da observação que ficam fora do normalizador (`_fixa_obs`)."""
 
-    # Liga o aviso do fim do aquecimento (`_embrulha_log`). O `load` o põe quando o crítico é recriado.
-    _aquecia = False
-
     def __init__(self, *a, **kw):
         super().__init__(*a, **kw)
         self._embrulha_log()
@@ -82,8 +79,7 @@ class RunnerV3(MjlabOnPolicyRunner):
 
         def log(**kw):
             original(**kw)
-            if self._aquecia and self.alg.aquece_its == 0:
-                self._aquecia = False
+            if self.alg.congelado and self.alg.aquece_its == 0:
                 print(f"[g1_v3] fim do aquecimento do crítico na it {kw['it']}: o ator aprende a partir da próxima.")
             if self.logger.writer is None:
                 return
@@ -108,7 +104,6 @@ class RunnerV3(MjlabOnPolicyRunner):
         if load_cfg is None and any(k not in atual or atual[k].shape != v.shape for k, v in critico.items()):
             load_cfg = {"actor": True, "critic": False, "optimizer": False, "iteration": True}
             self.alg.aquece_its = AQUECE_ITS
-            self._aquecia = True
             print("[g1_v3] a forma do crítico do checkpoint difere da atual: carrega só o ator e a iteração; "
                   f"o crítico e o otimizador nascem novos, e o ator fica congelado por {AQUECE_ITS} its.")
         carregado = super().load(path, load_cfg, strict, map_location)

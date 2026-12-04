@@ -6,13 +6,14 @@ a caixa e a laje são compiladas só como MjSpec (sem física). Números: as lin
 import dataclasses
 import math
 import re
+import types
 import unittest
 
 import numpy as np
 import torch
 from mjlab.tasks.registry import list_tasks, load_env_cfg, load_rl_cfg
 
-from g1_v3 import algoritmo, cena, env_cfg, tarefa
+from g1_v3 import algoritmo, cena, curriculo, env_cfg, tarefa
 from g1_v3.knobs import ATIVO, JUNTAS, escala_por_junta
 
 # Os 11 sensores de contato do g1_limpo/cena.py (palmas 2, dorsos 2, prateleira 3, apoio, caixa, auto, pés).
@@ -55,9 +56,12 @@ TODAS = ("ANDAR", "PEGAR", "CARREGAR", "BOTAR")
 ANDAR_CARREGAR = ("ANDAR", "CARREGAR")
 PEGAR_BOTAR = ("PEGAR", "BOTAR")
 PEGAR_CARREGAR_BOTAR = ("PEGAR", "CARREGAR", "BOTAR")
+# 04/12, T31: o rótulo "SOLTURA" liga os envs entre o fecho do B1 e o do B3 (`curriculo.mascara`) em `cerca_sola`, `contato_laje` e `freio`
+PEGAR_BOTAR_SOLTURA = PEGAR_BOTAR + ("SOLTURA",)
+PEGAR_CARREGAR_BOTAR_SOLTURA = PEGAR_CARREGAR_BOTAR + ("SOLTURA",)
 # Fase E (§6.5, §6.6, E8): recompensas e terminação novas. Os pesos do `progresso` e do `perda_caixa` são ±1 no cfg.
 TAREFAS_E = {
-    "contato_laje": PEGAR_BOTAR, "freio": PEGAR_CARREGAR_BOTAR, "progresso": TODAS,  # 10/11: renda por segundo; o CARREGAR entra com etapa 5
+    "contato_laje": PEGAR_BOTAR_SOLTURA, "freio": PEGAR_CARREGAR_BOTAR_SOLTURA, "progresso": TODAS,  # 10/11: renda por segundo; o CARREGAR entra com etapa 5
    
     "perda_caixa": TODAS,
 }
@@ -67,7 +71,7 @@ TAREFAS_D5 = {
     "altura_pe": ANDAR_CARREGAR, "escorrego": TODAS, "vz": TODAS, "giro_xy": TODAS, "vel_junta": TODAS,
     "acel_junta": TODAS, "taxa_acao": TODAS, "energia": TODAS, "limite_junta": TODAS,
     "postura_bracos": ANDAR_CARREGAR, "desvio_cintura": ANDAR_CARREGAR, "desvio_quadril": ANDAR_CARREGAR,
-    "tronco_plano": ANDAR_CARREGAR, "altura_base": ANDAR_CARREGAR, "cerca_sola": ("PEGAR", "BOTAR"),
+    "tronco_plano": ANDAR_CARREGAR, "altura_base": ANDAR_CARREGAR, "cerca_sola": PEGAR_BOTAR_SOLTURA,
     "cerca_giro": TODAS, "cerca_tronco": TODAS, "cerca_com": TODAS, "cerca_torque": TODAS,
     "cerca_pelve": TODAS, "cerca_recuo": ("PEGAR", "CARREGAR", "BOTAR"), "contato_fora": TODAS,
     "terminacao": TODAS,
@@ -282,6 +286,17 @@ class TestEnvCfg(unittest.TestCase):
         for nome, tarefas in TAREFAS_D5.items():
             with self.subTest(termo=nome):
                 self.assertEqual(set(cfg.rewards[nome].params["tarefas"]), set(tarefas))
+
+    def test_so_tres_termos_valem_na_soltura(self):
+        # 04/12, T31: na soltura (ANDAR publicado, trecho do BOTAR) valem `freio`, `contato_laje` e `cerca_sola`; os outros
+        # termos de BOTAR (`cerca_recuo`, `sacudida`, `aperto`) ficam fora. A tarefa ANDAR fora da soltura não os liga
+        cfg = env_cfg.make_env_cfg()
+        env = types.SimpleNamespace(device="cpu", v3_tarefa=torch.zeros(2, dtype=torch.long),
+                                    v3_soltura=torch.tensor([True, False]))
+        for nome in ("freio", "contato_laje", "cerca_sola"):
+            self.assertEqual(curriculo.mascara(env, cfg.rewards[nome].params["tarefas"]).tolist(), [True, False], nome)
+        for nome in ("cerca_recuo", "sacudida", "aperto"):
+            self.assertEqual(curriculo.mascara(env, cfg.rewards[nome].params["tarefas"]).tolist(), [False, False], nome)
 
     def test_tarefas_das_recompensas_e_da_terminacao_da_fase_e(self):
         cfg = env_cfg.make_env_cfg()

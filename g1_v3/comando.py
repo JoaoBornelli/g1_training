@@ -500,9 +500,11 @@ class CadeiaCmd(CommandTerm):
         ids_b1 = fecha_b1.nonzero().flatten()
         if ids_b1.numel():  # 03/12, T29: a soltura é a troca de tarefa (o BOTAR só roda na fatia C: o ANDAR sai parado)
             self._publica(ids_b1, torch.full_like(ids_b1, ANDAR))
+            env.v3_soltura[ids_b1] = True  # 04/12, T31: até o fecho do B3, a queda e três termos seguem o BOTAR
         env.v3_pega_fechada |= fecha_p3
         env.v3_pegou |= av & (idx == P2)  # a caixa passou ao P3: pega feita
         env.v3_bota_fechada |= av & (idx == B3)
+        env.v3_soltura &= ~env.v3_bota_fechada
         env.v3_avancou[:] = av
         env.v3_relogio_alvo[:] = rel
         env.v3_alvo_idx[:] = novo
@@ -516,6 +518,7 @@ class CadeiaCmd(CommandTerm):
         # Publica a tarefa `tar` (um valor por env de `ids`) com o freio e o degrau do currículo, e reamostra o comando.
         env = self._env
         env.v3_tarefa[ids] = tar
+        env.v3_soltura[ids] = False  # toda publicação encerra a soltura (troca de trecho, perda, reset); o fecho do B1 a religa
         freio, degrau = torch.zeros_like(tar), torch.zeros_like(tar)
         for i, nome in enumerate(TAREFAS[:4]):  # REORIENTAR e LEVANTAR ficam em 0 (reservados)
             m = tar == i

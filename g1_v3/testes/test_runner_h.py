@@ -37,6 +37,7 @@ class WriterFalso:
 def runner_falso(writer):
     obj = object.__new__(RunnerV3)
     obj.logger = LoggerFalso(writer)
+    obj.alg = types.SimpleNamespace(congelado=False, aquece_its=0)  # o log lê o fim do aquecimento (T30)
     termo = types.SimpleNamespace(target_names=list(knobs.JUNTAS))
     am = types.SimpleNamespace(get_term=mock.Mock(return_value=termo))
     obj.env = types.SimpleNamespace(unwrapped=types.SimpleNamespace(action_manager=am))

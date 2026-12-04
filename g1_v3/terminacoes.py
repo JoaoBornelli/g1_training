@@ -106,7 +106,9 @@ def queda(env: ManagerBasedRlEnv, tarefas: tuple[str, ...]) -> torch.Tensor:
     z_joelho = z_j.gather(-1, i).squeeze(-1)
     z_chao_joelho = (z_j - sj.heights).gather(-1, i).squeeze(-1)
 
-    cai = n_queda(env.v3_tarefa, incl, z_pelve, z_chao_pelve, z_joelho, z_chao_joelho,
+    # 04/12, T31: na soltura (ANDAR publicado, trecho do BOTAR) a queda segue o BOTAR até o fecho do B3. `TODAS` já cobre o ANDAR.
+    tarefa = torch.where(env.v3_soltura, _MANIP[1], env.v3_tarefa)
+    cai = n_queda(tarefa, incl, z_pelve, z_chao_pelve, z_joelho, z_chao_joelho,
                   ATIVO.terminacao)
     # ⚠ torch.where, e não multiplicação: um NaN de um env fora da tarefa não pode vazar.
     return torch.where(mascara(env, tarefas), cai, torch.zeros_like(cai))

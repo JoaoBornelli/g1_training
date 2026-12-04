@@ -181,6 +181,7 @@ class B3DaCaixaPerdidaPelaPelve(unittest.TestCase):
             v3_perdeu=torch.tensor([True]), v3_meia=torch.tensor([0.1]), v3_topo=torch.zeros(1), v3_ref=_ref_falsa(),
             v3_pega_fechada=torch.zeros(1, dtype=torch.bool), v3_pegou=torch.zeros(1, dtype=torch.bool),
             v3_bota_fechada=torch.zeros(1, dtype=torch.bool), v3_avancou=torch.zeros(1, dtype=torch.bool),
+            v3_soltura=torch.zeros(1, dtype=torch.bool),
             v3_relogio_alvo=z.clone(), v3_alvo_w=torch.zeros(1, 3), v3_caixa_pega_w=torch.zeros(1, 3),
             v3_ponto_apoio=torch.zeros(1, 3), v3_sigma=torch.ones(1),
             v3_phi=torch.zeros(1), v3_h=torch.ones(1), v3_phi_melhor=torch.zeros(1))

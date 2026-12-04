@@ -46,6 +46,28 @@ class TestQueda(unittest.TestCase):
         self.assertEqual(queda(ANDAR, 0.0, 1.55, 0.0), [False])
 
 
+class TestQuedaNaSoltura(unittest.TestCase):
+    """04/12, T31: na soltura (ANDAR publicado, trecho do BOTAR, até o fecho do B3) a queda segue o BOTAR: só 70° ou o joelho baixo."""
+
+    def _cai(self, soltura, folga_pelve=0.15, folga_joelho=0.30):
+        # pelve a `folga_pelve` do chão (< `base_min` 0,20 m derruba no ANDAR), joelhos a `folga_joelho` (> `joelho_min`), tronco reto
+        z = torch.tensor([[[0.0, 0.0, 1.0]]])
+        env = types.SimpleNamespace(
+            device="cpu", v3_tarefa=torch.tensor([ANDAR]), v3_soltura=torch.tensor([soltura]),
+            scene={"robot": types.SimpleNamespace(data=types.SimpleNamespace(projected_gravity_b=torch.tensor([[0.0, 0.0, -1.0]]))),
+                   "altura_pelve": types.SimpleNamespace(data=types.SimpleNamespace(frame_pos_w=z, heights=torch.tensor([[folga_pelve]]))),
+                   "altura_joelhos": types.SimpleNamespace(data=types.SimpleNamespace(
+                       frame_pos_w=z.repeat(1, 2, 1), heights=torch.full((1, 2), folga_joelho)))})
+        return bool(terminacoes.queda(env, ("ANDAR", "PEGAR", "CARREGAR", "BOTAR"))[0])
+
+    def test_pelve_baixa_em_soltura_nao_cai_e_fora_dela_cai(self):
+        self.assertFalse(self._cai(soltura=True))
+        self.assertTrue(self._cai(soltura=False))
+
+    def test_joelho_baixo_em_soltura_cai(self):
+        self.assertTrue(self._cai(soltura=True, folga_joelho=K.joelho_min - 0.01))
+
+
 class TestFimDaCadeiaNaTravessia(unittest.TestCase):
     """27/11, T19 §13.3: o episódio de terreno do ANDAR acaba (`time_out`) quando a base passa de `dist_travessia` da origem da célula.
     T19 §13.8: a posição lida é a do `twist.pose_ult` (x, y e rumo no mundo, do passo anterior), a mesma do registro do `sorteia_fatia`."""

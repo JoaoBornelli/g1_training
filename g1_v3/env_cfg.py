@@ -34,6 +34,9 @@ TODAS = ("ANDAR", "PEGAR", "CARREGAR", "BOTAR")
 ANDAR_CARREGAR = ("ANDAR", "CARREGAR")
 PEGAR_BOTAR = ("PEGAR", "BOTAR")
 PEGAR_CARREGAR_BOTAR = ("PEGAR", "CARREGAR", "BOTAR")
+# 04/12, T31: "SOLTURA" = depois do fecho do B1, até o fecho do B3 (`curriculo.mascara`). Só `cerca_sola`, `contato_laje` e `freio`.
+PEGAR_BOTAR_SOLTURA = PEGAR_BOTAR + ("SOLTURA",)
+PEGAR_CARREGAR_BOTAR_SOLTURA = PEGAR_CARREGAR_BOTAR + ("SOLTURA",)
 # 10/11: o `progresso` vale em todas as tarefas. Era E11 R1 (29/10): o CARREGAR ficava fora porque o índice fica no P3 e o
 # termo por diferença cobraria (1 − γ)·w_p·Φ(P3). Como renda por segundo, o CARREGAR entra com etapa 4: sem ele, a troca
 # PEGAR → CARREGAR cortaria a renda.
@@ -45,10 +48,10 @@ _RECOMPENSAS = (
     ("giro_xy", TODAS), ("vel_junta", TODAS), ("acel_junta", TODAS), ("taxa_acao", TODAS),
     ("energia", TODAS), ("limite_junta", TODAS), ("postura_bracos", ANDAR_CARREGAR),
     ("desvio_cintura", ANDAR_CARREGAR), ("desvio_quadril", ANDAR_CARREGAR),
-    ("tronco_plano", ANDAR_CARREGAR), ("altura_base", ANDAR_CARREGAR), ("cerca_sola", PEGAR_BOTAR),
+    ("tronco_plano", ANDAR_CARREGAR), ("altura_base", ANDAR_CARREGAR), ("cerca_sola", PEGAR_BOTAR_SOLTURA),
     ("cerca_giro", TODAS), ("cerca_tronco", TODAS), ("cerca_com", TODAS), ("cerca_torque", TODAS),
     ("cerca_pelve", TODAS), ("cerca_recuo", PEGAR_CARREGAR_BOTAR), ("contato_fora", TODAS),
-    ("contato_laje", PEGAR_BOTAR), ("freio", PEGAR_CARREGAR_BOTAR), ("progresso", TODAS),
+    ("contato_laje", PEGAR_BOTAR_SOLTURA), ("freio", PEGAR_CARREGAR_BOTAR_SOLTURA), ("progresso", TODAS),
     ("sacudida", PEGAR_CARREGAR_BOTAR), ("aperto", PEGAR_CARREGAR_BOTAR),
     ("perda_caixa", TODAS), ("terminacao", TODAS),
 )
